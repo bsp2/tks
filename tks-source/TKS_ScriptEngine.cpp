@@ -2297,6 +2297,7 @@ void YAC_VCALL TKS_ScriptEngine::yacDelete(YAC_Object *_o) {
 #ifdef TKS_TRACK_OBJECT_NEW_DELETE
       // core
       {
+         // ::printf("xxx TKS_TRACK_OBJECT_NEW_DELETE yacDelete: o->class_ID=%u\n", _o->class_ID);
          tks_track_object_t *trk = &track_core_classes[_o->class_ID];
          trk->num_live--;
          trk->num_delete++;

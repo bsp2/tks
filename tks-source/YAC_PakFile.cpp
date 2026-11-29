@@ -13,6 +13,7 @@
 
 
 YAC_PakFile::YAC_PakFile(void) {
+   class_ID = YAC_CLID_PAKFILE;
    sio = NULL;
 }
 

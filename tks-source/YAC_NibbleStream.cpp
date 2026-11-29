@@ -16,6 +16,7 @@
 
 
 YAC_NibbleStream::YAC_NibbleStream(void) {
+   class_ID = YAC_CLID_NIBBLESTREAM;
    stream = NULL;
 #ifdef YAC_LITTLE_ENDIAN
    byteOrder = YAC_LITTLEENDIAN;

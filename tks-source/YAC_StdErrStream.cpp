@@ -14,6 +14,7 @@
 
 
 YAC_StdErrStream::YAC_StdErrStream(void) {
+   class_ID = YAC_CLID_STDERRSTREAM;
 }
 
 YAC_StdErrStream::~YAC_StdErrStream(void) {

@@ -14,6 +14,7 @@
 
 
 YAC_File::YAC_File(void) {
+   class_ID = YAC_CLID_FILE;
    handle  = NULL;
    tmpName = NULL;
    access = -1;

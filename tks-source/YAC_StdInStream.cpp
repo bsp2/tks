@@ -14,6 +14,7 @@
 
 
 YAC_StdInStream::YAC_StdInStream(void) {
+   class_ID = YAC_CLID_STDINSTREAM;
    b_eof = YAC_FALSE;
 }
 

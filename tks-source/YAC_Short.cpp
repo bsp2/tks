@@ -18,8 +18,8 @@ YAC_Short::YAC_Short(void) {
 YAC_Short::~YAC_Short(void) { }
 
 void YAC_Short::_New (sSI _v, YAC_Value *_r) {
-   YAC_Short *ro=(YAC_Short *)YAC_NEW_CORE_POOLED(YAC_CLID_SHORT);
-   ro->value=(sS16)_v;
+   YAC_Short *ro = (YAC_Short *)YAC_NEW_CORE_POOLED(YAC_CLID_SHORT);
+   ro->value = (sS16)_v;
    _r->initObject(ro, 1);
 }
 

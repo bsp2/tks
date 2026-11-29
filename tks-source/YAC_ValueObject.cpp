@@ -23,6 +23,7 @@
 
 
 YAC_ValueObject::YAC_ValueObject(void) {
+   class_ID = YAC_CLID_VALUE;
    initVoid();
 }
 

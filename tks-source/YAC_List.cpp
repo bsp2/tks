@@ -15,6 +15,7 @@
 #include "TKS_ListIterator.h"
 
 YAC_List::YAC_List(void) {
+   class_ID = YAC_CLID_LIST;
    head = NULL;
    tail = NULL;
 }

@@ -14,6 +14,7 @@
 
 
 YAC_StdOutStream::YAC_StdOutStream(void) {
+   class_ID = YAC_CLID_STDOUTSTREAM;
 }
 
 YAC_StdOutStream::~YAC_StdOutStream(void) {
