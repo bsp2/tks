@@ -16,7 +16,7 @@
 // ----          22Jan2019, 20Feb2020, 01Nov2020, 12Nov2020, 31Jan2021, 14Jun2021, 24Jul2021
 // ----          18Aug2021, 06Feb2022, 13Feb2022, 21Apr2022, 24Apr2022, 08Feb2023, 09Feb2023
 // ----          24Sep2023, 04Oct2023, 04Jul2024, 15Sep2024, 05Oct2024, 14Mar2025, 30Oct2026
-// ----          12Nov2026
+// ----          12Nov2026, 29Nov2026
 // ----
 // ----
 // ----
@@ -128,13 +128,7 @@ function stx_midioutdevice_writer_thread(local Thread _th) {
 
          // // TKS.yield();
 
-         // // local int ts = milliSeconds();
          cond.wait(100/*millisec*/);
-         // // local int te = milliSeconds();
-         // // if((te-ts) > 50)
-         // // {
-         // //    log4 "waited "+(te-ts)+" milliseconds";
-         // // }
       }
 
    } // while b_running
@@ -147,8 +141,6 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
    define int NUM_OUT_BUFFERS =    32;  // [12Nov2020] reduced from 512 to 32 buffers
    define int OUT_BUFFER_SIZE = 32768;  // [12Nov2020] increased from 16k to 32k for Elektron Model Cycles kit dumps
 
-   int num_out_buffers;
-
    define int CMD_BUFFER_SIZE  = 32768;  // [12Nov2020] increased from 16k to 32k for Elektron Model Cycles kit dumps
    define int NOTE_BUFFER_SIZE =  4096;
 
@@ -156,22 +148,22 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
 
    public    Mutex   mtx_buffer;
 
-   public    Buffer  cmd_buffer;        // Stores ctl changes, .., immediates note on/off,
-   public    Buffer  cmd_buffer_hidden; // SysEx remote_audio control messages (Eureka)
+   public    Buffer  cmd_buffer;        // Stores ctl changes, .., immediate note on/offs,
+   public    Buffer  cmd_buffer_hidden; // SysEx remote_audio control messages (Eureka) (not visible in Output Monitor)
    public    Buffer  note_buffer;       // Stores queued note on/off commands, always sent after cmd_buffer
 
-   public    STX_MIDIOutBuffer *[] out_buffers; // STX_MIDIOutBuffer instances, written by replay, read by writer thread
+   int num_out_buffers;
+   public STX_MIDIOutBuffer *[] out_buffers; // STX_MIDIOutBuffer instances, written by replay, read by writer thread
    public    int          write_buf_index;  // ring buffer index (0..out_buffers.numElements) (used by replay thread)
    public    int          read_buf_index;   // ring buffer index (0..out_buffers.numElements) (used by MIDI out writer thread)
    public    int          num_buf_avail;
    public    Mutex        out_mutex;        // Protects access to out_buffers
    boolean   b_invalid_state;  // after mutex timeout during send() (device driver hangs?)
 
-   public    boolean b_running;
-   protected boolean b_begun;
-   protected Thread  writer_thread;
-
-   public Condition cond_write;
+   public    boolean  b_running;
+   protected boolean  b_begun;
+   protected Thread  *writer_thread;
+   public Condition  *cond_write;
 
    boolean b_clk;     // true=send MIDI timing clock
    boolean b_mmcrec;  // true=send MMCREC sysex cmd when replay/recording starts (e.g. for Reason)
@@ -201,41 +193,54 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
    public method init(MIDIOut _midiout) {
       midiout <= deref _midiout;
 
-      cmd_buffer.size = CMD_BUFFER_SIZE;
-      cmd_buffer.fillZero();
-
-      cmd_buffer_hidden.size = CMD_BUFFER_SIZE;
-      cmd_buffer_hidden.fillZero();
-
-      note_buffer.size = NOTE_BUFFER_SIZE;
-      note_buffer.fillZero();
-
-      cond_write.create(false/*bManualReset*/);
-
-      num_out_buffers = NUM_OUT_BUFFERS;
-      initOutBuffers();
+      allocCmdAndNoteBuffers();
 
       param_mode.allocAndFill(16, MIDI_DATAENTRYMODE_MSBLSB/*0*/);
 
       if(null != midiout)
       {
-         // // log2 "MIDIOutDevice::init: creating writer_thread.";
+         cond_write <= new Condition;
+         cond_write.create(false/*bManualReset*/);
+
+         initOutBuffers();
+
          startWriterThread();
-         // // log2 "MIDIOutDevice::init: writer_thread created OK.";
       }
 
    }
 
    // <method.png>
    protected method startWriterThread() {
+      // log3 "MIDIOutDevice::startWriterThread: ENTER";
       b_running = true;
+      writer_thread <= new Thread;
       writer_thread.userdata = this;
       writer_thread.priority = THREAD_PRIORITY_TIME_CRITICAL;
       writer_thread.create(stx_midioutdevice_writer_thread);
+      // log3 "MIDIOutDevice::startWriterThread: LEAVE";
+   }
+
+   // <method.png>
+   protected method allocCmdAndNoteBuffersInt(int _cmdSz, int _noteSz) {
+      cmd_buffer.size = _cmdSz;
+      cmd_buffer.fillZero();
+
+      cmd_buffer_hidden.size = _cmdSz;
+      cmd_buffer_hidden.fillZero();
+
+      note_buffer.size = _noteSz;
+      note_buffer.fillZero();
+   }
+
+   // <method.png>
+   protected method allocCmdAndNoteBuffers() {
+      allocCmdAndNoteBuffersInt(CMD_BUFFER_SIZE, NOTE_BUFFER_SIZE);
    }
 
    // <init.png>
-   protected method initOutBuffers() {
+   protected method initOutBuffersInt(int _num, int _sz) {
+      log2 "STX_MIDIOutDevice::initOutBuffersInt: this="+#(this);
+      num_out_buffers = NUM_OUT_BUFFERS;
       out_buffers.alloc(num_out_buffers);
 
       int i = 0;
@@ -251,6 +256,11 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
       read_buf_index  = 0;
       write_buf_index = 0;
       num_buf_avail   = 0;
+   }
+
+   // <init.png>
+   protected method initOutBuffers() {
+      initOutBuffersInt(NUM_OUT_BUFFERS, OUT_BUFFER_SIZE);
    }
 
    // <method.png>
@@ -324,17 +334,9 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
 
    // <method_get.png>
    public virtual getAlias() : String {
-      if(null != midiout)
-      {
-         if(b_project)
-            return project_alias;
-         else
-            return getGlobalAlias();
-      }
-      else
-      {
-         return getGlobalAlias();
-      }
+      if(b_project && null != midiout)
+         return project_alias;
+      return getGlobalAlias();
    }
 
    // <method_get.png>
@@ -481,7 +483,6 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
 
    // <method_set.png>
    public =replay= method setEnableChannelPressureAndNoteOff(boolean _bEnable) {
-
       if(null != current_pipe_root)
       {
          MIDIPipeDevice pipeDev <= current_pipe_root.getDeviceByIdx(dev_idx);
@@ -492,7 +493,6 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
 
    // <method_set.png>
    public =replay= method setEnableRunningStatus(byte _ch, boolean _bEnable) {
-
       if(null != current_pipe_root)
       {
          MIDIPipeDevice pipeDev <= current_pipe_root.getDeviceByIdx(dev_idx);
@@ -1196,6 +1196,22 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
    }
 
    // <method.png>
+   protected method addCmdAndNoteBuffersToOutputMonitorHistory(local float _timeMillisec) {
+      local OutputMonitorEntry outMonEntry <= new OutputMonitorEntry;
+      outMonEntry.timestamp = _timeMillisec;
+      outMonEntry.copyCmdBuffer(cmd_buffer);
+      outMonEntry.copyNoteBuffer(note_buffer);
+
+      if(null == output_monitor_history)
+         output_monitor_history <= new PointerArray;
+
+      output_monitor_history.add(#(deref outMonEntry));
+
+      if(output_monitor_history.numElements > STConfig.output_mon_max_log_entries)
+         output_monitor_history.delete(0);
+   }
+
+   // <method.png>
    public method send(local float _timeMillisec) {
       // (note) usually called once per replay tick
 
@@ -1248,18 +1264,7 @@ class STX_MIDIOutDevice : STX_MIDIDevice {
 
                   if(replay.b_output_monitor && ((cmd_buffer.offset > 1) || (note_buffer.offset > 0)))
                   {
-                     local OutputMonitorEntry outMonEntry <= new OutputMonitorEntry;
-                     outMonEntry.timestamp = _timeMillisec;
-                     outMonEntry.copyCmdBuffer(cmd_buffer);
-                     outMonEntry.copyNoteBuffer(note_buffer);
-
-                     if(null == output_monitor_history)
-                        output_monitor_history <= new PointerArray;
-
-                     output_monitor_history.add(#(deref outMonEntry));
-
-                     if(output_monitor_history.numElements > STConfig.output_mon_max_log_entries)
-                        output_monitor_history.delete(0);
+                     addCmdAndNoteBuffersToOutputMonitorHistory(_timeMillisec);
                   }
 
                   if(cmd_buffer_hidden.offset)
