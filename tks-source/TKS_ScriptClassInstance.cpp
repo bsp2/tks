@@ -573,8 +573,7 @@ void TKS_ScriptClassInstance::freeMemberData(void) {
    // xxx TKS_MT: callDestructors removed (moved to yacFinalizeObject()..)
    if(member_data)
    {
-      sUI i;
-      for(i=0; i<class_decl->object_indices.num_elements; i++)
+      for(sUI i = 0u; i < class_decl->object_indices.num_elements; i++)
       {
          sU16 off = class_decl->object_indices.elements[i];
          if(member_data[off].si) // delete flag
@@ -589,7 +588,7 @@ void TKS_ScriptClassInstance::freeMemberData(void) {
 }
 
 void YAC_VCALL TKS_ScriptClassInstance::yacFinalizeObject(void *_context) {
-   if(_context != NULL)
+   if(NULL != _context)
    {
       if((!Dtkscompiler->parse_error)&&(!Dtkscompiler->no_destructors))
       {
@@ -621,11 +620,10 @@ void TKS_ScriptClassInstance::lazyInitMutexAndMemberData(void *_context, TKS_Scr
          member_data = new yacmem[class_decl->member_data_size];
          memset((void*)member_data, 0, sizeof(void*) * class_decl->member_data_size);
 
-         sU16 i;
          // Instantiate object members according to template object <o>
-         for(i=0; i<class_decl->object_indices.num_elements; i++)
+         for(sU16 i = 0u; i<class_decl->object_indices.num_elements; i++)
          {
-            sU16 off=class_decl->object_indices.elements[i];
+            sU16 off = class_decl->object_indices.elements[i];
             if(o->member_data[off].si) // is deletable (i.e. not just a pointer reference)
             {
                YAC_Object *t = o->member_data[off+1].o;
@@ -655,9 +653,21 @@ void TKS_ScriptClassInstance::lazyInitMutexAndMemberData(void *_context, TKS_Scr
 }
 
 void YAC_VCALL TKS_ScriptClassInstance::yacOperatorInit(void *_context/*MUST be nonzero*/, YAC_Object *_arg) {
+   // (note) called directly allocating instance
    if(_arg && YAC_CLID_CLASS == _arg->class_ID)
    {
       TKS_ScriptClassInstance *o = (TKS_ScriptClassInstance *)_arg;  // template object
+
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+      if(NULL == class_decl && NULL != o->class_decl)
+      {
+         tks_track_object_t *trk = &tkscript->track_meta_classes[o->class_decl->class_id];
+         if(trk->num_live == trk->max_live)
+            trk->max_live++;
+         trk->num_new++;
+         trk->num_live++;
+      }
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
 
       class_decl = o->class_decl;
 

@@ -72,6 +72,16 @@ struct TKS_PrintHook {
 #define TKS_PRINT_TARGET_LOG3        13
 #define TKS_PRINT_TARGET_LOG4        14
 
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+struct tks_track_object_t {
+   sSI num_live;
+   sSI max_live;
+   sSI num_new;
+   sSI num_delete;
+};
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
+
+
 class TKS_ScriptEngine : public YAC_Host {
 public:
    // ---- YAC_Host virtual method interface
@@ -534,6 +544,13 @@ public:
    YAC_String s_false;
 
    YAC_String tks_local_pathname; // folder for "local" chapter, ~/.tks/ resp. <winsystemroot>/temp/tks/. see tks_init_streamio()
+
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+   tks_track_object_t track_core_classes[YAC_MAX_CLASSES];
+   tks_track_object_t track_meta_classes[TKS_MAX_CLASSDECLS];
+   void printTrackObjectStats (void);
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
+
 
    public:
    TKS_ScriptEngine(void);

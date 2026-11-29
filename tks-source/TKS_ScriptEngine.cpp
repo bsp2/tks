@@ -337,6 +337,11 @@ TKS_ScriptEngine::TKS_ScriptEngine(void) {
 #endif // TKS_MT
 #endif // YAC_OBJECT_COUNTER
 
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+   ::memset(track_core_classes, 0, sizeof(track_core_classes));
+   ::memset(track_meta_classes, 0, sizeof(track_meta_classes));
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
+
    ObjectPool::Init();
 
 #ifdef TKS_USE_CHARALLOCATOR
@@ -2289,6 +2294,24 @@ void YAC_VCALL TKS_ScriptEngine::yacDelete(YAC_Object *_o) {
       }
 #endif // TKS_ALLOWNODELETEOBJECTS
 
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+      // core
+      {
+         tks_track_object_t *trk = &track_core_classes[_o->class_ID];
+         trk->num_live--;
+         trk->num_delete++;
+      }
+
+      // meta
+      if(YAC_CLID_CLASS == _o->class_ID)
+      {
+         TKS_ScriptClassInstance *sci = (TKS_ScriptClassInstance*)_o;
+         tks_track_object_t *trk = &tkscript->track_meta_classes[sci->class_decl->class_id];
+         trk->num_live--;
+         trk->num_delete++;
+      }
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
+
 #ifdef YAC_OBJECT_POOL
       if(_o->pool_handle.pool_id)
       {
@@ -2306,25 +2329,40 @@ void YAC_VCALL TKS_ScriptEngine::yacDelete(YAC_Object *_o) {
 
 YAC_Object *YAC_VCALL TKS_ScriptEngine::yacNewByID(sUI _classID) {
    //::printf("xxx yacNewByID(classID=%d)\n", _classID);
-   ////YAC_Object *o = atom_speedpath[_classID]->template_object->yacNew(NULL); // xxx TKS_MT: use *real* thread context (c'tors + exceptions!)
    YAC_Object *o = TKSCRIPT__ATOM_SPEEDPATH[_classID]->template_object->yacNewObject();
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+   if(NULL != o)
+   {
+      tks_track_object_t *trk = &track_core_classes[o->class_ID];
+      if(trk->num_live == trk->max_live)
+         trk->max_live++;
+      trk->num_live++;
+      trk->num_new++;
+
+      // if(b_runtime && YAC_CLID_BUFFER == o->class_ID)
+      //    ::printf("xxx yacNewByID: Buffer\n");
+   }
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
    return o;
 }
 
 YAC_Object *YAC_VCALL TKS_ScriptEngine::yacNewPooledByID(sUI _classID, sUI _poolHint) {
 #ifdef YAC_OBJECT_POOL
    YAC_Object *o = ObjectPool::New(_classID, _poolHint);
-   if(NULL == o)
+   if(NULL != o)
    {
-      // Pooling might be disabled or the pools are full
-      return TKSCRIPT__ATOM_SPEEDPATH[_classID]->template_object->yacNewObject();//yacNewByID(_classID);
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+      tks_track_object_t *trk = &track_core_classes[o->class_ID];
+      if(trk->num_live == trk->max_live)
+         trk->max_live++;
+      trk->num_live++;
+      trk->num_new++;
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
+      return o;
    }
-   return o;
-#else
-   // Do not use pooling
-   ////return TKS_ScriptEngine::yacNewByID(_classID);
-   return TKSCRIPT__ATOM_SPEEDPATH[_classID]->template_object->yacNewObject()
 #endif // YAC_OBJECT_POOL
+   // Pooling might be disabled or the pools are full
+   return yacNewByID(_classID);
 }
 
 void YAC_VCALL TKS_ScriptEngine::yacNewDeleteModifyCounter(sSI _deltaByteSize) {
@@ -2351,6 +2389,67 @@ sSI YAC_VCALL TKS_ScriptEngine::yacNewDeleteGetCounter(void) {
    return 0;
 #endif // YAC_GLOBAL_NEWDELETE
 }
+
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+void TKS_ScriptEngine::printTrackObjectStats(void) {
+   YAC_IntArray aSorted;
+   YAC_IntArray aMaxLive;
+
+   // core
+   ::printf("[dbg]\n[dbg] C++ classes:\n");
+   {
+      for(sUI i = 0u ; i < YAC_MAX_CLASSES; i++)
+         aMaxLive.add(track_core_classes[i].max_live);
+      aMaxLive.sortByValue(&aSorted);
+
+      // Top 50
+      for(sUI i = 0u; i < 50u; i++)
+      {
+         const sUI classID = aSorted._getRev(sSI(i));
+         const sSI maxLive = aMaxLive.elements[classID];
+         const sSI numLive = track_core_classes[classID].num_live;
+         const sSI numNew = track_core_classes[classID].num_new;
+         const sSI numDelete = track_core_classes[classID].num_delete;
+         YAC_Object *templ = TKSCRIPT__ATOM_SPEEDPATH[classID]->template_object;
+         const char *sName = templ->yacClassName();
+         ::printf("[dbg]  %2u.: core classID=%3u \"%s\"", (i+1u), classID, sName);
+         const sSI numChars = strlen(sName);
+         const sSI numSpace = sMAX(0, 30-numChars);
+         for(sSI k = 0; k < numSpace; k++)
+            ::printf(" ");
+         ::printf(" #new=%8u #delete=%8u live=%8u max=%8u\n", numNew, numDelete, numLive, maxLive);
+      }
+   }
+
+   // meta
+   ::printf("[dbg]\n[dbg] Script classes:\n");
+   {
+      aMaxLive.empty();
+      for(sUI i = 0u ; i < TKS_MAX_CLASSDECLS; i++)
+         aMaxLive.add(track_meta_classes[i].max_live);
+      aMaxLive.sortByValue(&aSorted);
+
+      // Top 50
+      for(sUI i = 0u; i < 50u; i++)
+      {
+         const sUI classID = aSorted._getRev(sSI(i));
+         const sSI maxLive = aMaxLive.elements[classID];
+         const sSI numLive = track_meta_classes[classID].num_live;
+         const sSI numNew = track_meta_classes[classID].num_new;
+         const sSI numDelete = track_meta_classes[classID].num_delete;
+         TKS_ClassDecl *cd = ((TKS_Compiler*)compiler)->class_decls.elements[classID];
+         const char *sName = (const char*)cd->name.chars;
+         ::printf("[dbg]  %2u.: meta classID=%3u \"%s\"", (i+1u), classID, sName);
+         const sSI numChars = strlen(sName);
+         const sSI numSpace = sMAX(0, 30-numChars);
+         for(sSI k = 0; k < numSpace; k++)
+            ::printf(" ");
+         ::printf(" #new=%8u #delete=%8u live=%8u max=%8u\n", numNew, numDelete, numLive, maxLive);
+      }
+   }
+
+}
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
 
 sUI YAC_VCALL TKS_ScriptEngine::yacGetDebugLevel(void) {
    return (sUI)configuration.debug_level;

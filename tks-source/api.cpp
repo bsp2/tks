@@ -14103,16 +14103,27 @@ static void YAC_CALL APIC__Debug(void) {
 #endif // TKS_DCON
 }
 
+
 static void YAC_CALL APIC__DebugLoop(void) {
 #ifdef TKS_DCON
-   Dprintf("[...] _DebugLoop() called.\n");
-
+   Dprintf("[...] _DebugLoop() called\n");
 #endif // TKS_DCON
 
-   ::exit(20);
-   ////while(1);
+   // ::exit(20);
+   while(1);
 }
 
+
+static void YAC_CALL APIC__DebugStats(void) {
+#ifdef TKS_DCON
+#ifdef TKS_TRACK_OBJECT_NEW_DELETE
+   Dprintf("[...] _DebugStats() called\n");
+   tkscript->printTrackObjectStats();
+#else
+   Dprintf("[...] _DebugStats() called (recompile with -DTKS_TRACK_OBJECT_NEW_DELETE!)\n");
+#endif // TKS_TRACK_OBJECT_NEW_DELETE
+#endif // TKS_DCON
+}
 
 
 static void YAC_CALL APIC__DebugOC(void) {
@@ -15546,6 +15557,7 @@ sBool TKS_ScriptEngine::registerBuiltinClasses(void) {
    //  (**DEPRECATED**)
    yacRegisterFunction((void*)APIC__Debug,              "_Debug",               0,0,   0,0,       argt,  8);
    yacRegisterFunction((void*)APIC__DebugLoop,          "_DebugLoop",           0,0,   0,0,       argt,  8);
+   yacRegisterFunction((void*)APIC__DebugStats,         "_DebugStats",          0,0,   0,0,       argt,  8);
    yacRegisterFunction((void*)APIC__DebugOC,            "_DebugOC",             0,0,   0,0,       argt,  8);
    yacRegisterFunction((void*)APIC_exit,                "exit",                 0,0,   1,arg_i,   argt, 12);
    yacRegisterFunction((void*)APIC_getenv,              "getenv",               3,0,   1,arg_o,   argt, 19);
@@ -15594,6 +15606,7 @@ sBool TKS_ScriptEngine::registerBuiltinClasses(void) {
    yacRegisterFunction((void*)_APIC_putenv,              "putenv",              1,0, 1,arg_o,   argt, 1);
    yacRegisterFunction((void*) APIC__Debug,              "_Debug",              0,0, 0,0,       argt, 8);
    yacRegisterFunction((void*) APIC__DebugLoop,          "_DebugLoop",          0,0, 0,0,       argt, 8);
+   yacRegisterFunction((void*) APIC__DebugStats,         "_DebugStats",         0,0, 0,0,       argt, 8);
    yacRegisterFunction((void*) APIC__DebugOC,            "_DebugOC",            0,0, 0,0,       argt, 8);
    yacRegisterFunction((void*)_APIC_mathPowerf,          "mathPowerf",          2,0, 2,arg_ff,  argt, 2);
    yacRegisterFunction((void*)_APIC_pow,                 "pow",                 2,0, 2,arg_ff,  argt, 2);

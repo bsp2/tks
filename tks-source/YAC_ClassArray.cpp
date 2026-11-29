@@ -46,7 +46,7 @@ void YAC_ClassArray::yacArraySetTemplate(YAC_Object *_templateObject) {
 void YAC_ClassArray::setTemplate(YAC_Object *_sci) {
    if(YAC_CHK(_sci, YAC_CLID_CLASS))
    {
-      TKS_ScriptClassInstance *sci=(TKS_ScriptClassInstance *)_sci;
+      TKS_ScriptClassInstance *sci = (TKS_ScriptClassInstance *)_sci;
 
       YAC_ClassArray::free();
 
@@ -60,12 +60,11 @@ void YAC_ClassArray::setTemplate(YAC_Object *_sci) {
 
 sBool YAC_VCALL YAC_ClassArray::yacIteratorInit(YAC_Iterator *_it) const {
    Diteratorinit(TKS_ScriptClassArrayIterator);
-   return 1;
+   return YAC_TRUE;
 }
 
 void YAC_VCALL YAC_ClassArray::yacSerialize(YAC_Object *_ofs, sUI _rtti) {
    YAC_BEG_SERIALIZE();
-
 
    /// ---- write namespace name ----
    class_decl->nspace->name.yacSerialize(_ofs, 0);
@@ -119,7 +118,7 @@ sUI YAC_VCALL YAC_ClassArray::yacDeserialize(YAC_Object *_ifs, sUI _rtti) {
             (char*)nspaceName.chars
             );
          // Failed
-         return 0;
+         return 0u;
       }
    }
 
@@ -129,19 +128,19 @@ sUI YAC_VCALL YAC_ClassArray::yacDeserialize(YAC_Object *_ifs, sUI _rtti) {
    if(!cd)
    {
       Dprintf("[---] ClassArray::deserialize: cannot find template for class \"%s\".\n",
-         (char*)cln.chars);
+              (char*)cln.chars
+              );
       return 0;
    }
    class_decl=cd;
 
-   sUI ne=YAC_DESERIALIZE_I32();
-   if(((sUI)ne)<tkscript->configuration.streamMaxArraySize)
+   sUI ne = YAC_DESERIALIZE_I32();
+   if(sUI(ne) < tkscript->configuration.streamMaxArraySize)
    {
       if(YAC_ClassArray::alloc(ne)) // create new elements according to class_decl->class_template
       {
-         num_elements=ne;
-         sUI i;
-         for(i=0; i<ne; i++)
+         num_elements = ne;
+         for(sUI i = 0u; i < ne; i++)
          {
             if(YAC_DESERIALIZE_I8()) // bool used
             {
@@ -154,7 +153,8 @@ sUI YAC_VCALL YAC_ClassArray::yacDeserialize(YAC_Object *_ifs, sUI _rtti) {
    else
    {
       Dprintf("[---] ClassArray::deserialize: insane array size (%i>%i)\n",
-         ne, tkscript->configuration.streamMaxArraySize);
+              ne, tkscript->configuration.streamMaxArraySize
+              );
    }
    return 0;
 }
@@ -190,7 +190,7 @@ sSI YAC_ClassArray::_remove(YAC_Object *_o) {
    {
       if((void*)elements[i] == (void*)_o)
       {
-         return _delete((sSI)i);
+         return _delete(sSI(i));
       }
    }
    return 0;
@@ -257,7 +257,7 @@ sSI YAC_ClassArray::_insert(sSI _index, YAC_Object *_val) {
    else if(YAC_CHK(_val, YAC_CLID_VALUE))
    {
       YAC_ValueObject *vo = (YAC_ValueObject*) _val;
-      if(vo->type >=YAC_TYPE_OBJECT)
+      if(vo->type >= YAC_TYPE_OBJECT)
       {
          YAC_Object *o = vo->value.object_val;
          if(YAC_CHK(o, YAC_CLID_CLASS))
@@ -268,12 +268,12 @@ sSI YAC_ClassArray::_insert(sSI _index, YAC_Object *_val) {
                if(vo->deleteme)
                {
                   elements[index] = sci;
-                  vo->deleteme = 0;
+                  vo->deleteme = YAC_FALSE;
                }
                else
                {
                   // ---- create new object and copy _value ----
-                  /*TKS_Context *ctx = */tkscript->lockGlobalContext(); // xxx TKS_MT: use real script thread
+                  tkscript->lockGlobalContext(); // xxx TKS_MT: use real script thread
                   elements[_index] = (TKS_ScriptClassInstance*) YAC_CLONE_POOLED(NULL, class_decl->class_template); // xxx TKS_MT init follows (NULL ok)
                   tkscript->unlockGlobalContext();
                   if(elements[_index])
@@ -308,73 +308,23 @@ sSI YAC_ClassArray::_insert(sSI _index, YAC_Object *_val) {
    }
 }
 
-#if 0
-sSI YAC_ClassArray::_delete(sSI _index) {
-   sUI index = (sUI) _index;
-   if(index < num_elements)
-   {
-      if(num_elements > 1)
-      {
-         TKS_ScriptClassInstance **ne=new TKS_ScriptClassInstance*[max_elements - 1];
-         if(NULL != ne)
-         {
-            if(NULL != elements[index]) // should always be allocated ..!
-            {
-               YAC_DELETE(elements[index]);
-               elements[index] = NULL;
-            }
-            sUI i=0;
-            // shrink
-            for(i=0; i<index; i++)
-            {
-               ne[i] = elements[i]; // copy elements
-            }
-            i++; // skip <index>
-            for(; i<max_elements; i++)
-            {
-               ne[i-1] = elements[i]; // copy elements
-            }
-            delete [] elements;
-            elements = ne;
-            max_elements--;
-            num_elements--;
-            return 1;
-         }
-         else
-         {
-            Dprintf("\n[---] YAC_ClassArray::delete: failed to allocate new element pointers (%i)\n", max_elements-1);
-            return 0;
-         }
-      }
-      else
-      {
-         // Deleting last element
-         YAC_ClassArray::free();
-         return 1;
-      }
-   }
-   return 0;
-}
-#endif // 0
-
-
 sSI YAC_ClassArray::_delete(sSI _index) {
    // Fast delete, leaves NULL "holes" in the array (which are then fixed by realloc() later)
    sUI index = (sUI) _index;
-   if(index<num_elements)
+   if(index < num_elements)
    {
-      if(num_elements>1)
+      if(num_elements > 1u)
       {
          if(elements[index])
          {
             YAC_DELETE(elements[index]);
             elements[index] = NULL;
          }
-         for(sUI i=index; i<(num_elements-1); i++)
+         for(sUI i = index; i < (num_elements-1u); i++)
          {
-            elements[i]=elements[i+1];
+            elements[i] = elements[i + 1u];
          }
-         elements[num_elements-1] = NULL;
+         elements[num_elements - 1u] = NULL;
       }
       num_elements--;
       return 1;
@@ -384,13 +334,13 @@ sSI YAC_ClassArray::_delete(sSI _index) {
 
 
 void YAC_VCALL YAC_ClassArray::yacArraySet(void *_context, sUI _index, YAC_Value *_value) {
-   if(((sUI)_index)>=max_elements)
+   if(sUI(_index) >= max_elements)
    {
-      if(tkscript->configuration.b_autoresizearrays && (((sSI)_index) >= 0))
+      if(tkscript->configuration.b_autoresizearrays && (sSI(_index) >= 0))
       {
          if(YAC_ClassArray::realloc(tks_grow_array(_index+1)))
          {
-            num_elements=_index+1;
+            num_elements = _index + 1u;
             goto YAC_ClassArray_yacarrayset_1;
          }
       }
@@ -403,14 +353,14 @@ void YAC_VCALL YAC_ClassArray::yacArraySet(void *_context, sUI _index, YAC_Value
       Drtthrow(NULL, TKS_EXCEPTION_WRITEARRAYOUTOFBOUNDS, msg);
       return;
    }
-   if(((sUI)_index)>=num_elements) // track highest access point
+   if(sUI(_index) >= num_elements) // track highest access point
    {
-      num_elements=_index+1;
+      num_elements = _index + 1u;
    }
 YAC_ClassArray_yacarrayset_1:
    if(_value->type >= YAC_TYPE_OBJECT)
    {
-      if(_value->value.object_val->class_ID!=YAC_CLID_CLASS)
+      if(YAC_CLID_CLASS != _value->value.object_val->class_ID)
       {
          Dprintf("[---] YAC_ClassArray::yacArraySet: object type mismatch. (index=%i, need=\"%s::%s\" have=\"%s\".\n",
             _index,
@@ -440,8 +390,8 @@ YAC_ClassArray_yacarrayset_1:
          Drtthrow(NULL, TKS_EXCEPTION_NATIVECLASSTYPEMISMATCH, msg);
          return;
       }
-      TKS_ScriptClassInstance *cco=(TKS_ScriptClassInstance*)_value->value.object_val;
-      ////if(cco->class_decl->class_id != class_decl->class_id)
+
+      TKS_ScriptClassInstance *cco = (TKS_ScriptClassInstance*)_value->value.object_val;
       if(!cco->class_decl->ancestor_table[class_decl->class_id]) // Same or derived class ?
       {
          Dprintf("[---] YAC_ClassArray::yacArraySet: script class type mismatch. (index=%i, need=\"%s::%s\" have=\"%s::%s\".\n",
@@ -475,12 +425,12 @@ YAC_ClassArray_yacarrayset_1:
       if(_value->deleteme)
       {
          // reference _value (pointer object)
-         _value->deleteme=0;
+         _value->deleteme = YAC_FALSE;
          if(elements[_index])
          {
             YAC_DELETE(elements[_index]);
          }
-         elements[_index]=cco; //_value->value.object_val;
+         elements[_index] = cco;
       }
       else
       {
@@ -524,16 +474,16 @@ void YAC_VCALL YAC_ClassArray::yacArrayGet(void *_context, sUI _index, YAC_Value
       ////msg->alloc(96);
       msg->printf("ClassArray index >>%i<< out of bounds (max=%i)", _index, max_elements);
       PTN_Env env; env.continue_flag=1; env.context=(TKS_Context*)_context;
-      PTN_Env*_env = &env;
+      PTN_Env *_env = &env;
       Drtthrow(NULL, TKS_EXCEPTION_READARRAYOUTOFBOUNDS, msg);
    }
 }
 
 void YAC_VCALL YAC_ClassArray::yacArrayGetDeref(void *_context, sUI _index, YAC_Value *_r) {
-   if(((sUI)_index)<max_elements)
+   if(sUI(_index) < max_elements)
    {
       _r->initObject(elements[_index], (elements[_index]!=0)?1:0 ); // return value
-      elements[_index] = 0; // remove element from array
+      elements[_index] = NULL; // remove element from array
    }
    else
    {
@@ -549,7 +499,7 @@ void YAC_VCALL YAC_ClassArray::yacArrayGetDeref(void *_context, sUI _index, YAC_
 }
 
 YAC_Object *YAC_ClassArray::get(sSI _index) {
-   if( ((sUI)_index) < max_elements )
+   if(sUI(_index) < max_elements)
    {
       return elements[_index];
    }
@@ -560,10 +510,10 @@ YAC_Object *YAC_ClassArray::get(sSI _index) {
 }
 
 void YAC_ClassArray::getDeref(sSI _index, YAC_Value *_r) {
-   if( ((sUI)_index)<max_elements )
+   if(sUI(_index) < max_elements)
    {
-      _r->initObject(elements[_index], (elements[_index]!=0)?1:0 ); // return value
-      elements[_index] = 0; // remove element from array
+      _r->initObject(elements[_index], (NULL != elements[_index])?1:0);
+      elements[_index] = NULL;
    }
    else
    {
@@ -764,14 +714,14 @@ sBool YAC_ClassArray::realloc(sUI _maxElements) {
 }
 
 void YAC_VCALL YAC_ClassArray::yacOperator(sSI _cmd, YAC_Object *_o, YAC_Value *_r) {
-   if(_o!=((YAC_Object*)this))
+   if(_o != ((YAC_Object*)this))
    {
       if(YAC_OP_ASSIGN == _cmd)
       {
          if(YAC_CHK(_o, YAC_CLID_CLASSARRAY))
          {
-            YAC_ClassArray *o=(YAC_ClassArray *)_o;
-            if((NULL == class_decl) || (NULL == o->class_decl))
+            YAC_ClassArray *o = (YAC_ClassArray *)_o;
+            if( (NULL == class_decl) || (NULL == o->class_decl) )
             {
                // can happen when initializing a script class that has a ClassArray member which has not been assigned a class template, yet
                return;
@@ -782,8 +732,8 @@ void YAC_VCALL YAC_ClassArray::yacOperator(sSI _cmd, YAC_Object *_o, YAC_Value *
             }
             YAC_ClassArray::realloc(o->num_elements);
             sUI i;
-            num_elements=o->num_elements;
-            for(i=0; i<num_elements; i++)
+            num_elements = o->num_elements;
+            for(i = 0u; i < num_elements; i++)
             {
                if(o->elements[i])
                {
@@ -801,7 +751,7 @@ void YAC_VCALL YAC_ClassArray::yacOperator(sSI _cmd, YAC_Object *_o, YAC_Value *
                   if(elements[i])
                   {
                      YAC_DELETE(elements[i]);
-                     elements[i]=0;
+                     elements[i] = NULL;
                   }
                }
             }
@@ -809,23 +759,23 @@ void YAC_VCALL YAC_ClassArray::yacOperator(sSI _cmd, YAC_Object *_o, YAC_Value *
          }
          else if(YAC_VALID(_o))
          {
-            sUI num=_o->yacArrayGetNumElements();
+            sUI num = _o->yacArrayGetNumElements();
             YAC_ClassArray::realloc(num);
-            num_elements=num;
+            num_elements = num;
 
             sUI i;
             YAC_Value ev;
-            for(i=0; i<num_elements; i++)
+            for(i = 0u; i < num_elements; i++)
             {
                _o->yacArrayGet(NULL, i, &ev); // xxx TKS_MT: use *real* thread context (exceptions!)
-               sBool b_ok=0;
-               if(ev.type>=YAC_TYPE_OBJECT)
+               sBool b_ok = YAC_FALSE;
+               if(ev.type >= YAC_TYPE_OBJECT)
                {
                   if(ev.value.object_val)
                   {
                      if(!elements[i]) // xxx is there ever a null pointer?
                      {
-                        elements[i]=(TKS_ScriptClassInstance*) YAC_CLONE_POOLED(NULL, class_decl->class_template);
+                        elements[i] = (TKS_ScriptClassInstance*) YAC_CLONE_POOLED(NULL, class_decl->class_template);
                      }
                      if(elements[i])
                      {
@@ -839,7 +789,7 @@ void YAC_VCALL YAC_ClassArray::yacOperator(sSI _cmd, YAC_Object *_o, YAC_Value *
                   if(elements[i])
                   {
                      YAC_DELETE(elements[i]);
-                     elements[i]=0;
+                     elements[i] = NULL;
                   }
                }
             }
@@ -855,8 +805,8 @@ void YAC_ClassArray::yacOperatorInit(void *_context, YAC_Object *_o) {
 
    if(YAC_CHK(_o, YAC_CLID_CLASSARRAY))
    {
-      YAC_ClassArray *o=(YAC_ClassArray *)_o;
-      class_decl=o->class_decl;
+      YAC_ClassArray *o = (YAC_ClassArray *)_o;
+      class_decl = o->class_decl;
    }
 }
 
@@ -877,42 +827,41 @@ sBool YAC_ClassArray::isEmpty(void) {
 }
 
 void YAC_ClassArray::reverse(void) {
-   if(num_elements&&elements)
+   if(num_elements && elements)
    {
-      TKS_ScriptClassInstance**s=elements;
-      sSI l=(num_elements)>>1;
+      TKS_ScriptClassInstance**s = elements;
+      sSI l = (num_elements)>>1;
       TKS_ScriptClassInstance**d=&elements[num_elements-1];
-      for(; l>=0; l--)
+      for(; l >= 0; l--)
       {
          TKS_ScriptClassInstance*t;
-         t=*s;
-         *s++=*d;
-         *d--=t;
+         t = *s;
+         *s++ = *d;
+         *d-- = t;
       }
    }
 }
 
 YAC_Object *YAC_ClassArray::getNextFree(void) {
-   if(num_elements!=max_elements)
+   if(num_elements != max_elements)
    {
       return elements[num_elements++];
    }
    else
    {
-      return 0;
+      return NULL;
    }
 }
 
 void YAC_ClassArray::setNumElements(sUI _ne) {
    if(_ne <= max_elements)
    {
-      num_elements=_ne;
+      num_elements = _ne;
    }
 }
 
 sSI YAC_ClassArray::contains(YAC_Object *_o) {
-   sUI i;
-   for(i=0; i<num_elements; i++)
+   for(sUI i = 0u; i < num_elements; i++)
    {
       if(elements[i]->yacEquals(_o))
       {
@@ -925,11 +874,11 @@ sSI YAC_ClassArray::contains(YAC_Object *_o) {
 sSI YAC_ClassArray::_swap(sSI _indexs, sSI _indexd) {
    sUI idxs = (sUI) _indexs;
    sUI idxd = (sUI) _indexd;
-   if(idxs!=idxd)
+   if(idxs != idxd)
    {
-      if(idxs<num_elements)
+      if(idxs < num_elements)
       {
-         if(idxd<num_elements)
+         if(idxd < num_elements)
          {
             TKS_ScriptClassInstance *t;
             t = elements[idxd];
@@ -944,7 +893,7 @@ sSI YAC_ClassArray::_swap(sSI _indexs, sSI _indexd) {
 
 sSI YAC_ClassArray::indexOfPointer(YAC_Object*_o, sSI _off) {
    sUI i = (sUI) _off;
-   for(; i<num_elements; i++)
+   for(; i < num_elements; i++)
    {
       if( ((void*)elements[i]) == ((void*)_o) )
       {
@@ -958,7 +907,7 @@ sSI YAC_ClassArray::indexOfPointer(YAC_Object*_o, sSI _off) {
 
 sSI YAC_ClassArray::indexOfObject(YAC_Object*_o, sSI _off) {
    sUI i = (sUI) _off;
-   for(; i<num_elements; i++)
+   for(; i < num_elements; i++)
    {
       if(YAC_VALID(elements[i]))
       {
@@ -969,7 +918,7 @@ sSI YAC_ClassArray::indexOfObject(YAC_Object*_o, sSI _off) {
       }
       else
       {
-         if( ! (YAC_VALID(_o)))
+         if(!(YAC_VALID(_o)))
          {
             return i;
          }
@@ -991,7 +940,7 @@ void YAC_ClassArray::_useAll(void) {
 }
 
 YAC_Object *YAC_ClassArray::_getFirst(void) {
-   if(num_elements > 0)
+   if(num_elements > 0u)
    {
       return elements[0];
    }
@@ -1002,7 +951,7 @@ YAC_Object *YAC_ClassArray::_getFirst(void) {
 }
 
 YAC_Object *YAC_ClassArray::_getLast(void) {
-   if(num_elements > 0)
+   if(num_elements > 0u)
    {
       return elements[num_elements - 1];
    }

@@ -117,9 +117,12 @@
 /// Char allocator max. string size
 #define TKS_CHARALLOCATOR_THRESHOLD (64)
 
-/// if defined, use QueryPerformanceCounter() for TKS_ScriptEngine::getMilliseconds()
+/// When defined, use QueryPerformanceCounter() for TKS_ScriptEngine::getMilliseconds()
 ///  to increase accuracy (w/o it's ~16ms)
 #define TKS_WIN32_USE_PERFCOUNTER defined
+
+/// When defined, track objects by class_ID / class_decl->class_id
+#define TKS_TRACK_OBJECT_NEW_DELETE defined
 
 #ifdef TKS_SPEEDHACKS
 #undef TKS_TRACE_NODES
@@ -154,6 +157,7 @@
 #undef TKS_USE_NODEALLOCATOR
 #undef TKS_USE_CHARALLOCATOR
 #undef TKS_WIN32_USE_PERFCOUNTER
+#undef TKS_TRACK_OBJECT_NEW_DELETE
 #if 1
 #undef TKS_MT
 #define YAC_FORCE_NO_TLS          defined
