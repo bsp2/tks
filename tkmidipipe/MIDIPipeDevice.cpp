@@ -10,7 +10,7 @@
 // ---- created: 01Sep2014
 // ---- changed: 11Sep2015, 14Sep2015, 17Jul2016, 09Sep2016, 03Dec2016, 03Mar2017, 27May2017
 // ----          18Aug2017, 22Jan2019, 25Jul2021, 24Apr2022, 14Jun2023, 26Jun2023, 08Jul2023
-// ----          27Nov2026
+// ----          27Nov2026, 29Nov2026
 // ----
 // ----
 // ----
@@ -112,28 +112,35 @@ void MIDIPipeDevice::setBuffers(YAC_Buffer *_cmdBuffer, YAC_Buffer *_noteBuffer)
    cmd_buffer  = _cmdBuffer;
    note_buffer = _noteBuffer;
 
-#if MIDIPIPEDEVICE_MAX_OVERFLOW_BUFFERS > 0u
-   if(NULL == overflow_cmd_buffers[0])
+   lazyAllocOverflowBuffers();
+}
+
+void MIDIPipeDevice::lazyAllocOverflowBuffers(void) {
+   if(b_use_overflow_buffers)
    {
-      // (note) buffers are lazy-alloc'd when setBuffers() is called
-      for(sUI i = 0u; i < MIDIPIPEDEVICE_MAX_OVERFLOW_BUFFERS; i++)
+#if MIDIPIPEDEVICE_MAX_OVERFLOW_BUFFERS > 0u
+      if(NULL == overflow_cmd_buffers[0])
       {
-         YAC_Buffer *buf = YAC_New_Buffer();
-         buf->yacArrayAlloc(MIDIPIPEDEVICE_OVERFLOW_BUFFER_SZ);
-         overflow_cmd_buffers [i] = buf;
+         // (note) buffers are lazy-alloc'd when setBuffers() is called
+         for(sUI i = 0u; i < MIDIPIPEDEVICE_MAX_OVERFLOW_BUFFERS; i++)
+         {
+            YAC_Buffer *buf = YAC_New_Buffer();
+            buf->yacArrayAlloc(MIDIPIPEDEVICE_OVERFLOW_BUFFER_SZ);
+            overflow_cmd_buffers [i] = buf;
 
-         buf = YAC_New_Buffer();
-         buf->yacArrayAlloc(MIDIPIPEDEVICE_OVERFLOW_BUFFER_SZ);
-         overflow_note_buffers[i] = buf;
+            buf = YAC_New_Buffer();
+            buf->yacArrayAlloc(MIDIPIPEDEVICE_OVERFLOW_BUFFER_SZ);
+            overflow_note_buffers[i] = buf;
+         }
       }
-   }
 #endif // MIDIPIPEDEVICE_MAX_OVERFLOW_BUFFERS > 0u
-
+   }
 }
 
 void MIDIPipeDevice::setEnableUseOverflowBuffers(sBool _bUseOverflowBuffers) {
    // yac_host->printf("xxx MIDIPipeDevice::setEnableUseOverflowBuffers: bUseOverflowBuffers=%d\n", _bUseOverflowBuffers);
    b_use_overflow_buffers = _bUseOverflowBuffers;
+   lazyAllocOverflowBuffers();
 }
 
 sBool MIDIPipeDevice::getEnableUseOverflowBuffers(void) {

@@ -10,7 +10,7 @@
 // ---- created: 01Sep2014
 // ---- changed: 11Jan2015, 16Feb2015, 11Sep2015, 14Sep2015, 09Sep2016, 03Dec2016, 03Mar2017
 // ----          22Nov2017, 22Jan2019, 15Apr2020, 25Jul2021, 24Apr2022, 14Jun2023, 26Jun2023
-// ----          08Jul2023, 06Oct2024, 27May2025, 27Nov2026
+// ----          08Jul2023, 06Oct2024, 27May2025, 27Nov2026, 29Nov2026
 // ----
 // ----
 // ----
@@ -101,6 +101,7 @@ YC class MIDIPipeDevice : public YAC_Object {
    void setDevIdx(sUI _devIdx);
    void selectNextOverflowBuffer (void);
    void lazyAllocChannels (void);
+   void lazyAllocOverflowBuffers (void);
 
   public:
    YM void setBuffers(YAC_Buffer *_cmdBuffer, YAC_Buffer *_noteBuffer);
