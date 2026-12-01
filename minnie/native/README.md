@@ -1,6 +1,6 @@
 This is the standalone C / C++ build of the `Minnie` vector graphics API (distributed under terms of the [MIT license](../LICENSE)).
 
-[main.c](main.c) contains a set of 237 test cases for Minnie's ShaderVG render backend ([screenshots](../tkminnie/tests/screenshots/), [API docs](https://html-preview.github.io/?url=https://raw.githubusercontent.com/bsp2/tks/main/apidocs/ee/ShaderVG.html)).
+[main.c](main.c) contains a set of 238 test cases for Minnie's ShaderVG render backend ([screenshots](../tkminnie/tests/screenshots/), [API docs](https://html-preview.github.io/?url=https://raw.githubusercontent.com/bsp2/tks/main/apidocs/ee/ShaderVG.html)).
 
 See [here](../tkminnie/README.md) for `TKS` language bindings and script version of the test cases.
 
@@ -748,6 +748,9 @@ See [here](../tkminnie/README.md) for `TKS` language bindings and script version
 - test_236_begin_line_strip_miter_aa_conic_closed
   
   ![screenhots](../tkminnie/tests/screenshots/test_236_begin_line_strip_miter_aa_conic_closed.png)
+- test_237_begin_line_strip_pattern_bevel_vbo
+  
+  ![screenhots](../tkminnie/tests/screenshots/test_237_begin_line_strip_pattern_bevel_vbo.png)
 
 # Acknowledgments
 

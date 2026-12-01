@@ -327,7 +327,8 @@ int RENDER_BEGIN_LINE_STRIP_MITER_RADIAL                    = 233;
 int RENDER_BEGIN_LINE_STRIP_MITER_AA_RADIAL                 = 234;
 int RENDER_BEGIN_LINE_STRIP_MITER_CONIC_CLOSED              = 235;
 int RENDER_BEGIN_LINE_STRIP_MITER_AA_CONIC_CLOSED           = 236;
-int NUM_RENDER_MODES                                        = 237;
+int RENDER_BEGIN_LINE_STRIP_PATTERN_BEVEL_VBO               = 237;
+int NUM_RENDER_MODES                                        = 238;
 
 int render_mode = RENDER_RECT_FILL_AA;  // UP/DOWN
 int auto_cycle_num_frames = 0;//200;  // >0:auto-cycle tests (any key stroke interrupts this)
@@ -569,6 +570,7 @@ StringArray mode_names = [/*   0 */ "rect_fill_aa",
                           /* 234 */ "begin_line_strip_miter_aa_radial",
                           /* 235 */ "begin_line_strip_miter_conic_closed",
                           /* 236 */ "begin_line_strip_miter_aa_conic_closed",
+                          /* 237 */ "begin_line_strip_pattern_bevel_vbo",
                           ];
 
 Buffer buf_vbo; buf_vbo.size = sdvg_HaveGLVertexID() ? 16384 : 131072;
@@ -3509,6 +3511,69 @@ function TestBeginLineStripPatternDecalMiterDiagonal(boolean _bAA) {
    }
 }
 
+// ---------------------------------------------------------------------------- TestBeginLineStripPatternBevelVBO (237)
+int tc237_vbo_id = 0;
+function TestBeginLineStripPatternBevelVBO() {
+   //
+   // Demonstrates how to setup a VBO using an sdvg_Begin*() function, then render it afterwards.
+   //
+   // The sdvg_Begin*() functions do not render anything when the currently bound VBO
+   //  - is not the (internal) scratch buffer, i.e. a custom VBO (sdvg_CreateVBO())
+   //  - is mapped
+
+   sdvg_BindTexture2D(tex_line_pattern_alpha_id, true/*bRepeat*/, true/*bFilter*/);
+   sdvg_SetLinePatternScale(0.5f / 112.0f);
+   sdvg_SetLinePatternOffset(ang_w * (4.0f / 2PI));
+   sdvg_SetStrokeWidth(stroke_w * 4.0f);
+
+   int numSeg = 64;
+   int numPoints = numSeg + 2;
+
+   if(0 == tc237_vbo_id)
+   {
+      // Create VBO and add vertex attribute data
+      //   - do not render anything, yet (while VBO is mapped)
+      tc237_vbo_id = sdvg_CreateVBO(12*numPoints);
+      sdvg_MapVBO(tc237_vbo_id);
+
+      float w = (2PI / numSeg);
+      float a = ang_x;
+      float x = -220.0;
+      float xStep = 440.0 / numSeg;
+      if(sdvg_BeginLineStripPatternBevelAA(numPoints))
+      {
+         for(int pointIdx = 0; pointIdx < numPoints; pointIdx++)
+         {
+            float y = sin(a) * VP_H*0.25;
+            sdvg_Vertex2f(x, y);
+            a += w;
+            x += xStep;
+         }
+         sdvg_End();
+      }
+
+      sdvg_UnmapVBO();
+   }
+
+   // Bind pre-initialized lines VBO and render it 17 times using different transforms
+   {
+      sdvg_ProjInitOrtho(VP_W*0.5, VP_H*0.5);
+      sdvg_BindVBO(tc237_vbo_id);
+      int num = 17;
+      float aStep = (2PI / num) * sin(ang_w) * 0.5;
+      for(int i = num; i > 0; i--)
+      {
+         float lum = powf(0.94, i);
+         float lum2 = lum*lum;
+         sdvg_SetStrokeColor4f(lum2*lum, lum2, lum, fill_alpha);
+         if(sdvg_BeginLineStripPatternBevelAA(numPoints))
+            sdvg_End();
+         sdvg_ModelRotatef(aStep);
+      }
+      sdvg_UnbindVBO();
+   }
+}
+
 // ---------------------------------------------------------------------------- DrawTest
 function DrawTest() {
    float centerX;
@@ -5645,6 +5710,10 @@ function DrawTest() {
          sdvg_SetStrokeWidth(stroke_w * 16.0f);
          TestBeginLineStripFlatMiterClosed(true/*bAA*/);
          break;
+
+      case RENDER_BEGIN_LINE_STRIP_PATTERN_BEVEL_VBO: // 237
+         TestBeginLineStripPatternBevelVBO();
+         break;
    }
 }
 
@@ -5958,10 +6027,16 @@ function onKeyboard(Key _k) {
 
       case VKEY_UP:
          SelectRenderMode(mathWrapi(render_mode + 1, 0, NUM_RENDER_MODES));
+         num_frames_rendered = 0;
+         total_num_frames_rendered = 0;
+         ticks_start = milliSeconds();
          break;
 
       case VKEY_DOWN:
          SelectRenderMode(mathWrapi(render_mode - 1, 0, NUM_RENDER_MODES));
+         num_frames_rendered = 0;
+         total_num_frames_rendered = 0;
+         ticks_start = milliSeconds();
          break;
 
       case VKEY_RIGHT:
@@ -6246,6 +6321,7 @@ function onOpen() {
    test_text_3_shader_idx = 0;
    custom_vbo_id_3 = 0;
    polygon_vbo_id = 0;
+   tc237_vbo_id = 0;
 
    sdvg_FontOnOpen(font);
    sdvg_FontOnOpen(font_zoom);

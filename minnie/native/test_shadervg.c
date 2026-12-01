@@ -341,7 +341,8 @@ static sF32 ang_c = 0.0f;
 #define RENDER_BEGIN_LINE_STRIP_MITER_AA_RADIAL                  234
 #define RENDER_BEGIN_LINE_STRIP_MITER_CONIC_CLOSED               235
 #define RENDER_BEGIN_LINE_STRIP_MITER_AA_CONIC_CLOSED            236
-#define NUM_RENDER_MODES                                         237
+#define RENDER_BEGIN_LINE_STRIP_PATTERN_BEVEL_VBO                237
+#define NUM_RENDER_MODES                                         238
 
 static sSI render_mode = RENDER_RECT_FILL_AA;  // UP/DOWN
 
@@ -593,6 +594,7 @@ static const char *mode_names[NUM_RENDER_MODES] = {
    /* 234 */ "begin_line_strip_miter_aa_radial",
    /* 235 */ "begin_line_strip_miter_conic_closed",
    /* 236 */ "begin_line_strip_miter_aa_conic_closed",
+   /* 237 */ "begin_line_strip_pattern_bevel_vbo",
 };
 
 static YAC_Buffer buf_vbo;
@@ -3540,6 +3542,69 @@ static void TestBeginLineStripPatternDecalMiterDiagonal(sBool _bAA) {
    }
 }
 
+// ---------------------------------------------------------------------------- TestBeginLineStripPatternBevelVBO (237)
+static sUI tc237_vbo_id = 0u;
+static void TestBeginLineStripPatternBevelVBO() {
+   //
+   // Demonstrates how to setup a VBO using an sdvg_Begin*() function, then render it afterwards.
+   //
+   // The sdvg_Begin*() functions do not render anything when the currently bound VBO
+   //  - is not the (internal) scratch buffer, i.e. a custom VBO (sdvg_CreateVBO())
+   //  - is mapped
+
+   sdvg_BindTexture2D(tex_line_pattern_alpha_id, YAC_TRUE/*bRepeat*/, YAC_TRUE/*bFilter*/);
+   sdvg_SetLinePatternScale(0.5f / 112.0f);
+   sdvg_SetLinePatternOffset(ang_w * (4.0f / sM_2PIf));
+   sdvg_SetStrokeWidth(stroke_w * 4.0f);
+
+   sUI numSeg = 64u;
+   sUI numPoints = numSeg + 2u;
+
+   if(0u == tc237_vbo_id)
+   {
+      // Create VBO and add vertex attribute data
+      //   - do not render anything, yet (while VBO is mapped)
+      tc237_vbo_id = sdvg_CreateVBO(12*numPoints);
+      sdvg_MapVBO(tc237_vbo_id);
+
+      sF32 w = (sM_2PIf / numSeg);
+      sF32 a = ang_x;
+      sF32 x = -220.0f;
+      sF32 xStep = 440.0f / numSeg;
+      if(sdvg_BeginLineStripPatternBevelAA(numPoints))
+      {
+         for(sUI pointIdx = 0u; pointIdx < numPoints; pointIdx++)
+         {
+            sF32 y = sinf(a) * VP_H*0.25f;
+            sdvg_Vertex2f(x, y);
+            a += w;
+            x += xStep;
+         }
+         sdvg_End();
+      }
+
+      sdvg_UnmapVBO();
+   }
+
+   // Bind pre-initialized lines VBO and render it 17 times using different transforms
+   {
+      sdvg_ProjInitOrtho(VP_W*0.5, VP_H*0.5);
+      sdvg_BindVBO(tc237_vbo_id);
+      const sUI num = 17u;
+      const sF32 aStep = (sM_2PIf / num) * sinf(ang_w) * 0.5f;
+      for(sUI i = num; i > 0u; i--)
+      {
+         const sF32 lum = powf(0.94f, (sF32)i);
+         const sF32 lum2 = lum*lum;
+         sdvg_SetStrokeColor4f(lum2*lum, lum2, lum, fill_alpha);
+         if(sdvg_BeginLineStripPatternBevelAA(numPoints))
+            sdvg_End();
+         sdvg_ModelRotatef(aStep);
+      }
+      sdvg_UnbindVBO();
+   }
+}
+
 // ---------------------------------------------------------------------------- SelectRenderMode
 static void SelectRenderMode(sSI _mode) {
    render_mode = _mode;
@@ -5695,6 +5760,10 @@ static void DrawTest(void) {
          sdvg_SetStrokeWidth(stroke_w * 16.0f);
          TestBeginLineStripFlatMiterClosed(YAC_TRUE/*bAA*/);
          break;
+
+      case RENDER_BEGIN_LINE_STRIP_PATTERN_BEVEL_VBO: // 237
+         TestBeginLineStripPatternBevelVBO();
+         break;
    }
 }
 
@@ -5886,7 +5955,7 @@ void hal_on_draw(void) {
          SelectRenderMode(sWRAP(render_mode + 1, 0, NUM_RENDER_MODES));
       }
    }
-   
+
 }
 
 // ---------------------------------------------------------------------------- CalcLinePatternTex
@@ -6010,10 +6079,16 @@ void hal_on_key_down(sU32 _code, sU32 _mod) {
 
       case VKEY_UP:
          SelectRenderMode(sWRAP(render_mode + 1, 0, NUM_RENDER_MODES));
+         num_frames_rendered = 0u;
+         total_num_frames_rendered = 0u;
+         ticks_start = hal_get_ticks();
          break;
 
       case VKEY_DOWN:
          SelectRenderMode(sWRAP(render_mode - 1, 0, NUM_RENDER_MODES));
+         num_frames_rendered = 0u;
+         total_num_frames_rendered = 0u;
+         ticks_start = hal_get_ticks();
          break;
 
       case VKEY_RIGHT:
@@ -6336,6 +6411,7 @@ int main(int argc, char**argv) {
       test_text_3_shader_idx = 0u;
       custom_vbo_id_3 = 0u;
       polygon_vbo_id = 0u;
+      tc237_vbo_id = 0u;
 
       if(auto_exit_frames > 0u)
       {
