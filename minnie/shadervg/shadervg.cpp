@@ -89,7 +89,7 @@ static sF32  alpha_sdf_min;
 static sF32  alpha_sdf_max;
 static sF32  alpha_sdf_maxmin_scale;
 static sF32  alpha_sdf_exp;
-static sF32  stroke_w;         // px. total line width = 2*stroke_w
+static sF32  stroke_w;         // radius in px. total line width = 2*stroke_w
 static sF32  stroke_w_aa_off;  // def=SHADERVG_LINE_AA_STROKE_W_OFFSET
 static sF32  stroke_w_scale;
 static sF32  line_pattern_scale;
@@ -7853,8 +7853,8 @@ static void loc_get_vbo_size(sUI &bufSize, sBool &bScratch) {
    }
 }
 
-static sBool BeginDraw(sUI _numVertices, sUI _stride, sUI _mult = 1u) {
-   Dsdvg_tracecall("[trc] sdvg:BeginDraw: mapped_user_vbo_id=%u current_vbo_id=%u (scratch_vbo_id=%u) numVertices=%u stride=%u mult=%u\n", mapped_user_vbo_id, current_vbo_id, scratch_vbo_id, _numVertices, _stride, _mult);
+static sBool loc_BeginDraw(sUI _numVertices, sUI _stride, sUI _mult = 1u) {
+   Dsdvg_tracecall("[trc] sdvg:loc_BeginDraw: mapped_user_vbo_id=%u current_vbo_id=%u (scratch_vbo_id=%u) numVertices=%u stride=%u mult=%u\n", mapped_user_vbo_id, current_vbo_id, scratch_vbo_id, _numVertices, _stride, _mult);
 
    if(0u == mapped_user_vbo_id && 0u == current_vbo_id)
       sdvg_int_BindScratchBuffer();
@@ -8006,64 +8006,64 @@ void YAC_CALL sdvg_PaintPatternDecalAlpha(sF32 _startX, sF32 _startY, sF32 _dirX
 sBool YAC_CALL sdvg_BeginVBO(sUI _numVertices, sUI _stride) {
    // prepare-buffer mode (no rendering)
    current_draw_mode = DRAW_MODE_NONE;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginVBO32(sUI _numVertices, sUI _stride) {
    // prepare-buffer mode (no rendering)
    current_draw_mode = DRAW_MODE_NONE_32;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginVBO14_2(sUI _numVertices, sUI _stride) {
    // prepare-buffer mode (no rendering)
    current_draw_mode = DRAW_MODE_NONE_14_2;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangles(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLES;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangles32(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLES_32;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangles14_2(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLES_14_2;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangleFan(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLE_FAN;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangleFan32(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLE_FAN_32;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangleFan14_2(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLE_FAN_14_2;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangleStrip(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLE_STRIP;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangleStrip32(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLE_STRIP_32;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginTriangleStrip14_2(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_TRIANGLE_STRIP_14_2;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginFilledTriangles(sUI _numVertices) {
@@ -9860,18 +9860,18 @@ sBool YAC_CALL sdvg_BeginLineStrip(sUI _numPoints) {
    current_draw_mode = DRAW_MODE_LINE_STRIP;
 #ifdef SHADERVG_GL_VERTEX_ID
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #else
 #ifndef SHADERVG_LINE_JOINTS
    loc_line_strip_sub_num_points = 0u;
 #endif // SHADERVG_LINE_JOINTS
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 6u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 6u/*stride*/, 6u/*mult*/);
 #else
-   return BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // SHADERVG_GL_VERTEX_ID
 }
@@ -9880,18 +9880,18 @@ sBool YAC_CALL sdvg_BeginLineStripAA(sUI _numPoints) {
    current_draw_mode = DRAW_MODE_LINE_STRIP_AA;
 #ifdef SHADERVG_GL_VERTEX_ID
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #else
 #ifndef SHADERVG_LINE_JOINTS
    loc_line_strip_sub_num_points = 0u;
 #endif // SHADERVG_LINE_JOINTS
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 6u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 6u/*stride*/, 6u/*mult*/);
 #else
-   return BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // SHADERVG_GL_VERTEX_ID
 }
@@ -9902,18 +9902,18 @@ static sBool loc_BeginLineStripPattern(GLenum _mode, sUI _numPoints) {
    draw_last_pattern = 0.0f;
 #ifdef SHADERVG_GL_VERTEX_ID
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 6u/*stride*/);
+   return loc_BeginDraw(_numPoints, 6u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 12u/*stride*/);
+   return loc_BeginDraw(_numPoints, 12u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #else
 #ifndef SHADERVG_LINE_JOINTS
    loc_line_strip_sub_num_points = 0u;
 #endif // SHADERVG_LINE_JOINTS
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 8u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/, 6u/*mult*/);
 #else
-   return BeginDraw(_numPoints, 14u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 14u/*stride*/, 6u/*mult*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // SHADERVG_GL_VERTEX_ID
 }
@@ -9940,9 +9940,9 @@ sBool YAC_CALL sdvg_BeginLineStripBevel(sUI _numPoints) {
 #else
    current_draw_mode = DRAW_MODE_LINE_STRIP_BEVEL;
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // !SHADERVG_LINE_JOINTS
 }
@@ -9953,9 +9953,9 @@ sBool YAC_CALL sdvg_BeginLineStripBevelClosed(sUI _numPoints) {
 #else
    current_draw_mode = DRAW_MODE_LINE_STRIP_BEVEL_CLOSED;
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // !SHADERVG_LINE_JOINTS
 }
@@ -9966,9 +9966,9 @@ sBool YAC_CALL sdvg_BeginLineStripBevelAA(sUI _numPoints) {
 #else
    current_draw_mode = DRAW_MODE_LINE_STRIP_BEVEL_AA;
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // !SHADERVG_LINE_JOINTS
 }
@@ -9979,9 +9979,9 @@ sBool YAC_CALL sdvg_BeginLineStripBevelAAClosed(sUI _numPoints) {
 #else
    current_draw_mode = DRAW_MODE_LINE_STRIP_BEVEL_AA_CLOSED;
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // !SHADERVG_LINE_JOINTS
 }
@@ -10058,9 +10058,9 @@ sBool YAC_CALL sdvg_BeginLineStripMiter(sUI _numPoints) {
 #else
    current_draw_mode = DRAW_MODE_LINE_STRIP_MITER;
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // !SHADERVG_LINE_JOINTS
 }
@@ -10073,9 +10073,9 @@ sBool YAC_CALL sdvg_BeginLineStripMiterClosed(sUI _numPoints) {
 #else
    current_draw_mode = DRAW_MODE_LINE_STRIP_MITER_CLOSED;
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // !SHADERVG_LINE_JOINTS
 }
@@ -10088,9 +10088,9 @@ sBool YAC_CALL sdvg_BeginLineStripMiterAA(sUI _numPoints) {
 #else
    current_draw_mode = DRAW_MODE_LINE_STRIP_MITER_AA;
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // !SHADERVG_LINE_JOINTS
 }
@@ -10103,9 +10103,9 @@ sBool YAC_CALL sdvg_BeginLineStripMiterAAClosed(sUI _numPoints) {
 #else
    current_draw_mode = DRAW_MODE_LINE_STRIP_MITER_AA_CLOSED;
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // SHADERVG_LINE_JOINTS
 }
@@ -10178,15 +10178,15 @@ static sBool loc_BeginLines(GLenum _mode, sUI _numPoints) {
    current_draw_mode = _mode;
 #ifdef SHADERVG_GL_VERTEX_ID
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 4u/*stride*/);
+   return loc_BeginDraw(_numPoints, 4u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #else
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 6u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 6u/*stride*/, 6u/*mult*/);
 #else
-   return BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // SHADERVG_GL_VERTEX_ID
 }
@@ -10203,15 +10203,15 @@ static sBool loc_BeginLinesGouraud(GLenum _mode, sUI _numPoints) {
    current_draw_mode = _mode;
 #ifdef SHADERVG_GL_VERTEX_ID
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 12u/*stride*/);
+   return loc_BeginDraw(_numPoints, 12u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #else
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
 #else
-   return BeginDraw(_numPoints, 14u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 14u/*stride*/, 6u/*mult*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // SHADERVG_GL_VERTEX_ID
 }
@@ -10228,15 +10228,15 @@ static sBool loc_BeginLinesPattern(GLenum _mode, sUI _numPoints) {
    current_draw_mode = _mode;
 #ifdef SHADERVG_GL_VERTEX_ID
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 6u/*stride*/);
+   return loc_BeginDraw(_numPoints, 6u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 12u/*stride*/);
+   return loc_BeginDraw(_numPoints, 12u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #else
 #ifdef SHADERVG_USE_DEFAULT_LINE_14_2
-   return BeginDraw(_numPoints, 8u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/, 6u/*mult*/);
 #else
-   return BeginDraw(_numPoints, 14u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 14u/*stride*/, 6u/*mult*/);
 #endif // SHADERVG_USE_DEFAULT_LINE_14_2
 #endif // !SHADERVG_GL_VERTEX_ID
 }
@@ -10252,9 +10252,9 @@ sBool YAC_CALL sdvg_BeginLinesPatternAA(sUI _numPoints) {
 static sBool loc_BeginPoints(GLenum _mode, sUI _numPoints) {
    current_draw_mode = _mode;
 #ifdef SHADERVG_GL_VERTEX_ID
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
 #endif // SHADERVG_GL_VERTEX_ID
 }
 
@@ -10262,15 +10262,15 @@ static sBool loc_BeginPointsGouraud(GLenum _mode, sUI _numPoints) {
    current_draw_mode = _mode;
 #ifdef SHADERVG_GL_VERTEX_ID
 #ifdef SHADERVG_USE_DEFAULT_POINT_14_2
-   return BeginDraw(_numPoints, 8u/*stride*/);
+   return loc_BeginDraw(_numPoints, 8u/*stride*/);
 #else
-   return BeginDraw(_numPoints, 12u/*stride*/);
+   return loc_BeginDraw(_numPoints, 12u/*stride*/);
 #endif // SHADERVG_USE_DEFAULT_POINT_14_2
 #else
 #ifdef SHADERVG_USE_DEFAULT_POINT_14_2
-   return BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 10u/*stride*/, 6u/*mult*/);
 #else
-   return BeginDraw(_numPoints, 14u/*stride*/, 6u/*mult*/);
+   return loc_BeginDraw(_numPoints, 14u/*stride*/, 6u/*mult*/);
 #endif // SHADERVG_USE_DEFAULT_POINT_14_2
 #endif // SHADERVG_GL_VERTEX_ID
 }
@@ -10309,32 +10309,32 @@ sBool YAC_CALL sdvg_BeginPointsRoundGouraudAA(sUI _numPoints) {
 
 sBool YAC_CALL sdvg_BeginPolygon(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_POLYGON;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginPolygon32(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_POLYGON_32;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginPolygon14_2(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_POLYGON_14_2;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginPolygonAA(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_POLYGON_AA;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginPolygonAA32(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_POLYGON_AA_32;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 sBool YAC_CALL sdvg_BeginPolygonAA14_2(sUI _numVertices, sUI _stride) {
    current_draw_mode = DRAW_MODE_POLYGON_AA_14_2;
-   return BeginDraw(_numVertices, _stride);
+   return loc_BeginDraw(_numVertices, _stride);
 }
 
 static sBool loc_BeginFilledPolygon(sUI _numVertices, sBool _bAA) {
@@ -10362,13 +10362,13 @@ static sBool loc_BeginFilledPolygon(sUI _numVertices, sBool _bAA) {
    }
 
    current_draw_mode = _bAA ? DRAW_MODE_POLYGON_AA : DRAW_MODE_POLYGON;
-   if(BeginDraw(_numVertices + (_bAA ? 1u : 0u),
+   if(loc_BeginDraw(_numVertices + (_bAA ? 1u : 0u),
 #ifdef SHADERVG_USE_DEFAULT_POLYGON_14_2
-                (2u*sizeof(sS16))/*stride*/
+                    (2u*sizeof(sS16))/*stride*/
 #else
-                (2u*sizeof(sF32))/*stride*/
+                    (2u*sizeof(sF32))/*stride*/
 #endif // SHADERVG_USE_DEFAULT_POLYGON_14_2
-                )
+                    )
       )
    {
 #ifdef SHADERVG_USE_DEFAULT_POLYGON_14_2
