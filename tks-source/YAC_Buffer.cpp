@@ -268,7 +268,8 @@ sBool YAC_Buffer::setSize(sUI _num) {
    }
    else
    {
-      // size already allocated
+      // Already allocated, just reset write offset
+      io_offset = 0u;
       return YAC_TRUE;
    }
    return YAC_FALSE;
