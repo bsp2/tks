@@ -2977,10 +2977,10 @@ void MIDIPipeFrame::emit(void) {
                            // yac_host->printf("[trc] MIDIPipeFrame::emit: bufCtl end=%u\n", bufCtl->io_offset);
                         }
                      }
-                  }
-                  else
-                  {
-                     yac_host->printf("[trc] MIDIPipeFrame::emit: sysex buffer is NULL (i=%u)\n", i);
+                     else
+                     {
+                        yac_host->printf("[trc] MIDIPipeFrame::emit: sysex buffer is NULL (i=%u)\n", i);
+                     }
                   }
 
                   numLeft--;
