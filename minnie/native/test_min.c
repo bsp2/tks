@@ -705,8 +705,6 @@ static void Test_23(sBool _bFill, sBool _bStroke) {
    sF32 px = 800.0f/2;
    sF32 py = 400.0f/2;
 
-   // Dprintf("xxx r=(%f; %f)  s=(%f; %f)\n", rx, ry, sx, sy);
-
    minMoveTo(px, py);
 
    sF32 rot = 0.0f;
@@ -739,7 +737,6 @@ static void Test_23(sBool _bFill, sBool _bStroke) {
 // ----------------------------------------------------------------------------
 static void Test_26(void) {
    // arc stroke+pattern
-   // Dprintf("xxx Test_26 b_benchmark=%d b_gl_buf_once=%d\n", b_benchmark, b_gl_buf_once);
 
    minSetGeoScale2f(VP_W/454.0f, VP_H/454.0f);
    minSetStrokeScale(stroke_scale * (VP_W / 454.0f));

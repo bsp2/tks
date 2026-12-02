@@ -1587,19 +1587,10 @@ void YAC_CALL sdvg_UnmapVBO(void) {
 
 void YAC_CALL sdvg_UnbindVBO(void) {
    Dsdvg_tracecall("[trc] sdvg_UnbindVBO  current_vbo_id=%u\n", current_vbo_id);
-
-   // // sdvg_int_attrib_enable_mask = 0;
-   // // sdvg_int_attrib_divisor_mask = 0;
-   // // Dsdvg_handle_queued_attrib_enable_and_divisor();
-
    if(current_vbo_id == scratch_vbo_id)
    {
       Dsdvg_glcall(glUnmapBuffer(GL_ARRAY_BUFFER));
    }
-   // // else
-   // // {
-   // //    Dsdvg_glcall(glUnmapBuffer(GL_ARRAY_BUFFER)); // xxxxxxxx
-   // // }
    Dsdvg_glcall(glBindBuffer(GL_ARRAY_BUFFER, 0u));
    current_vbo_id = 0u;
 }
@@ -6189,11 +6180,10 @@ void sdvg_int_BindScratchBuffer(void) {
    Dsdvg_tracecall("[trc] sdvg_int_BindScratchBuffer current_vbo_id=%u scratch_vbo_id=%u\n", current_vbo_id, scratch_vbo_id);
    if(current_vbo_id != scratch_vbo_id)
    {
-      // // Dsdvg_glcall(glUnmapBuffer(GL_ARRAY_BUFFER)); // xxxxxxxx
       Dsdvg_debugprintfv("[trc] sdvg_int_BindScratchBuffer: bind scratch_vbo_id=%u\n", scratch_vbo_id);
       Dsdvg_glcall(glBindBuffer(GL_ARRAY_BUFFER, scratch_vbo_id));
       current_vbo_id = scratch_vbo_id;
-      if(1)
+      if(0)
       {
          sUI bufSz = Dsdvg_glcall(zglGetBufferParameter(GL_ARRAY_BUFFER, GL_BUFFER_SIZE));
          Dsdvg_debugprintfv("[trc] sdvg_int_BindScratchBuffer: zglGetBufferParameter(GL_BUFFER_SIZE) returned bufSz=%u\n", bufSz);

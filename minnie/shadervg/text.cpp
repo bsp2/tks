@@ -150,8 +150,8 @@ void YAC_CALL sdvg_TextExtents(const sdvg_font_t *_font, const char *_text, sF32
                   }
                   else
                   {
-                     if(curW > retW)
-                        retW = curW;
+                     if(curW > sSI(retW))
+                        retW = sF32(curW);
                      cx = 0u;
                      curW = 0;
                   }
@@ -173,8 +173,8 @@ void YAC_CALL sdvg_TextExtents(const sdvg_font_t *_font, const char *_text, sF32
             else
             {
                // ASCIIZ / end of string
-               if(curW > retW)
-                  retW = curW;
+               if(curW > sSI(retW))
+                  retW = sF32(curW);
                break;
             }
          } // iterate chars

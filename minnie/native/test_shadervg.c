@@ -860,7 +860,7 @@ static void TestLineStripFlatBevel14_2_GLES2(sBool _bAA) {
 
 // ---------------------------------------------------------------------------- TestCustomShader_1 (19)
 static sUI custom_shader_idx_1 = 0u;
-static void LazyCreateCustomShader_1() {
+static void LazyCreateCustomShader_1(void) {
    if(0u == custom_shader_idx_1)
    {
       const char *vs =
@@ -1411,7 +1411,7 @@ static void TestBeginFilledGouraudModulateTriangles(void) {
 }
 
 // ---------------------------------------------------------------------------- TestBeginFilledGouraudModulateTriangleFan (39)
-static void TestBeginFilledGouraudModulateTriangleFan() {
+static void TestBeginFilledGouraudModulateTriangleFan(void) {
    sdvg_SetFillColor4f(1.0f, 1.0f, 1.0f, 1.0f);
    sdvg_SetGlobalAlpha(fill_alpha);
    sF32 a = ang_x * 0.5f;
@@ -1697,8 +1697,8 @@ static void TestText_1(void) {
 
    sF32 minX, maxX, minY, maxY;
    sdvg_TextBBox(&font, s, &minX, &maxX, &minY, &maxY);
-   sSI w = (maxX - minX);
-   sSI h = (maxY - minY);
+   sF32 w = (maxX - minX);
+   sF32 h = (maxY - minY);
    // trace "xxx min=("+minX+","+minY+") max=("+maxX+","+maxY+")";
 
    sF32 x = sinf(ang_x*0.5f) * (640.0f-w)*0.5f + 320.0f - w*0.5f;
@@ -1719,8 +1719,8 @@ static void TestText_2_Clip(void) {
 
    sF32 minX, maxX, minY, maxY;
    sdvg_TextBBox(&font, s, &minX, &maxX, &minY, &maxY);
-   sSI w = (maxX - minX);
-   sSI h = (maxY - minY);
+   sF32 w = (maxX - minX);
+   sF32 h = (maxY - minY);
 
    sF32 x = sinf(ang_x*0.5f) * (640.0f-w)*0.5f + 320.0f - w*0.5f - minX;
    sF32 y = sinf(ang_y*0.5f) * (480.0f-h)*0.5f + 240.0f - h*0.5f - minY;
@@ -1955,8 +1955,8 @@ static void TestText_4_Ul(void) {
 
    sF32 minX, maxX, minY, maxY;
    sdvg_TextBBox(&font, s, &minX, &maxX, &minY, &maxY);
-   sSI w = (maxX - minX);
-   sSI h = (maxY - minY);
+   sF32 w = (maxX - minX);
+   sF32 h = (maxY - minY);
 
    sF32 x = sinf(ang_x*0.5f) * (640.0f-w)*0.5f + 320.0f - w*0.5f;
    sF32 y = sinf(ang_y*0.5f) * (480.0f-h)*0.5f + 240.0f - h*0.5f;
@@ -1984,8 +1984,8 @@ static void TestText_5_Ul_Clip(void) {
 
    sF32 minX, maxX, minY, maxY;
    sdvg_TextBBox(&font, s, &minX, &maxX, &minY, &maxY);
-   sSI w = (maxX - minX);
-   sSI h = (maxY - minY);
+   sF32 w = (maxX - minX);
+   sF32 h = (maxY - minY);
 
    sF32 x = sinf(ang_x*0.5f) * (640.0f-w)*0.5f + 320.0f - w*0.5f - minX;
    sF32 y = sinf(ang_y*0.5f) * (480.0f-h)*0.5f + 240.0f - h*0.5f - minY;
@@ -2019,8 +2019,8 @@ static void TestText_6_Accel(void) {
 
    sF32 minX, maxX, minY, maxY;
    sdvg_TextBBox(&font, s, &minX, &maxX, &minY, &maxY);
-   sSI w = (maxX - minX);
-   sSI h = (maxY - minY);
+   sF32 w = (maxX - minX);
+   sF32 h = (maxY - minY);
 
    sF32 x = sinf(ang_x*0.5f) * (640.0f-w)*0.5f + 320.0f - w*0.5f;
    sF32 y = sinf(ang_y*0.5f) * (480.0f-h)*0.5f + 240.0f - h*0.5f;
@@ -2046,8 +2046,8 @@ static void TestText_7_Accel_Clip(void) {
 
    sF32 minX, maxX, minY, maxY;
    sdvg_TextBBox(&font, s, &minX, &maxX, &minY, &maxY);
-   sSI w = (maxX - minX);
-   sSI h = (maxY - minY);
+   sF32 w = (maxX - minX);
+   sF32 h = (maxY - minY);
 
    sF32 x = sinf(ang_x*0.5f) * (640.0f-w)*0.5f + 320.0f - w*0.5f - minX;
    sF32 y = sinf(ang_y*0.5f) * (480.0f-h)*0.5f + 240.0f - h*0.5f - minY;
@@ -2083,8 +2083,8 @@ static void TestText_8_Zoom(sBool _bSDF) {
 
    sF32 minX, maxX, minY, maxY;
    sdvg_TextBBox(f, s, &minX, &maxX, &minY, &maxY);
-   sSI w = (maxX - minX);
-   sSI h = (maxY - minY);
+   sF32 w = (maxX - minX);
+   sF32 h = (maxY - minY);
 
    sF32 x = w * -0.5f;
    sF32 y = h * -0.5f;
@@ -3133,7 +3133,7 @@ static void TestLinesRandAAVBO_GLES2(void) {
 
 // ---------------------------------------------------------------------------- TestLinesRand2 (177)
 #ifdef SHADERVG_GL_VERTEX_ID
-static void TestLinesRand2AAVBO() {
+static void TestLinesRand2AAVBO(void) {
    sUI numVerts = 1000u + 2u;
    if(0u == buf_vbo.io_offset || b_rand_anim)
    {
@@ -3185,7 +3185,7 @@ static void TestLinesRand2AAVBO() {
 }
 
 #else
-static void TestLinesRand2AAVBO_GLES2() {
+static void TestLinesRand2AAVBO_GLES2(void) {
    // (note) use sdvg_BeginLineStrip*() to avoid special case handling for GLES2
    sUI numVerts = 1000u + 2u;
    if(0u == buf_vbo.io_offset || b_rand_anim)
