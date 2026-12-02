@@ -161,6 +161,11 @@
 
 //#define YAC_SKIP_OBJECT_METHODS defined  // skip all YAC_Object methods (YAC_NO_HOST / LIBSYNERGY_BUILD)
 
+
+#ifndef YAC_TRACK_CHARALLOC
+#define YAC_TRACK_CHARALLOC 0
+#endif // YAC_TRACK_CHARALLOC
+
 // ----
 // ----
 // ---- capability flags for an object class ----
