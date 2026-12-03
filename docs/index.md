@@ -119,9 +119,9 @@ note: Software written in TkScript may use any license (FOSS, closed source, ..)
 
 |noheader
 |cols=1,1
-| macOS 26 arm64            :|:[tks-macos_arm64.zip](files/current/tks-macos_arm64.zip) (v0.9.94.6, 29Nov2026)
-| Debian GNU/Linux 13 arm64 :|:[tks-aarch64-raspberry.tar.gz](files/current/tks-aarch64-raspberry.tar.gz) (v0.9.94.6, 29Nov2026)
-| Windows 10 x86\_64        :|:[tks.zip](files/current/tks.zip) (v0.9.94.6, 29Nov2026)
+| macOS 26 arm64            :|:[tks-macos_arm64.zip](files/current/tks-macos_arm64.zip) (v0.9.94.10, 03Dec2026)
+| Debian GNU/Linux 13 arm64 :|:[tks-aarch64-raspberry.tar.gz](files/current/tks-aarch64-raspberry.tar.gz) (v0.9.94.10, 03Dec2026)
+| Windows 10 x86\_64        :|:[tks.zip](files/current/tks.zip) (v0.9.94.10, 03Dec2026)
 ].table_noborder
 
 tip: on macOS, copy the extracted the files to `/usr/local/` (optional). use `brew install sdl3 libpng freetype portaudio` to install the core library dependencies.
