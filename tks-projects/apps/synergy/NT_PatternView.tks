@@ -49,6 +49,7 @@
 // ----          06May2024, 01Oct2024, 31Jan2025, 28Feb2025, 07Jun2025, 11Sep2025, 16Sep2025
 // ----          17Sep2025, 10Oct2025, 27Dec2025, 28Mar2026, 14Apr2026, 16May2026, 17Oct2026
 // ----          30Oct2026, 31Oct2026, 08Nov2026, 12Nov2026, 23Nov2026, 24Nov2026, 26Nov2026
+// ----          03Dec2026
 // ----
 // ----
 // ----
@@ -991,6 +992,9 @@ class NT_PatternView : Control, NT_Defs {
    public method toggleRelativeShiftMode() {
       b_insdel_shiftall_mode = ! b_insdel_shiftall_mode;
 
+      neighbour_hl_countdown = HIGHLIGHT_NEIGHBOUR_TIMEOUT;
+      ta_redraw_overlays.schedule();
+
       loginfo "INS/DEL will now shift "+(b_insdel_shiftall_mode?"all events":"only the next event");
    }
 
@@ -1081,6 +1085,9 @@ class NT_PatternView : Control, NT_Defs {
                parent_node.undoEnd();
             }
          }
+
+         neighbour_hl_countdown = 0;
+         ta_redraw_overlays.cancel();
       }
       else
       {
@@ -1088,7 +1095,6 @@ class NT_PatternView : Control, NT_Defs {
          {
             parent_node.b_rt_record = true;
          }
-
 
          if(parent_node.b_rt_record) // replay was started while recording
          {
@@ -1101,6 +1107,9 @@ class NT_PatternView : Control, NT_Defs {
                }
             }
          }
+
+         neighbour_hl_countdown = HIGHLIGHT_NEIGHBOUR_TIMEOUT;
+         ta_redraw_overlays.schedule();
       }
 
       redraw();
@@ -1267,8 +1276,9 @@ class NT_PatternView : Control, NT_Defs {
       if(null != cel)
          return cel.ctl_id;
 
-      trace "[---] PatternView::getCurrentController: cel==NULL, THIS SHOULD NOT HAVE HAPPENED.";
-      return 0; // should not be reachable
+      // should not be reachable
+      logfatal "PatternView::getCurrentController: cel==NULL";
+      return 0;
    }
 
    // <method_get.png>
@@ -1407,7 +1417,7 @@ class NT_PatternView : Control, NT_Defs {
       explain "Horizontal pixel position to cursor position. Return (track<<16)|(cursor_pos) or -1 if the pixel does not belong to any cursor cell.";
       if(parent_node.tracks.numElements)
       {
-         // // log4 "PatternView::getCursorXAtPixel: track_shift="+parent_node.pv_track_shift;
+         // log4 "PatternView::getCursorXAtPixel: track_shift="+parent_node.pv_track_shift;
          int trackNr = parent_node.pv_track_shift;
          int cx = NUM_SONGPOS_COLS; // skip song position
          _px /= char_width; // convert pixel to character cell position
@@ -1673,7 +1683,6 @@ class NT_PatternView : Control, NT_Defs {
                                   parent_node.block_loop_start   // repeat offset
                                   );
             // log4 "start block loop: off="+parent_node.block_loop_start+" len="+parent_node.block_loop_len;
-
          }
          else
          {
@@ -2281,7 +2290,6 @@ class NT_PatternView : Control, NT_Defs {
 
    // <ui_render.png>
    public virtual redraw() {
-      // Regular redraw
       Control::redraw();
    }
 
@@ -6910,7 +6918,7 @@ class NT_PatternView : Control, NT_Defs {
                NT_CEL cel <= tel.ctl_layouts[ctlMapId & NT_TEL.CTLID_MASK]; // mask out MSB_FLAG
                int ctlId = cel.ctl_id;
 
-               // // log4 "trackNr="+trackNr+" cursorX="+cursorX+" cel mapId="+ctlMapId+" ctlId="+ctlId;
+               // log4 "trackNr="+trackNr+" cursorX="+cursorX+" cel mapId="+ctlMapId+" ctlId="+ctlId;
 
                int blockEndOff = parent_node.pv_block_end_pat_offset + step_resolution;
                int patOff = blockEndOff - 1;
@@ -8226,11 +8234,11 @@ class NT_PatternView : Control, NT_Defs {
          int cursorX = parent_node.pv_block_start_cursor_x;
          while(trackNr <= parent_node.pv_block_end_cursor_track)
          {
-            //log4 "delete trackNr="+trackNr+"/"+totalNumTracks;
+            // log4 "delete trackNr="+trackNr+"/"+totalNumTracks;
 
             NT_Track track <= parent_node.getTrack(trackNr);
             NT_TEL   tel   <= track.getTrackLayout();
-            int              numCursorX = tel.num_cursor_positions;
+            int numCursorX = tel.num_cursor_positions;
 
             if(trackNr == parent_node.pv_block_end_cursor_track)
                numCursorX = parent_node.pv_block_end_cursor_x + 1;
@@ -8538,11 +8546,6 @@ class NT_PatternView : Control, NT_Defs {
       pmb.setActive(bEdit && _bHaveSel);
       pmb.setAccelerators("lshift-f1", null);
 
-      // // pm_block.addSeparator();
-      // // pmb <= pm_block.addDefaultButton("Select none", "block_selectnone");
-      // // pmb.setActive(_bHaveSel);
-      // // pmb.setAccelerators("lshift-lctrl-a", "");
-
       pm_block.showAtXY(UI.GetMouseX(), UI.GetMouseY());
       if(_bFocusFirst)
          pm_block.focusNextMenuItem();
@@ -8679,16 +8682,17 @@ class NT_PatternView : Control, NT_Defs {
 
                         if(!audiosampleselector_sample_names.isEmpty())
                         {
-                           ComboBoxPopup cmp <= ComboBoxPopup.NewComboBoxPopup(this,
-                                                                               null/*fontOrNull*/,
-                                                                               audiosampleselector_sample_names,
-                                                                               null/*optionsLongOrNull*/,
-                                                                               curOptIdx,
-                                                                               270*UI.font_scaling/*prefSx*/,
-                                                                               null/*toolTipCaptions*/,
-                                                                               null/*optionBGColors*/,
-                                                                               null/*option_fgtints*/
-                                                                               );
+                           ComboBoxPopup cmp <=
+                              ComboBoxPopup.NewComboBoxPopup(this,
+                                                             null/*fontOrNull*/,
+                                                             audiosampleselector_sample_names,
+                                                             null/*optionsLongOrNull*/,
+                                                             curOptIdx,
+                                                             270*UI.font_scaling/*prefSx*/,
+                                                             null/*toolTipCaptions*/,
+                                                             null/*optionBGColors*/,
+                                                             null/*option_fgtints*/
+                                                             );
 
                            cmp.showNearMouse(4, 0);
                            cmp.centerRow();
