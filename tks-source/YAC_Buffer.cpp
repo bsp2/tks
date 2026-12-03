@@ -62,10 +62,9 @@ sBool YAC_VCALL YAC_Buffer::yacArrayRealloc(sUI _sx, sUI _sy, sUI _type, sUI _el
          {
             if(buffer)
             {
-               if(_sx>size)
+               if(_sx > size)
                {
-                  sUI i;
-                  for(i = 0u; i < size; i++)
+                  for(sUI i = 0u; i < size; i++)
                      d[i] = buffer[i];
                }
 
@@ -78,9 +77,7 @@ sBool YAC_VCALL YAC_Buffer::yacArrayRealloc(sUI _sx, sUI _sy, sUI _type, sUI _el
             deleteme =  YAC_TRUE;
             size     = _sx;
             if(io_offset > size)
-            {
                io_offset = size;
-            }
             return YAC_TRUE;
          }
       }
@@ -97,7 +94,7 @@ sBool YAC_VCALL YAC_Buffer::yacArrayRealloc(sUI _sx, sUI _sy, sUI _type, sUI _el
 void YAC_VCALL YAC_Buffer::yacOperator(sSI _cmd, YAC_Object *_o, YAC_Value *_r) {
    if(_o)
    {
-      if(_o != ((YAC_Object*)this))
+      if((void*)_o != (void*)this)
       {
          switch(_cmd)
          {
@@ -156,11 +153,11 @@ void YAC_VCALL YAC_Buffer::yacGetConstantStringList(YAC_String *_s) {
 }
 
 void YAC_VCALL YAC_Buffer::yacArraySet(void *_context, sUI _index, YAC_Value *_value) {
-   if(((sUI)_index) >= size)
+   if(_index >= size)
    {
-      if(tkscript->configuration.b_autoresizearrays && (((sSI)_index) >= 0))
+      if(tkscript->configuration.b_autoresizearrays && sSI(_index) >= 0)
       {
-         if(YAC_Buffer::resize(tks_grow_array(_index+1)))
+         if(YAC_Buffer::resize(tks_grow_array(_index + 1u)))
          {
             io_offset = _index + 1u;
             goto yacbufferstream_yacarrayset_1;
@@ -168,20 +165,19 @@ void YAC_VCALL YAC_Buffer::yacArraySet(void *_context, sUI _index, YAC_Value *_v
       }
 
       YAC_String *msg = (YAC_String*) YAC_NEW_CORE_POOLED(YAC_CLID_STRING128);
-      //msg->alloc(96);
       msg->printf("Buffer index >>%i<< out of bounds (max=%i)", _index, size);
       PTN_Env env; env.continue_flag=1; env.context=(TKS_Context*)_context;
       PTN_Env*_env = &env;
       Drtthrow(NULL, TKS_EXCEPTION_WRITEARRAYOUTOFBOUNDS, msg);
       return;
    }
-   if(((sUI)_index) >= io_offset) // track highest access point
+
+   if(sUI(_index) >= io_offset)
    {
       io_offset = _index + 1u;
    }
 
 yacbufferstream_yacarrayset_1:
-
    if(_value->type != YAC_TYPE_INT)
    {
       _value->typecast(YAC_TYPE_INT);
@@ -190,7 +186,7 @@ yacbufferstream_yacarrayset_1:
 }
 
 void YAC_VCALL YAC_Buffer::yacArrayGet(void *_context, sUI _index, YAC_Value *_r) {
-   if(((sUI)_index)<size)
+   if(_index < size)
    {
       _r->initInt(buffer[_index]);
    }
@@ -198,7 +194,6 @@ void YAC_VCALL YAC_Buffer::yacArrayGet(void *_context, sUI _index, YAC_Value *_r
    {
       _r->initVoid();
       YAC_String *msg = (YAC_String*) YAC_NEW_CORE_POOLED(YAC_CLID_STRING128);
-      ////msg->alloc(96);
       msg->printf("Buffer index >>%i<< out of bounds (max=%i)", _index, size);
       PTN_Env env; env.continue_flag=1; env.context=(TKS_Context*)_context;
       PTN_Env*_env = &env;
@@ -223,18 +218,18 @@ sUI YAC_VCALL YAC_Buffer::yacDeserialize(YAC_Object *_ifs, sUI _rtti) {
    sUI nsize = YAC_DESERIALIZE_I32();
    if(nsize > 0u)
    {
-      // ---- allocate new buffer ----
+      // Allocate new buffer
       if(setSize(nsize))
       {
+         // Read bytes
          for(sUI i = 0u; i < nsize; i++)
          {
-            // ---- deserialize a byte ;) ----
-            buffer[i]=YAC_DESERIALIZE_I8();
+            buffer[i] = YAC_DESERIALIZE_I8();
          }
       }
       else
       {
-         // ---- out of mem, skip data -----
+         // Out of memory, skip data
          _ifs->yacStreamSeek(nsize, YAC_CUR);
       }
    }
@@ -246,7 +241,7 @@ sUI YAC_VCALL YAC_Buffer::yacDeserialize(YAC_Object *_ifs, sUI _rtti) {
 }
 
 sBool YAC_VCALL YAC_Buffer::yacArrayAlloc(sUI _sx, sUI, sUI, sUI) {
-   return setSize((sSI)_sx);
+   return setSize(_sx);
 }
 
 sBool YAC_Buffer::setSize(sUI _num) {
@@ -282,27 +277,36 @@ sBool YAC_Buffer::resize(sUI _num) {
       {
          if(buffer)
          {
-            /** buffer already exists, realloc **/
+            // Buffer already exists, realloc
             sU8 *nb = new(std::nothrow) sU8[_num];
             if(nb)
             {
                sUI i = 0u;
                if(_num >= size)
                {
-                  /** new buffer is >= old buffer **/
-                  /** copy old buffer content **/
-                  for(; i < size; i++) nb[i] = buffer[i];
-                  /** fill remaining bytes with 0 **/
-                  for(; i < _num; i++) nb[i] = 0;
+                  // New buffer is larger
+
+                  // Copy old buffer content
+                  for(; i < size; i++)
+                     nb[i] = buffer[i];
+
+                  // Fill remaining bytes with 0
+                  for(; i < _num; i++)
+                     nb[i] = 0u;
+
+                  // (note) keep write offset
                }
                else
                {
-                  /** new buffer is < old buffer, discard bytes **/
-                  if(io_offset >= _num) io_offset = _num - 1u;
-                  for(; i < _num; i++) nb[i] = buffer[i];
+                  // New buffer is smaller, discard bytes
+                  if(io_offset >= _num)
+                     io_offset = _num - 1u;
+
+                  for(; i < _num; i++)
+                     nb[i] = buffer[i];
                }
 
-               if(YAC_FALSE != deleteme)
+               if(deleteme)
                {
                   delete [] buffer;
                }
@@ -316,7 +320,7 @@ sBool YAC_Buffer::resize(sUI _num) {
          }
          else
          {
-            /** realloc=alloc+zero **/
+            // Buffer was NULL, allocate it
             if(setSize(_num))
             {
                fillZero();
@@ -327,7 +331,8 @@ sBool YAC_Buffer::resize(sUI _num) {
    }
    else
    {
-      // size already allocated
+      // Already allocated, nothing to resize
+      //  (note) keep write offset
       return YAC_TRUE;
    }
 
@@ -335,7 +340,9 @@ sBool YAC_Buffer::resize(sUI _num) {
 }
 
 void YAC_Buffer::truncate(sUI _newSize) {
-   // (note) this is for API methods that write 'size' bytes from this buffer (and the initial buffer size is larger than needed)
+   // (note) this is for API methods that write 'size' bytes from this buffer
+   //         (and the initial buffer size is larger than needed)
+   // (note) called by gledit/utils.tks
    if(_newSize <= size)
    {
       size = _newSize;
@@ -344,18 +351,17 @@ void YAC_Buffer::truncate(sUI _newSize) {
    }
    else
    {
-      yac_host->printf("[---] YAC_Buffer::truncate: failed (newSize=%u, size=%u)\n", _newSize, size);
+      Dprintf("[---] YAC_Buffer::truncate: failed (newSize=%u, size=%u)\n", _newSize, size);
    }
 }
 
 void YAC_Buffer::free(void) {
    if(buffer)
    {
-      if(YAC_FALSE != deleteme)
+      if(deleteme)
       {
          delete [] buffer;
       }
-
       buffer = NULL;
    }
 
@@ -365,7 +371,7 @@ void YAC_Buffer::free(void) {
 }
 
 sBool YAC_VCALL YAC_Buffer::yacIsStream(void) {
-   return 1;
+   return YAC_TRUE;
 }
 
 sUI YAC_VCALL YAC_Buffer::yacStreamGetSize(void) {
@@ -374,15 +380,19 @@ sUI YAC_VCALL YAC_Buffer::yacStreamGetSize(void) {
 
 void YAC_VCALL YAC_Buffer::yacStreamWriteI8(sU8 _value) {
    if(io_offset < size)
-      buffer[io_offset++] = (sU8)_value;
+      buffer[io_offset++] = sU8(_value);
 }
 
 void YAC_Buffer::pokeI8(sSI _offset, sSI _value) {
-   if( ((sUI)_offset)<size ) buffer[((sUI)_offset)]=(sU8)_value;
+   if(sUI(_offset) < size)
+   {
+      buffer[sUI(_offset)] = sU8(_value);
+   }
    else
    {
       Dprintf("[---] Buffer::pokeI8: index out of bounds!! (offset=%i, size=%i)\n",
-         _offset, size);
+              _offset, size
+              );
    }
 }
 
@@ -395,48 +405,46 @@ void YAC_VCALL YAC_Buffer::yacStreamWriteI16(sU16 _value) {
 }
 
 void YAC_Buffer::pokeI16(sSI _offset, sSI _value) {
-   if(size>1)
+   if(size > 1u)
    {
-      if( ((sUI)_offset)<(size-1) )
+      if(sUI(_offset) < (size - 1u))
       {
 #ifdef YAC_LITTLE_ENDIAN
          if(byteOrder)
          {
-            /** little->big **/
-            // ---- store high byte
-            buffer[((sUI)_offset)]=(sU8)(_value>>8);
-            // ---- store low byte
-            buffer[((sUI)_offset)+1]=(sU8)(_value);
+            // little->big
+            buffer[sUI(_offset)   ] = (sU8)(_value>>8);  // store high byte
+            buffer[sUI(_offset)+1u] = (sU8)(_value);     // store low byte
          }
          else
          {
-            /** little->little **/
-            *(sU16*)&buffer[((sUI)_offset)]=(sU16)_value;
+            // little->little
+            *(sU16*)&buffer[sUI(_offset)] = (sU16)_value;
          }
 #else
          if(byteOrder)
          {
-            /** big->big **/
-            *(sU16*)&buffer[((sUI)_offset)]=(sU16)_value;
+            // big->big
+            *(sU16*)&buffer[sUI(_offset)] = (sU16)_value;
          }
          else
          {
-            /** big->little **/
-            // ---- store low byte
-            buffer[((sUI)_offset)]=(sU8)(_value);
-            // ---- store high byte
-            buffer[((sUI)_offset)+1]=(sU8)(_value>>8);
+            // big->little
+            buffer[sUI(_offset)     ] = sU8(_value);       // store low byte
+            buffer[sUI(_offset) + 1u] = sU8(_value >> 8);  // store high byte
          }
 #endif
          return;
       }
    }
-   Dprintf("[---] Buffer::pokeI16: index out of bounds!! (offset=%i, size=%i)\n",
-      _offset, size);
+   Dprintf("[---] Buffer::pokeI16: index out of bounds!! (offset=%i, size=%u)\n",
+           _offset, size
+           );
 
 }
 
 void YAC_Buffer::pokeI14(sSI _offset, sSI _value) {
+   // (todo) remove ?
    pokeI16(_offset,
            (((_value >> 7)&127)<<8) | (_value & 127)
            );
@@ -444,7 +452,6 @@ void YAC_Buffer::pokeI14(sSI _offset, sSI _value) {
 
 
 void YAC_VCALL YAC_Buffer::yacStreamWriteI32(sSI _value) {
-   // bit_offset = 0u;
    if((io_offset + 3u) < size)
    {
       pokeI32(io_offset, _value);
@@ -460,82 +467,71 @@ void YAC_Buffer::pokeI32(sSI _offset, sSI _value) {
 #ifdef YAC_LITTLE_ENDIAN
          if(byteOrder)
          {
-            /** little->big **/
-            // ---- store high byte of high word
-            buffer[((sUI)_offset)]=(sU8)(_value>>24);
-            // ---- store low byte of high word
-            buffer[((sUI)_offset)+1]=(sU8)(_value>>16);
-            // ---- store high byte of low word
-            buffer[((sUI)_offset)+2]=(sU8)(_value>>8);
-            // ---- store low byte of low word
-            buffer[((sUI)_offset)+3]=(sU8)(_value);
+            // little->big
+            buffer[sUI(_offset)     ] = sU8(_value >> 24);  // store high byte of high word
+            buffer[sUI(_offset) + 1u] = sU8(_value >> 16);  // store low  byte of high word
+            buffer[sUI(_offset) + 2u] = sU8(_value >> 8);   // store high byte of low word
+            buffer[sUI(_offset) + 3u] = sU8(_value);        // store low  byte of low word
          }
          else
          {
-            /** little->little **/
-            *(sU32*)&buffer[((sUI)_offset)]=(sU32)_value;
+            // little->little
+            *(sU32*)&buffer[sUI(_offset)] = sU32(_value);
          }
 #else
          if(byteOrder)
          {
-            /** big->big **/
-            *(sU32*)&buffer[((sUI)_offset)]=(sU32)_value;
+            // big->big
+            *(sU32*)&buffer[sUI(_offset)] = sU32(_value);
          }
          else
          {
-            // ---- store high byte of high word
-            buffer[((sUI)_offset)+3]=(sU8)(_value>>24);
-            // ---- store low byte of high word
-            buffer[((sUI)_offset)+2]=(sU8)(_value>>16);
-            // ---- store high byte of low word
-            buffer[((sUI)_offset)+1]=(sU8)(_value>>8);
-            // ---- store low byte of low word
-            buffer[((sUI)_offset)+0]=(sU8)(_value);
+            // big->little
+            buffer[sUI(_offset) + 3u] = sU8(_value >> 24);  // store high byte of high word
+            buffer[sUI(_offset) + 2u] = sU8(_value >> 16);  // store low  byte of high word
+            buffer[sUI(_offset) + 1u] = sU8(_value >> 8);   // store high byte of low word
+            buffer[sUI(_offset)     ] = sU8(_value);        // store low  byte of low word
          }
 #endif
          return;
       }
    }
-   Dprintf("[---] Buffer::pokeI32: index out of bounds!! (offset=%i, size=%i)\n",
+   Dprintf("[---] Buffer::pokeI32: index out of bounds!! (offset=%i, size=%u)\n",
            _offset, size
            );
 }
 
 void YAC_VCALL YAC_Buffer::yacStreamWriteF32(sF32 _value) {
-   // bit_offset = 0u;
-   if((io_offset+3)<size)
+   if((io_offset + 3u) < size)
    {
-      // Handle endianess conversion and write 4 bytes
       YAC_StreamBase::yacStreamWriteF32(_value);
-      // // *(sF32*)&buffer[((sUI)io_offset)]=_value;
-      // // io_offset+=4;
    }
 }
 
 void YAC_Buffer::pokeF32(sSI _offset, sF32 _value) {
-   if(size>3)
+   if(size > 3u)
    {
-      if( ((sUI)_offset) < (size-3) )
+      if(sUI(_offset) < (size - 3u))
       {
-         // // tkscript->printf("xxx YAC_Buffer::pokeF32: offset=%d value=%f\n", _offset, _value);
-         // (note) peek/poke is always in host byte order. use yacStream*() methods for automatic endian conversion instead.
+         // Dprintf("[>>>] YAC_Buffer::pokeF32: offset=%d value=%f\n", _offset, _value);
          *(sF32*)&buffer[((sUI)_offset)] = _value;
          return;
       }
    }
    Dprintf("[---] Buffer::pokeF32: index out of bounds!! (offset=%i, size=%i)\n",
-      _offset, size);
+           _offset, size
+           );
 }
 
 sU8 YAC_VCALL YAC_Buffer::yacStreamReadI8(void) {
-   // bit_offset = 0u;
    if(io_offset < size)
-      return buffer[((sUI)io_offset++)];
+      return buffer[io_offset++];
    return 0u;
 }
 
 sU8 YAC_Buffer::getI8OF(sSI _offset) {
-   if( ((sUI)_offset)<size ) return buffer[((sUI)_offset)];
+   if(sUI(_offset) < size)
+      return buffer[sUI(_offset)];
    return 0u;
 }
 
@@ -557,7 +553,6 @@ sSI YAC_Buffer::peekS8(sSI _offset) {
 }
 
 sU16 YAC_VCALL YAC_Buffer::yacStreamReadI16(void) {
-   // bit_offset = 0u;
    if((io_offset + 1u) < size)
    {
       io_offset += 2u;
@@ -567,44 +562,40 @@ sU16 YAC_VCALL YAC_Buffer::yacStreamReadI16(void) {
 }
 
 sU16 YAC_Buffer::getI16OF(sSI _offset) {
-   if(size>1)
+   if(size > 1u)
    {
-      if( ((sUI)_offset)<(size-1) )
+      if(sUI(_offset) < (size - 1u))
       {
          sUI r;
 #ifdef YAC_LITTLE_ENDIAN
          if(byteOrder)
          {
-            /** big->little **/
-            // ---- get high byte
-            r=(sUI) (buffer[((sUI)_offset)]<<8);
-            // ---- get low byte
-            r|=(sUI) (buffer[((sUI)_offset)+1]);
+            // big->little
+            r  = (sUI) (buffer[sUI(_offset)     ] << 8);  // get high byte
+            r |= (sUI) (buffer[sUI(_offset) + 1u]     );  // get low byte
          }
          else
          {
-            /** little->little **/
-            r=(sUI) *(sU16*)&buffer[((sUI)_offset)];
+            // little->little
+            r = (sUI) *(sU16*)&buffer[sUI(_offset)];
          }
 #else
          if(byteOrder)
          {
-            /** big->big **/
-            r=(sUI) *(sU16*)&buffer[((sUI)_offset)];
+            // big->big
+            r = (sUI) *(sU16*)&buffer[sUI(_offset)];
          }
          else
          {
-            /** little->big **/
-            // ---- get high byte
-            r=(sUI) (buffer[((sUI)_offset)+1]<<8);
-            // ---- get low byte
-            r|=(sUI) (buffer[((sUI)_offset)]);
+            // little->big
+            r  = (sUI) (buffer[sUI(_offset) + 1u] << 8);  // get high byte
+            r |= (sUI) (buffer[sUI(_offset)     ]     );  // get low byte
          }
 #endif
          return (sU16) r;
       }
    }
-   return 0;
+   return 0u;
 }
 
 sS16 YAC_Buffer::getS16OF(sSI _offset) {
@@ -617,6 +608,7 @@ sS16 YAC_Buffer::getS16OF(sSI _offset) {
 }
 
 sSI YAC_Buffer::peekI14(sSI _offset) {
+   // (todo) remove ?
    sSI r = peekI16(_offset);
    r = ((r>>1)&0x3F80) | (r&127);
    return r;
@@ -631,7 +623,6 @@ sSI YAC_Buffer::peekS16(sSI _offset) {
 }
 
 sU32 YAC_VCALL YAC_Buffer::yacStreamReadI32(void) {
-   // bit_offset = 0u;
    if((io_offset + 3u) < size)
    {
       io_offset += 4u;
@@ -641,52 +632,44 @@ sU32 YAC_VCALL YAC_Buffer::yacStreamReadI32(void) {
 }
 
 sU32 YAC_Buffer::getI32OF(sSI _offset) {
-   if(size>3)
+   if(size > 3u)
    {
-      if( ((sUI)_offset)<(size-3) )
+      if(sUI(_offset) < (size - 3u))
       {
          sU32 r;
 #ifdef YAC_LITTLE_ENDIAN
          if(byteOrder)
          {
-            /** big->little **/
-            // ---- get high byte of high word
-            r=(sU32) (buffer[((sUI)_offset)]<<24);
-            // ---- get low byte of high word
-            r|=(sU32) (buffer[((sUI)_offset)+1]<<16);
-            // ---- get high byte of low word
-            r|=(sU32) (buffer[((sUI)_offset)+2]<<8);
-            // ---- get low byte of low word
-            r|=(sU32) (buffer[((sUI)_offset)+3]);
+            // big->little
+            r  = (sU32) (buffer[sUI(_offset)     ] << 24);  // get high byte of high word
+            r |= (sU32) (buffer[sUI(_offset) + 1u] << 16);  // get low  byte of high word
+            r |= (sU32) (buffer[sUI(_offset) + 2u] <<  8);  // get high byte of low word
+            r |= (sU32) (buffer[sUI(_offset) + 3u]      );  // get low  byte of low word
          }
          else
          {
-            /** little->little **/
-            r=(sU32) *(sU32*)&buffer[((sUI)_offset)];
+            // little->little
+            r = (sU32) *(sU32*)&buffer[sUI(_offset)];
          }
 #else
          if(byteOrder)
          {
-            /** big->big **/
-            r=(sU32) *(sU32*)&buffer[((sUI)_offset)];
+            // big->big
+            r = (sU32) *(sU32*)&buffer[sUI(_offset)];
          }
          else
          {
-            /** little->big **/
-            // ---- get high byte of high word
-            r=(sU32) (buffer[((sUI)_offset)+3]<<24);
-            // ---- get low byte of high word
-            r|=(sU32) (buffer[((sUI)_offset)+2]<<16);
-            // ---- get high byte of low word
-            r|=(sU32) (buffer[((sUI)_offset)+1]<<8);
-            // ---- get low byte of low word
-            r|=(sU32) (buffer[((sUI)_offset)+0]);
+            // little->big
+            r  = (sU32) (buffer[sUI(_offset) + 3u] << 24);  // get high byte of high word
+            r |= (sU32) (buffer[sUI(_offset) + 2u] << 16);  // get low  byte of high word
+            r |= (sU32) (buffer[sUI(_offset) + 1u] <<  8);  // get high byte of low word
+            r |= (sU32) (buffer[sUI(_offset)     ]      );  // get low  byte of low word
          }
 #endif
          return r;
       }
    }
-   return 0;
+   return 0u;
 }
 
 sS32 YAC_Buffer::getS32OF(sSI _offset) {
@@ -707,28 +690,23 @@ sSI YAC_Buffer::peekS32(sSI _offset) {
 }
 
 sF32 YAC_VCALL YAC_Buffer::yacStreamReadF32(void) {
-   // bit_offset = 0u;
    if((io_offset + 3u) < size)
-   {
-      // Read 4 bytes and handle endianess conversion
       return YAC_StreamBase::yacStreamReadF32();
-      // // io_offset+=4;
-      // // return *(sF32*)&buffer[((sUI)io_offset-4)];
-   }
    return 0.0f;
 }
 
 sF32 YAC_Buffer::getF32OF(sSI _offset) {
-   if(size>3)
+   if(size > 3u)
    {
-      if( ((sUI)_offset)<(size-3) )
+      if(sUI(_offset) < (size - 3u))
       {
-         return *(sF32*)&buffer[((sUI)_offset)];
+         return *(sF32*)&buffer[sUI(_offset)];
       }
    }
 #ifdef TKS_DCON
    Dprintf("[---] Buffer::getF32OF: index out of bounds!! (offset=%i, size=%i)\n",
-      _offset, size);
+           _offset, size
+           );
 #endif
    return 0.0f;
 }
@@ -737,16 +715,14 @@ sF32 YAC_Buffer::peekF32(sSI _offset) {
    return getF32OF(_offset);
 }
 
-
 void YAC_Buffer::fillZero(void) {
-   if(size&&buffer) ::memset((void*)buffer, 0, (size_t)size);
+   if(size && buffer)
+      ::memset((void*)buffer, 0, (size_t)size);
 }
 
 void YAC_Buffer::fillI8(sUI _c) {
    if(size && buffer)
-   {
-      ::memset((void*)buffer, (sU8)_c, (size_t)size);
-   }
+      ::memset((void*)buffer, (int)_c, (size_t)size);
 }
 
 sBool YAC_Buffer::substring(YAC_String *ds, sUI _off, sUI _num) {
@@ -756,9 +732,8 @@ sBool YAC_Buffer::substring(YAC_String *ds, sUI _off, sUI _num) {
          _num = size - _off;
       ds->alloc(_num + 1u);
       sU8 *d = ds->chars;
-      sU8 *s = buffer;
-      sUI i;
-      for(i = 0u; i < _num && *s; i++)
+      const sU8 *s = buffer;
+      for(sUI i = 0u; i < _num && *s; i++)
       {
          *d++ = *s++;
       }
@@ -766,16 +741,13 @@ sBool YAC_Buffer::substring(YAC_String *ds, sUI _off, sUI _num) {
       ds->length = _num + 1u;
       return YAC_TRUE;
    }
-   // ---- out of bounds ----
+   // Out of bounds
    return YAC_FALSE;
 }
 
 void YAC_VCALL YAC_Buffer::yacStreamSetOffset(sUI _off) {
-   // bit_offset = 0u;
-   if(_off <= size )
-   {
+   if(_off <= size)
       io_offset = _off;
-   }
 }
 
 sUI YAC_VCALL YAC_Buffer::yacStreamGetOffset(void) {
@@ -790,8 +762,8 @@ void YAC_Buffer::getString(sUI _off, sUI _len, YAC_Value *_r) {
          YAC_String *ns = (YAC_String*) YAC_NEW_CORE_POOLED(YAC_CLID_STRING);
          if(ns->alloc(_len + 1u))
          {
-            sU8 *s = buffer + _off;
             sU8 *d = ns->chars;
+            const sU8 *s = buffer + _off;
             sUI i = 0u;
             while(i < _len && s[i])
             {
@@ -804,7 +776,7 @@ void YAC_Buffer::getString(sUI _off, sUI _len, YAC_Value *_r) {
          }
          else
          {
-            tkscript->printf("[---] Buffer::getString: failed to alloc %u bytes.\n", _len + 1u);
+            Dprintf("[---] Buffer::getString: failed to alloc %u bytes.\n", _len + 1u);
          }
       }
    }
@@ -813,16 +785,18 @@ void YAC_Buffer::getString(sUI _off, sUI _len, YAC_Value *_r) {
       if(_off < size)
       {
          YAC_String *ns = (YAC_String*) YAC_NEW_CORE_POOLED(YAC_CLID_STRING);
-         sU8 *s = buffer + _off;
+
          // find ASCIIZ
          sUI l = 0u;
-         while(l < size && *s++)
          {
-            l++;
+            const sU8 *s = buffer + _off;
+            while(l < size && *s++)
+               l++;
          }
+
          if(ns->alloc(l + 1u))
          {
-            s = buffer + _off;
+            const sU8 *s = buffer + _off;
             sU8 *d = ns->chars;
             for(sUI i = 0u; i < l; i++)
                *d++ = *s++;
@@ -849,16 +823,13 @@ sBool YAC_Buffer::setString(sUI _off, YAC_String *_st) {
          if((_off + st->length) <= size)
          {
             sU8 *d = buffer + _off;
-            sU8 *s = st->chars;
-            sUI i;
-            for(i = 0u; i < st->length; i++)
-            {
-               *d++=*s++;
-            }
+            const sU8 *s = st->chars;
+            for(sUI i = 0u; i < st->length; i++)
+               *d++ = *s++;
+
             if( (_off + st->length) > io_offset )
-            {
                io_offset = (_off + st->length);
-            }
+
             return YAC_TRUE;
          }
       }
@@ -870,10 +841,10 @@ sSI YAC_Buffer::gzip(YAC_Object *_src, sSI _off, sSI _len, sSI _level) {
 #ifdef DX_Z
    if(YAC_BCHK(_src, YAC_CLID_BUFFER))
    {
-      YAC_Buffer *src=(YAC_Buffer*)_src;
-      if( ((sUI)(_off+_len))<=src->size )
+      YAC_Buffer *src = (YAC_Buffer*)_src;
+      if(sUI(_off + _len) <= src->size)
       {
-         unsigned long compr_size=(int)(_len*0.12)+_len+120;
+         unsigned long compr_size = (int)(_len*0.12f) + _len + 120;
          if(yacArrayRealloc(compr_size,0,0,0))
          {
             if(::compress2(buffer, &compr_size, (unsigned char*)src->buffer+_off, _len, _level)==Z_OK)
@@ -893,10 +864,10 @@ sSI YAC_Buffer::gunzip(YAC_Object *_src, sSI _off, sSI _len, sSI _dlen) {
 #ifdef DX_Z
    if(YAC_BCHK(_src, YAC_CLID_BUFFER))
    {
-      YAC_Buffer *src=(YAC_Buffer*)_src;
-      if( ((sUI)(_off+_len))<=src->size )
+      YAC_Buffer *src = (YAC_Buffer*)_src;
+      if(sUI(_off + _len) <= src->size)
       {
-         unsigned long uncompr_size=(sUI)_dlen;
+         unsigned long uncompr_size = (sUI)_dlen;
          if(yacArrayRealloc(uncompr_size,0,0,0))
          {
             if(::uncompress((unsigned char*)buffer, &uncompr_size, (unsigned char*)src->buffer+_off, (sUI)_len)==Z_OK)
@@ -921,8 +892,8 @@ sSI YAC_Buffer::_getChecksum(void) {
    sUI j = 1;
    for(i = 0u; i < io_offset; i++)
    {
-      key = 53 * key + j * buffer[i];
-      j += 128;
+      key = 53u * key + j * buffer[i];
+      j += 128u;
    }
    return (sSI) key;
 }
@@ -999,18 +970,18 @@ static sU8 base64_dec_table[256] = {  // see tks-examples/base64/gen_base64_dec_
 
 sUI YAC_Buffer::base64Encode(YAC_String *_out) {
    sUI r = 0u;
-   if(io_offset > 0)
+   if(io_offset > 0u)
    {
       sUI encSize = ((io_offset+2u)/3u) * 4u;
 
-      if(_out->_realloc(encSize+1u))
+      if(_out->_realloc(encSize + 1u))
       {
          sUI off = 0u;
-         sUI tripNum = (io_offset / 3u) * 3u;
+         const sUI tripNum = (io_offset / 3u) * 3u;
          sUI outOff = 0u;
          sU8 *d = _out->chars;
 
-         for(; off <tripNum; off += 3u)
+         for(; off < tripNum; off += 3u)
          {
             const sU8 b1 = buffer[off + 0u];
             const sU8 b2 = buffer[off + 1u];
@@ -1052,15 +1023,15 @@ sUI YAC_Buffer::base64Encode(YAC_String *_out) {
 
 sUI YAC_Buffer::base64Decode(YAC_String *_in) {
    sUI r = 0u;
-   if(_in->length > 1)
+   if(_in->length > 1u)
    {
-      sUI numChars = _in->length-1/*asciiz*/;
-      sUI decSize = ((numChars+3)/4) * 3;
+      const sUI numChars = _in->length-1u/*asciiz*/;
+      const sUI decSize = ((numChars+3u)/4u) * 3u;
       sUI outOff = 0u;
 
       if(yacArrayRealloc(decSize, 0,0,0))
       {
-         sUI quadNum = ((_in->length-1) / 4u) * 4u;
+         const sUI quadNum = ((_in->length-1u) / 4u) * 4u;
          sUI off = 0u;
          const sU8 *s = _in->chars;
 
@@ -1090,20 +1061,20 @@ sUI YAC_Buffer::base64Decode(YAC_String *_in) {
 }
 
 sUI YAC_Buffer::readBufferBits(sUI _startBit, sUI _numBits) {
-   sUI endBit = _startBit + _numBits;
+   const sUI endBit = _startBit + _numBits;
    sUI r = 0u;
    if( ((endBit +7u) >> 3) <= size )
    {
-      sUI startByte = _startBit >> 3;
+      const sUI startByte = _startBit >> 3;
       sUI bitOff = (_startBit - (startByte << 3));  // 0..7
       sUI outShift = _numBits;
       sUI byteOff = startByte;
       sUI bitsLeft = _numBits;
-      // yac_host->printf("xxx readBufferBits: startBit=%u numBits=%u startByte=%u bitOff=%u\n", _startBit, _numBits, startByte, bitOff);
+      // Dprintf("[>>>] YAC_Buffer::readBufferBits: startBit=%u numBits=%u startByte=%u bitOff=%u\n", _startBit, _numBits, startByte, bitOff);
       while(bitsLeft > 0u)
       {
-         sUI bitsAvail = (8u - bitOff);
-         // yac_host->printf("xxx readBufferBits: byteOff=%u bitOff=%u outShift=%u bitsLeft=%u bitsAvail=%u buffer[byteOff]=0x%02x r=0x%04x\n", byteOff, bitOff, outShift, bitsLeft, bitsAvail, buffer[byteOff], r);
+         const sUI bitsAvail = (8u - bitOff);
+         // Dprintf("[>>>] YAC_Buffer::readBufferBits: byteOff=%u bitOff=%u outShift=%u bitsLeft=%u bitsAvail=%u buffer[byteOff]=0x%02x r=0x%04x\n", byteOff, bitOff, outShift, bitsLeft, bitsAvail, buffer[byteOff], r);
          if(bitsLeft < bitsAvail)
          {
             // Last byte
@@ -1111,7 +1082,7 @@ sUI YAC_Buffer::readBufferBits(sUI _startBit, sUI _numBits) {
             r |= ( (buffer[byteOff] >> (bitsAvail - bitsLeft)) & ((1u << bitsLeft) - 1u) ) << outShift;
             // // outShift += bitsLeft;
             bitsLeft = 0u;
-            // yac_host->printf("xxx readBufferBits: r=0x%04x\n", r);
+            // Dprintf("[>>>] YAC_Buffer::readBufferBits: r=0x%04x\n", r);
          }
          else
          {
@@ -1131,22 +1102,22 @@ void YAC_Buffer::writeBufferBits(sUI _startBit, sUI _numBits, sUI _val) {
    sUI endBit = _startBit + _numBits;
    if( ((endBit +7u) >> 3) <= size )
    {
-      sUI startByte = _startBit >> 3;
+      const sUI startByte = _startBit >> 3;
       sUI bitOff = (_startBit - (startByte << 3));  // 0..7
       sUI outShift = _numBits;
       sUI byteOff = startByte;
       sUI bitsLeft = _numBits;
-      // yac_host->printf("xxx writeBufferBits: startBit=%u numBits=%u startByte=%u bitOff=%u\n", _startBit, _numBits, startByte, bitOff);
+      // Dprintf("[>>>] YAC_Buffer::writeBufferBits: startBit=%u numBits=%u startByte=%u bitOff=%u\n", _startBit, _numBits, startByte, bitOff);
       while(bitsLeft > 0u)
       {
-         sUI bitsAvail = (8u - bitOff);
-         // yac_host->printf("xxx writeBufferBits: byteOff=%u bitOff=%u outShift=%u bitsLeft=%u bitsAvail=%u buffer[byteOff]=0x%02x val=0x%04x\n", byteOff, bitOff, outShift, bitsLeft, bitsAvail, buffer[byteOff], _val);
+         const sUI bitsAvail = (8u - bitOff);
+         // Dprintf("[>>>] YAC_Buffer::writeBufferBits: byteOff=%u bitOff=%u outShift=%u bitsLeft=%u bitsAvail=%u buffer[byteOff]=0x%02x val=0x%04x\n", byteOff, bitOff, outShift, bitsLeft, bitsAvail, buffer[byteOff], _val);
          if(bitsLeft < bitsAvail)
          {
             // Last byte (lowest bits of 'val')
             outShift -= bitsLeft;
             sU32 v = (_val & ((1u << bitsLeft) - 1));
-            // yac_host->printf("xxx writeBufferBits:  keep last byte=0x%02x mask=0x%02x\n", ((buffer[byteOff] & ~((1u << (8u - bitsLeft)) - 1u))), ((1u << (8u - bitsLeft)) - 1u));
+            // Dprintf("[>>>] YAC_Buffer::writeBufferBits:  keep last byte=0x%02x mask=0x%02x\n", ((buffer[byteOff] & ~((1u << (8u - bitsLeft)) - 1u))), ((1u << (8u - bitsLeft)) - 1u));
             buffer[byteOff] = (buffer[byteOff] & ((1u << (8u - bitsLeft)) - 1u)) | (v << (8u - bitsLeft));
             bitsLeft = 0u;
          }
@@ -1157,7 +1128,7 @@ void YAC_Buffer::writeBufferBits(sUI _startBit, sUI _numBits, sUI _val) {
             const sU8 mask = ~((1u << bitsAvail) - 1u);
             const sU8 keep = (buffer[byteOff] & mask);
             const sU8 rep  = (_val >> outShift);
-            // yac_host->printf("xxx writeBufferBits:  keep=0x%02x mask=0x%02x rep=0x%02x\n", keep, mask, rep);
+            // Dprintf("[>>>] YAC_Buffer::writeBufferBits:  keep=0x%02x mask=0x%02x rep=0x%02x\n", keep, mask, rep);
             buffer[byteOff] = keep | rep;
             bitsLeft -= bitsAvail;
             bitOff = 0u;
@@ -1170,18 +1141,18 @@ void YAC_Buffer::writeBufferBits(sUI _startBit, sUI _numBits, sUI _val) {
 void YAC_Buffer::hexdump(sUI _start, sUI _num) {
    if( (_start < size) && (_num <= size) && ((_start + _num) <= size) )
    {
-      sUI HEXDUMP_COLS = 16u;
+      const sUI HEXDUMP_COLS = 16u;
       sUI j, i = _start;
       sU8 c;
       sUI x = 0u;
       sUI y = _start;
 
-      yac_host->printf("%04x: ", (i - _start));
+      Dprintf("%04x: ", (i - _start));
 
       for(sUI byteIdx = 0u; byteIdx < _num; byteIdx++)
       {
          c = buffer[i++];
-         yac_host->printf("%02x ", c);
+         Dprintf("%02x ", c);
          if(0u == (++x % HEXDUMP_COLS))
          {
             j = y;
@@ -1192,13 +1163,13 @@ void YAC_Buffer::hexdump(sUI _start, sUI _num) {
                   c = '.';
                else if(c > 126u)
                   c = '.';
-               yac_host->printf("%c", c);
+               Dprintf("%c", c);
             }
-            yac_host->printf("\n");
+            Dprintf("\n");
 
             if(i < (_start + _num))
             {
-               yac_host->printf("%04x: ", (i - _start));
+               Dprintf("%04x: ", (i - _start));
             }
             x = 0u;
             y += HEXDUMP_COLS;
@@ -1209,7 +1180,7 @@ void YAC_Buffer::hexdump(sUI _start, sUI _num) {
       {
          for(sUI asciiIdx = 0u; asciiIdx < (3u*(HEXDUMP_COLS-x)); asciiIdx++)
          {
-            yac_host->printf(" ");
+            Dprintf(" ");
          }
          j = y;
          for(sUI asciiIdx = 0u; asciiIdx < x; asciiIdx++)
@@ -1219,9 +1190,9 @@ void YAC_Buffer::hexdump(sUI _start, sUI _num) {
                c = '.';
             else if(c > 126u)
                c = '.';
-            yac_host->printf("%c", c);
+            Dprintf("%c", c);
          }
-         yac_host->printf("\n");
+         Dprintf("\n");
       }
    }
 }
