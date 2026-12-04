@@ -36,7 +36,7 @@
 // ----          03Apr2023, 29Jul2023, 20Sep2023, 04Oct2023, 14Oct2023, 15Oct2023, 07Jul2024
 // ----          01Oct2024, 05Oct2024, 06Oct2024, 16Jan2025, 28Feb2025, 07Jun2025, 13Jun2025
 // ----          27Dec2025, 30Oct2026, 01Nov2026, 12Nov2026, 14Nov2026, 23Nov2026, 24Nov2026
-// ----          29Nov2026, 03Dec2026
+// ----          29Nov2026, 03Dec2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -4072,7 +4072,7 @@ class NodeTracker : Node {
 
       // if(parent_pipenode.name == "chip arp notes")
       // {
-       // trace "xxxxxx nodeSeek(ticks="+_ticks+")";
+      //    log4 "nodeSeek(ticks="+_ticks+")";
       // }
 
       if(replay.b_playing && b_arp && b_arp_reset)
@@ -5836,7 +5836,7 @@ class NodeTracker : Node {
                // log4 "find noteCelIdx for noteOn="+(_note);
                if(1 == track.rec_num_active_notes)
                {
-                  // trace "xxx track.rec_num_active_notes="+track.rec_num_active_notes;
+                  // log3 "recordMIDINote<on>: track.rec_num_active_notes="+track.rec_num_active_notes;
 
                   // always assign cursor cel to first note (keep current cel)
                   bCelFound = true;
@@ -8028,6 +8028,7 @@ class NodeTracker : Node {
          bEditFocus = (current_song.locked_keyjazz_node_gid == node_gid);
 
       // Transform ctl events
+      //  (note) calls mon_capture.captureAdd(bAdvance=false) when output capturing is enabled
       if(bEditFocus)
          nodeHandleContextSensitiveAutoDevEvents(_frameRec, _framePlay);
 
@@ -8039,6 +8040,20 @@ class NodeTracker : Node {
       // //    log4 "frameRec.numEvents="+_frameRec.numEvents;
       // // if(replay.b_playing)
       // //    log4 "tick_nr="+tick_nr+" song_offset="+current_song.song_offset;
+
+      // (note) mon_capture.captureAdd(bAdvance=true) will be called at end of replay tick
+      MIDIPipeFrame frOutCapture;
+      MIDIPipeFrame *frOutReplay;
+      boolean bCapture = b_capture && replay.b_playing;
+      if(bCapture)
+      {
+         frOutCapture.empty();
+         frOutReplay <= frOutCapture;
+      }
+      else
+      {
+         frOutReplay <= _framePlay;
+      }
 
       if(-1 != queued_forced_smp_uid)
       {
@@ -8097,6 +8112,7 @@ class NodeTracker : Node {
 
       if(b_tap_mode)
       {
+         // Queue and remove trigger notes from frameRec/Play
          if(b_rec_bg || bEditFocus)
          {
             play_pattern_nr = tap_mode_scratch_pat_nr;
@@ -8159,6 +8175,9 @@ class NodeTracker : Node {
             {
                recordFrame(_framePlay, true/*bFramePlay*/, _bMuted, false/*bForceEditable*/, frOut);
             }
+
+            if(bCapture)
+               frOutReplay.mergeFrame(frOut);
 
             _framePlay.mergeFrame(frOut);
          }
@@ -8652,19 +8671,6 @@ class NodeTracker : Node {
 
       b_tick_ext_first_note = false;
       handleExtActiveNotes();
-
-      MIDIPipeFrame frOutCapture;
-      MIDIPipeFrame *frOutReplay;
-      boolean bCapture = b_capture && replay.b_playing;
-      if(bCapture)
-      {
-         frOutCapture.empty();
-         frOutReplay <= frOutCapture;
-      }
-      else
-      {
-         frOutReplay <= _framePlay;
-      }
 
       if(b_arp)
       {
@@ -9419,7 +9425,9 @@ class NodeTracker : Node {
          if(bCapture)
          {
             // if(frOutReplay.numEvents)
-            //    log4 "NodeTracker: captureAdd: frOutReplay.numEvents="+frOutReplay.numEvents;
+            //    log3 "NodeTracker: captureAdd: frOutReplay.numEvents="+frOutReplay.numEvents;
+            // if(frOutReplay.numEventsPolyPressure)
+            //    log2 "NodeTracker: captureAdd: frOutReplay.numEventsPolyPressure="+frOutReplay.numEventsPolyPressure;
             mon_capture.captureAdd(frOutReplay, true/*bAdvance*/);
             _framePlay.mergeFrame(frOutReplay);
          }
@@ -9445,6 +9453,9 @@ class NodeTracker : Node {
 
       if(bSeekPattern)
          b_ui_ghost_seek = true;
+
+      // if(_framePlay.numEvents > 0)
+      //    log3 "nt: tick<end>: framePlay.numEvents="+_framePlay.numEvents;
 
       // at end of pattern (last tick)
       // if(-1 == jam_current_ticks)
