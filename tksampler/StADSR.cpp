@@ -23,7 +23,7 @@
 // ----
 // ---- created: 23Sep2009
 // ---- changed: 21Jan2010, 08Feb2010, 09Feb2010, 14Feb2010, 15Feb2010, 28Dec2018, 29Dec2018
-// ----          12Apr2023, 03Oct2024, 09May2026
+// ----          12Apr2023, 03Oct2024, 09May2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -202,7 +202,7 @@ void StADSR::_setTimescaleMillisec(sF32 _millisec) {
       else
       {
          timescale = (1000.0 * STSAMPLEVOICE_BLOCK_LEN) / _millisec;
-         ////printf("xxx StADSR: millisec=%f timescale=%f\n", _millisec, timescale);
+         // Dyac_host_log2("StADSR: millisec=%f timescale=%f\n", _millisec, timescale);
       }
    }
    else

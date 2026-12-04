@@ -533,7 +533,7 @@ void StSampleBank::updateAltGroups(void) {
    s = first_sample;
    while(NULL != s)
    {
-      // Dyac_host_printf("xxx curAltHdr=%p s=%p altEn=%d\n", curAltHdr, s, s->alt.b_enable);
+      // Dyac_host_log2("curAltHdr=%p s=%p altEn=%d\n", curAltHdr, s, s->alt.b_enable);
 
       if(s->alt.b_enable)
       {
@@ -556,7 +556,7 @@ void StSampleBank::updateAltGroups(void) {
                   bMatch = bMatch &&
                      (sSI(curAltHdr->key_range->lo) == sSI(s->key_range->lo)) &&
                      (sSI(curAltHdr->key_range->hi) == sSI(s->key_range->hi)) ;
-                  // Dyac_host_printf("xxx match key=%d\n", bMatch);
+                  // Dyac_host_log2("match key=%d\n", bMatch);
                }
             }
 #endif // TKSAMPLER_SKIP_RANGE_KEY
@@ -569,7 +569,7 @@ void StSampleBank::updateAltGroups(void) {
                   bMatch = bMatch &&
                      (sSI(curAltHdr->vel_range->lo * 127) == sSI(s->vel_range->lo * 127)) &&
                      (sSI(curAltHdr->vel_range->hi * 127) == sSI(s->vel_range->hi * 127)) ;
-                  // Dyac_host_printf("xxx match vel=%d\n", bMatch);
+                  // Dyac_host_log2("match vel=%d\n", bMatch);
                }
             }
 #endif // TKSAMPLER_SKIP_RANGE_VEL
@@ -582,8 +582,8 @@ void StSampleBank::updateAltGroups(void) {
                   bMatch = bMatch &&
                      (sSI(curAltHdr->mod_range->lo * 127) == sSI(s->mod_range->lo * 127)) &&
                      (sSI(curAltHdr->mod_range->hi * 127) == sSI(s->mod_range->hi * 127)) ;
-                  // Dyac_host_printf("xxx match mod=%d\n", bMatch);
-                  // Dyac_host_printf("xxx hdr.mod=(%d; %d) s.mod=(%d; %d)\n",
+                  // Dyac_host_log2("match mod=%d\n", bMatch);
+                  // Dyac_host_log2("hdr.mod=(%d; %d) s.mod=(%d; %d)\n",
                   //                  sSI(curAltHdr->mod_range->lo * 127),
                   //                  sSI(curAltHdr->mod_range->hi * 127),
                   //                  sSI(s->mod_range->lo * 127),

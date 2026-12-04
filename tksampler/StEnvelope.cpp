@@ -22,7 +22,7 @@
 // ---- info   : This is part of the "syntracker" midi sequencer.
 // ----
 // ---- created: 14Feb2010
-// ---- changed: 23Aug2021, 12Apr2023, 03Oct2024, 22Apr2026, 24May2026, 07Sep2026
+// ---- changed: 23Aug2021, 12Apr2023, 03Oct2024, 22Apr2026, 24May2026, 07Sep2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -137,7 +137,7 @@ void StEnvelope::_setTimescaleMillisec(sF32 _millisec) {
       else
       {
          timescale = 1.0f / (_millisec / (1000.0f*STSAMPLEVOICE_BLOCK_LEN));
-         // printf("xxx StEnvelope: millisec=%f timescale=%f\n", _millisec, timescale);
+         // Dyac_host_log2("StEnvelope: millisec=%f timescale=%f\n", _millisec, timescale);
       }
    }
    else
@@ -179,7 +179,7 @@ YAC_Object *StEnvelope::_getUiPresetName(void) {
 }
 
 sF32 StEnvelope::_getLastPlayedPosition(void) {
-   // Dyac_host_printf("xxx StEnvelope::_getLastPlayedPosition: last_played_position=%f\n", last_played_position);
+   // Dyac_host_log2("StEnvelope::_getLastPlayedPosition: last_played_position=%f\n", last_played_position);
    return last_played_position;
 }
 #endif // LIBSYNERGY_BUILD

@@ -24,7 +24,7 @@
 // ---- created: 23Sep2009
 // ----
 // ---- changed: 21Jan2010, 20Feb2010, 21Feb2010, 04Apr2011, 22Apr2011, 23Apr2011, 07Jan2012
-// ----          30Mar2019, 12May2019, 12Apr2023
+// ----          30Mar2019, 12May2019, 12Apr2023, 04Dec2026
 // ----
 // ----
 // ----
@@ -121,7 +121,7 @@ void StLFO::_setFreq(sF32 _hz) {
       speed = 0;
    }
 
-   // Dyac_host_printf("xxx StLFO::setFreq: Hz=%f timebase=%f => speed=%f\n", _hz, timebase, speed);
+   // Dyac_host_log2("StLFO::setFreq: Hz=%f timebase=%f => speed=%f\n", _hz, timebase, speed);
 }
 
 sF32 StLFO::_getFreq(void) {
@@ -160,7 +160,7 @@ sF32 StLFO::calcFadeInSpeed(void) {
    if(fadein_time > 0.0f)
    {
       sF32 ticks = (fadein_time / 1000.0f) * timebase;
-      ////printf("xxx StLFO::calcFadeInSpeed: fadein_time=%f ticks=%f\n", fadein_time, ticks);
+      // Dyac_host_log2("StLFO::calcFadeInSpeed: fadein_time=%f ticks=%f\n", fadein_time, ticks);
       if(ticks > 0.0f)
       {
          // // sF32 add = (faded_level - start_level) / ticks;

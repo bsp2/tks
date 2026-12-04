@@ -24,7 +24,7 @@
 // ---- created: 23Sep2009
 // ---- changed: 21Jan2010, 14Feb2010, 29Jun2010, 01Aug2010, 15Dec2018, 28Dec2018, 17Jan2019
 // ----          11May2019, 12May2019, 13Jul2019, 25Jul2019, 23Aug2021, 12Apr2023, 29Sep2024
-// ----          03Oct2024, 22Apr2026, 09May2026
+// ----          03Oct2024, 22Apr2026, 09May2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -67,12 +67,12 @@ StADSRPlayer::~StADSRPlayer() {
 }
 
 void StADSRPlayer::visitEnv(StEnvelope *_stEnv) {
-   // Dyac_host_printf("xxx StADSRPlayer::visitEnv: stEnv=%p\n", _stEnv);
+   // Dyac_host_log2("StADSRPlayer::visitEnv: stEnv=%p\n", _stEnv);
    if(NULL != _stEnv)
    {
       TKS_Envelope *env = _stEnv->data;
 
-      // Dyac_host_printf("xxx StADSRPlayer::visitEnv: env=%p\n", env);
+      // Dyac_host_log2("StADSRPlayer::visitEnv: env=%p\n", env);
 
       if(NULL != env)
       {
@@ -93,9 +93,9 @@ void StADSRPlayer::visitEnv(StEnvelope *_stEnv) {
 #endif // LIBSYNERGY_BUILD
          current_env_intensity      = _stEnv->intensity;
 
-         // Dyac_host_printf("xxx StADSRPlayer::visitEnv: 1 num_elements=%u\n", current_env->num_elements);
+         // Dyac_host_log2("StADSRPlayer::visitEnv: 1 num_elements=%u\n", current_env->num_elements);
          // current_env->yacArrayGetEnvValue(); // (note) do NOT call ->get(), it does not work in VS2017 and will set elements to NULL instead (!)
-         // Dyac_host_printf("xxx StADSRPlayer::visitEnv: 2 num_elements=%u\n", current_env->num_elements);
+         // Dyac_host_log2("StADSRPlayer::visitEnv: 2 num_elements=%u\n", current_env->num_elements);
 
          // Timescaling / env time advance (updated again in tick() so UI editing has an immediate effect)
          current_env_timescale      = adsr->timescale * _stEnv->timescale;
@@ -110,7 +110,7 @@ void StADSRPlayer::visitEnv(StEnvelope *_stEnv) {
             sF32 dt = current_env->elements[i + 0];
             current_env_totaltime += dt;
          }
-         // Dyac_host_printf("xxx StADSRPlayer: 1 this=%p current_env=%p current_env->num_elements=%u totaltime=%f\n", this, current_env, current_env->num_elements, current_env_totaltime);
+         // Dyac_host_log2("StADSRPlayer: 1 this=%p current_env=%p current_env->num_elements=%u totaltime=%f\n", this, current_env, current_env->num_elements, current_env_totaltime);
 
          if(current_env_totaltime > 0)
          {
@@ -129,7 +129,7 @@ void StADSRPlayer::visitEnv(StEnvelope *_stEnv) {
    current_env_timescale     = 1.0;
    current_env_intensity     = 0.0f;
 
-   // Dyac_host_printf("xxx StADSRPlayer: failed to start envelope current_env=%p\n", current_env);
+   // Dyac_host_log2("StADSRPlayer: failed to start envelope current_env=%p\n", current_env);
 }
 
 void StADSRPlayer::startADSR(StADSR *_adsr, sF32 _defaultLevel, sBool _bResetMod, sBool _bRelease) {
@@ -180,7 +180,7 @@ void StADSRPlayer::startADSR(StADSR *_adsr, sF32 _defaultLevel, sBool _bResetMod
       // Start attack envelope
       visitEnv(adsr->env_attack);
 
-      // Dyac_host_printf("xxx startADSR: attack this=%p current_env=%p elements=%p num_elements=%u\n", this, current_env, current_env->elements, current_env->num_elements);
+      // Dyac_host_log2("startADSR: attack this=%p current_env=%p elements=%p num_elements=%u\n", this, current_env, current_env->elements, current_env->num_elements);
 
       // Skip attack envelope if it does not exist
       if(0 == current_env->num_elements)
@@ -197,7 +197,7 @@ void StADSRPlayer::startADSR(StADSR *_adsr, sF32 _defaultLevel, sBool _bResetMod
             visitEnv(adsr->env_sustain);
          }
 
-         // Dyac_host_printf("xxx startADSR: skip ENV_ATTACK\n");
+         // Dyac_host_log2("startADSR: skip ENV_ATTACK\n");
 
          // // if(0 == current_env->num_elements)
          // // {
@@ -205,7 +205,7 @@ void StADSRPlayer::startADSR(StADSR *_adsr, sF32 _defaultLevel, sBool _bResetMod
          // // }
       }
 
-      // Dyac_host_printf("xxx startADSR: leave this=%p current_env=%p elements=%p num_elements=%u\n", this, current_env, current_env->elements, current_env->num_elements);
+      // Dyac_host_log2("startADSR: leave this=%p current_env=%p elements=%p num_elements=%u\n", this, current_env, current_env->elements, current_env->num_elements);
    }
 }
 
@@ -218,7 +218,7 @@ sBool StADSRPlayer::isInRelease(void) const {
 }
 
 void StADSRPlayer::noteOffStartRelease(void) {
-   // Dyac_host_printf("xxx StADSRPlayer::noteOffStartRelease: b_finished=%d\n", b_finished);
+   // Dyac_host_log2("StADSRPlayer::noteOffStartRelease: b_finished=%d\n", b_finished);
    if(!b_finished)
    {
       if(NULL != adsr)
@@ -264,8 +264,8 @@ void StADSRPlayer::noteOffStartRelease(void) {
             }
          }
 
-         // Dyac_host_printf("xxx StADSRPlayer::noteOffStartRelease: current_env->num_elements=%d\n",current_env->num_elements);
-         // Dyac_host_printf("xxx StADSRPlayer::noteOffStartRelease: end of S env. sustain_level=%f\n", sustain_level);
+         // Dyac_host_log2("StADSRPlayer::noteOffStartRelease: current_env->num_elements=%d\n",current_env->num_elements);
+         // Dyac_host_log2("StADSRPlayer::noteOffStartRelease: end of S env. sustain_level=%f\n", sustain_level);
       }
    }
 }
@@ -292,13 +292,13 @@ sF32 StADSRPlayer::tick(void) {
    sF32 t;
 
    // if(adsr->b_abs_levels)
-       // Dyac_host_printf("xxx StADSRPlayer: b_finished=%d adsr=%p idx=%d time=%f current_env_totaltime=%f\n", b_finished, adsr, env_index, time, current_env_totaltime);
+       // Dyac_host_log2("StADSRPlayer: b_finished=%d adsr=%p idx=%d time=%f current_env_totaltime=%f\n", b_finished, adsr, env_index, time, current_env_totaltime);
 
    if(NULL != adsr)
    {
       if(!b_finished)
       {
-         // Dyac_host_printf("xxx mod_speed=%f sp_mod_speed=%f mmdst_speed=%f\n", mod_speed, *sp_mod_speed, mmdst_speed);
+         // Dyac_host_log2("mod_speed=%f sp_mod_speed=%f mmdst_speed=%f\n", mod_speed, *sp_mod_speed, mmdst_speed);
 
          // Timescaling / env time advance
          //  (note) updated again so UI editing has an immediate effect
@@ -330,7 +330,7 @@ sF32 StADSRPlayer::tick(void) {
                   if(t < min_level)
                      t = min_level;
                   attack_level = t * cIntensity + (default_level * (1.0f - cIntensity));
-                  // Dyac_host_printf("xxx end of AD env. attack_level=%f\n", attack_level);
+                  // Dyac_host_log2("end of AD env. attack_level=%f\n", attack_level);
 
                   if(b_skip_sustain || b_queued_release_during_attack)
                   {
@@ -362,7 +362,7 @@ sF32 StADSRPlayer::tick(void) {
                      if(YAC_FALSE != adsr->b_sustain_loop)
                      {
                         // Loop sustain envelope
-                        // Dyac_host_printf("xxx loop sustain env\n");
+                        // Dyac_host_log2("loop sustain env\n");
                         current_env->yacEnvSetTime((sF32)time);
 #ifndef LIBSYNERGY_BUILD
                         orig_st_env->last_played_position = time;
@@ -383,7 +383,7 @@ sF32 StADSRPlayer::tick(void) {
                case ENV_RELEASE:
                {
                   // End of release envelope
-                  // Dyac_host_printf("xxx end of R envelope\n");
+                  // Dyac_host_log2("end of R envelope\n");
                   b_finished = 1;
 #ifndef LIBSYNERGY_BUILD
                   orig_st_env->last_played_position = -1.0f;
@@ -407,25 +407,25 @@ sF32 StADSRPlayer::tick(void) {
                   // Process attack/decay envelope
                   if(current_env->num_elements)
                   {
-                     // Dyac_host_printf("xxx AD env get 1 current_env=%p elements=%p &elements=%p\n", current_env, current_env->elements, &current_env->elements);
+                     // Dyac_host_log2("AD env get 1 current_env=%p elements=%p &elements=%p\n", current_env, current_env->elements, &current_env->elements);
                      t = current_env->yacEnvGetValue();
                      t = loc_powxy(t, orig_st_env->exponent);
                      if(t < min_level)
                         t = min_level;
                      sF32 envLvl = t;
-                     // Dyac_host_printf("xxx AD env get 2 current_env=%p elements=%p\n", current_env, current_env->elements);
+                     // Dyac_host_log2("AD env get 2 current_env=%p elements=%p\n", current_env, current_env->elements);
                      attack_level = envLvl * cIntensity + (default_level * (1.0f - cIntensity));
-                     // Dyac_host_printf("xxx StADSRPlayer: AD time=%f attack_level=%f envLvl=%f speed=%f mod_speed=%f\n", time, attack_level, envLvl, current_env->time_advance, mod_speed);
+                     // Dyac_host_log2("StADSRPlayer: AD time=%f attack_level=%f envLvl=%f speed=%f mod_speed=%f\n", time, attack_level, envLvl, current_env->time_advance, mod_speed);
                      // // // current_env->tickPrecise(mod_speed * mod_aspeed);
                      current_env->yacEnvTickPrecise(mod_speed * mod_aspeed * *sp_mod_speed * *sp_mod_aspeed * mmdst_speed * mmdst_aspeed);
-                     // Dyac_host_printf("xxx AD env get 3 current_env=%p elements=%p\n", current_env, current_env->elements);
+                     // Dyac_host_log2("AD env get 3 current_env=%p elements=%p\n", current_env, current_env->elements);
                      stageTimescale = mod_aspeed * *sp_mod_aspeed * mmdst_aspeed;
                   }
                   else
                   {
-                     // No AD envelope (xxx ever reached??)
+                     // No AD envelope (ever reached??)
                      attack_level = default_level;
-                     // Dyac_host_printf("xxx NO AD ENV!!! this=%p current_env=%p elements=%p num_elements=%u\n", this, current_env, current_env->elements, current_env->num_elements);
+                     // Dyac_host_log2("NO AD ENV!!! this=%p current_env=%p elements=%p num_elements=%u\n", this, current_env, current_env->elements, current_env->num_elements);
                   }
 
                   r = attack_level;
@@ -465,8 +465,8 @@ sF32 StADSRPlayer::tick(void) {
 
                         // if(adsr->b_abs_levels)
                         // {
-                        //    Dyac_host_printf("xxx StADSRPlayer: sustainenv.abstime=%f sustain_level=%f attack_level=%f\n", current_env->abs_time, sustain_level, attack_level);
-                        //    Dyac_host_printf("xxx StADSRPlayer: mod_speed=%f mod_sspeed=%f\n", mod_speed, mod_sspeed);
+                        //    Dyac_host_log2("StADSRPlayer: sustainenv.abstime=%f sustain_level=%f attack_level=%f\n", current_env->abs_time, sustain_level, attack_level);
+                        //    Dyac_host_log2("StADSRPlayer: mod_speed=%f mod_sspeed=%f\n", mod_speed, mod_sspeed);
                         // }
 
                         current_env->yacEnvTickPrecise(mod_speed * mod_sspeed * *sp_mod_speed * *sp_mod_sspeed * mmdst_speed * mmdst_sspeed);
@@ -510,11 +510,11 @@ sF32 StADSRPlayer::tick(void) {
                            break;
                      }
 
-                     // printf("xxx env_release: attack_level=%f sustain_level=%f\n", attack_level, sustain_level);
-                     // printf("xxx env_release: op=%d r=%f attack_level=%f sustain_level=%f\n", adsr->stage_op, r, attack_level, sustain_level);
-                     // Dyac_host_printf("xxx StADSRPlayer: env_release: time=%f mod_speed=%f mod_rspeed=%f cIntensity=%f r=%f\n", time, mod_speed, mod_rspeed, cIntensity, r);
+                     // Dyac_host_log2("env_release: attack_level=%f sustain_level=%f\n", attack_level, sustain_level);
+                     // Dyac_host_log2("env_release: op=%d r=%f attack_level=%f sustain_level=%f\n", adsr->stage_op, r, attack_level, sustain_level);
+                     // Dyac_host_log2("StADSRPlayer: env_release: time=%f mod_speed=%f mod_rspeed=%f cIntensity=%f r=%f\n", time, mod_speed, mod_rspeed, cIntensity, r);
                      const sF32 tickSpd = mod_speed * mod_rspeed * *sp_mod_speed * *sp_mod_rspeed * mmdst_speed * mmdst_rspeed;
-                     // Dyac_host_printf("xxx StADSRPlayer: tickSpd=%f\n", tickSpd);
+                     // Dyac_host_log2("StADSRPlayer: tickSpd=%f\n", tickSpd);
                      current_env->yacEnvTickPrecise(tickSpd);
                      stageTimescale = mod_rspeed * *sp_mod_rspeed * mmdst_rspeed;
                   }
@@ -522,7 +522,7 @@ sF32 StADSRPlayer::tick(void) {
                   {
                      // No release envelope
                      b_finished = 1;
-                     // Dyac_host_printf("xxx StADSRPlayer: No release envelope\n");
+                     // Dyac_host_log2("StADSRPlayer: No release envelope\n");
                      r = 0.0f;
                   }
                }
@@ -551,13 +551,13 @@ sF32 StADSRPlayer::tick(void) {
 
       // if( (r < -1.0f) || (r > 1.0f))
       // {
-      //    printf("xxx adsr ill r=%f\n", r);
+      //    Dyac_host_log2("adsr ill r=%f\n", r);
       // }
 
-      // Dyac_host_printf("xxx ADSR r = %f this=0x%p\n", r, this);
+      // Dyac_host_log2("ADSR r = %f this=0x%p\n", r, this);
 
-      ////Dyac_host_printf("StADSRPlayer::tick: time=%f/%f spd=%f env_index=%i r=%f\n", time, current_env_totaltime, current_env_timescale, env_index, r);
-      ////Dyac_host_printf("StADSRPlayer::tick: r=%f\n", r);
+      // Dyac_host_log2("StADSRPlayer::tick: time=%f/%f spd=%f env_index=%i r=%f\n", time, current_env_totaltime, current_env_timescale, env_index, r);
+      // Dyac_host_log2("StADSRPlayer::tick: r=%f\n", r);
    } // if adsr
    return r;
 }

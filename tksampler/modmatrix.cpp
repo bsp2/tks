@@ -38,7 +38,7 @@
 // ----          19Sep2023, 18Nov2023, 08Jan2024, 10Jan2024, 15Jan2024, 16Jan2024, 26Apr2024
 // ----          30Sep2024, 02Oct2024, 03Jan2025, 04Jan2025, 28May2025, 16Jan2026, 09Apr2026
 // ----          10Apr2026, 23Apr2026, 24Apr2026, 24May2026, 27May2026, 07Sep2026, 08Sep2026
-// ----          11Sep2026
+// ----          11Sep2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -270,7 +270,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
    mmsrc.env.vol  = adsr_vol.adsr  ? adsr_vol.tick()  : 0.0f;
    mmsrc.env.pan  = adsr_pan.adsr  ? adsr_pan.tick()  : 0.0f;
    mmsrc.env.aux  = adsr_aux.adsr  ? adsr_aux.tick()  : 0.0f;
-   // Dyac_host_printf("xxx adsr_vol.adsr=%p mmsrc.env.vol=%f\n", adsr_vol.adsr, mmsrc.env.vol);
+   // Dyac_host_log2("adsr_vol.adsr=%p mmsrc.env.vol=%f\n", adsr_vol.adsr, mmsrc.env.vol);
 
    if(sample->voice_calibration_enable[4/*pan env lvl*/])
    {
@@ -591,7 +591,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                if(srcVal < 0.0f)
                   srcVal = 0.0f;
                srcValCurveRangeScale = 0.01f;
-               // yac_host->printf("xxx note=%d srcVal=%f\n", note, srcVal);
+               // Dyac_host_log2("note=%d srcVal=%f\n", note, srcVal);
                break;
 
             case STSAMPLE_MM_SRC_KEYBOARD_M:
@@ -1056,7 +1056,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                if(perfCtl[STSAMPLEPLAYER_PERFCTL_CC2_BREATHCTL] >= 0.0f)
                {
                   srcVal = perfCtl[STSAMPLEPLAYER_PERFCTL_CC2_BREATHCTL] * (1.0f / 127.0f);
-                  // Dyac_host_printf("xxx breathctl srcVal=%f\n", srcVal);
+                  // Dyac_host_log2("breathctl srcVal=%f\n", srcVal);
                }
                else
                {
@@ -1866,7 +1866,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                      if(NULL != v)
                      {
                         srcVal = (sF32)((v->current_sample_offset + v->current_play_offset) / sample->waveform->_getNumFrames());
-                        // yac_host->printf("xxx zoneIdx=%u => s=%p => v=%p => srcVal=%f\n", s, v, srcVal);
+                        // Dyac_host_log2("zoneIdx=%u => s=%p => v=%p => srcVal=%f\n", s, v, srcVal);
                      }
                   }
                }
@@ -1875,7 +1875,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
 
 #ifndef TKSAMPLER_SKIP_GLIDE
             case STSAMPLE_MM_SRC_GLIDE_TIME:
-               // yac_host->printf("xxx MM_SRC_GLIDE_TIME: glide_time=%f\n", glide_time);
+               // Dyac_host_log2("MM_SRC_GLIDE_TIME: glide_time=%f\n", glide_time);
                srcVal = glide_time;  // 0..1
                break;
 
@@ -2006,7 +2006,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                      sF32 b = mm_curve_lut[curveOff + sUI(idxF) + 1u];
                      // if(STSAMPLE_MM_DST_VOLUME == mm->dst)
                      // {
-                     //    yac_host->printf("MM_DST_VOLUME + curveOff=%u srcVal=%f idx=%u fracF=%f a=%f b=%f\n", curveOff/256u, srcVal, sUI(idxF), fracF, a, b);
+                     //    Dyac_host_log2("MM_DST_VOLUME + curveOff=%u srcVal=%f idx=%u fracF=%f a=%f b=%f\n", curveOff/256u, srcVal, sUI(idxF), fracF, a, b);
                      // }
                      srcVal = a + (b - a) * fracF;
                      srcVal /= srcValCurveRangeScale;
@@ -2023,7 +2023,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                      sF32 b = mm_curve_lut[curveOff + sUI(idxF)  + 1u];
                      // if(STSAMPLE_MM_DST_VOLUME == mm->dst)
                      // {
-                     //    yac_host->printf("MM_DST_VOLUME - curveOff=%u srcVal=%f idx=%u fracF=%f a=%f b=%f\n", curveOff/256u, srcVal, sUI(idxF), fracF, a, b);
+                     //    Dyac_host_log2("MM_DST_VOLUME - curveOff=%u srcVal=%f idx=%u fracF=%f a=%f b=%f\n", curveOff/256u, srcVal, sUI(idxF), fracF, a, b);
                      // }
                      srcVal = a + (b - a) * fracF;
                      srcVal = -srcVal;
@@ -2597,7 +2597,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                case STSAMPLE_MM_DST_JUMPTOLOOP_ABS127:
                if((0u == replay_ticks) || (STSAMPLE_MM_OP_REPLACE_INIT != mm->op))
                {
-                  // yac_host->printf("xxx STSAMPLE_MM_DST_JUMPTOLOOP_ABS: srcValDef=%f num_sample_loops=%u\n", srcValDef, num_sample_loops);
+                  // Dyac_host_log2("STSAMPLE_MM_DST_JUMPTOLOOP_ABS: srcValDef=%f num_sample_loops=%u\n", srcValDef, num_sample_loops);
                   // [02Dec2023] multiply value by 127 to avoid modmatrix amt scaling (should now be set to 100% instead of 12700%)
                   srcValDef = sF32(srcValDef * 127.0f /*+ 0.5f*/) / sF32((num_sample_loops > 0) ? num_sample_loops : 1);
                   if(bAutoAdd)
@@ -2613,7 +2613,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                case STSAMPLE_MM_DST_JUMPTOLOOP_ABS:
                if((0u == replay_ticks) || (STSAMPLE_MM_OP_REPLACE_INIT != mm->op))
                {
-                  // yac_host->printf("xxx STSAMPLE_MM_DST_JUMPTOLOOP_ABS: srcValDef=%f num_sample_loops=%u\n", srcValDef, num_sample_loops);
+                  // Dyac_host_log2("STSAMPLE_MM_DST_JUMPTOLOOP_ABS: srcValDef=%f num_sample_loops=%u\n", srcValDef, num_sample_loops);
                   // [02Dec2023] multiply value by 127 to avoid modmatrix amt scaling (should now be set to 100% instead of 12700%)
                   srcValDef = sF32(srcValDef /*+ 0.5f*/) / sF32((num_sample_loops > 0) ? num_sample_loops : 1);
                   if(bAutoAdd)
@@ -3311,7 +3311,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
 
 #ifndef TKSAMPLER_SKIP_MODSEQ
                case STSAMPLE_MM_DST_MODSEQ1_PATCH:
-               // Dyac_host_printf("xxx MODSEQ1_PATCH srcValDef=%f bAutoAdd=%d mmdst.modseq_patch[0]=%f\n", srcValDef, bAutoAdd, mmdst.modseq_patch[0]);
+               // Dyac_host_log2("MODSEQ1_PATCH srcValDef=%f bAutoAdd=%d mmdst.modseq_patch[0]=%f\n", srcValDef, bAutoAdd, mmdst.modseq_patch[0]);
                if(bAutoRep)
                   mmdst.modseq_patch[0] = srcValDef;
                else if(bAutoAdd)
@@ -3931,7 +3931,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
 #endif // TKSAMPLER_SKIP_MODSEQ
 
                case STSAMPLE_MM_DST_REG_1_ON:
-               // Dyac_host_printf("xxx DST_REG_1_ON: mmdst_reg[0]=%f replay_ticks=%u bAutoAdd=%d bAutoMul=%d srcValDef=%f\n", mmdst_reg[0], replay_ticks, bAutoAdd, bAutoMul, srcValDef);
+               // Dyac_host_log2("DST_REG_1_ON: mmdst_reg[0]=%f replay_ticks=%u bAutoAdd=%d bAutoMul=%d srcValDef=%f\n", mmdst_reg[0], replay_ticks, bAutoAdd, bAutoMul, srcValDef);
                if(0u == replay_ticks)
                {
                   if(bAutoAdd)
@@ -4617,7 +4617,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
       if(NULL == tblB)
          tblB = getCurrentFreqTable();
 
-      // yac_host->printf("xxx interpolate freq table. tblIdxA=%u tblIdxB=%u bAmt=%f\n", tblIdxA, tblIdxB, bAmt);
+      // Dyac_host_log2("interpolate freq table. tblIdxA=%u tblIdxB=%u bAmt=%f\n", tblIdxA, tblIdxB, bAmt);
 
       for(sUI i = 0u; i < 128u; i++)
          interpolated_freq_table[i] = tblA[i] + (tblB[i] - tblA[i]) * bAmt;
@@ -4646,7 +4646,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
 
    if(b_mmdst_cyclelen_eol_valid && (mmdst_cyclelen_eol != cur_cyclelen_eol))
    {
-      // yac_host->printf("xxx mmdst_cyclelen_eol=%f cur_cyclelen_eol=%f\n", mmdst_cyclelen_eol, cur_cyclelen_eol);
+      // Dyac_host_log2("mmdst_cyclelen_eol=%f cur_cyclelen_eol=%f\n", mmdst_cyclelen_eol, cur_cyclelen_eol);
       queued_cyclelen_eol = mmdst_cyclelen_eol;
    }
 

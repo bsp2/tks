@@ -32,7 +32,7 @@
 // ----          31Oct2024, 03Nov2024, 08Nov2024, 09Nov2024, 11Dec2024, 03Jan2025, 04Jan2025
 // ----          12Jan2025, 09Jan2026, 11Jan2026, 10Apr2026, 08May2026, 09May2026, 14May2026
 // ----          15May2026, 24May2026, 27May2026, 11Jul2026, 12Jul2026, 07Sep2026, 08Sep2026
-// ----          10Sep2026, 11Sep2026, 12Sep2026
+// ----          10Sep2026, 11Sep2026, 12Sep2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -166,10 +166,10 @@ void StSampleVoice::calc_mm_curve(sF32 _c, sUI _off) {
       sF32 ty = t12y + (t23y - t12y) * t;
       sUI i = sUI(tx * 255);
       // if(i > 255u)
-      //    Dyac_host_printf("xxx calc_mm_curve: oob k=%u c=%f i=%u\n", k, _c, i);
+      //    Dyac_host_log2("calc_mm_curve: oob k=%u c=%f i=%u\n", k, _c, i);
       mm_curve_lut[_off + i] = ty;
       // if( (_off == (563 * 256)) )
-      //    Dyac_host_printf("xxx calc_mm_curve: k=%u i=%u t=%f tx=%f ty=%f\n", k, i, t, tx, ty);
+      //    Dyac_host_log2("calc_mm_curve: k=%u i=%u t=%f tx=%f ty=%f\n", k, i, t, tx, ty);
       t += tStep;
    }
    mm_curve_lut[_off]        = 0.0f;
@@ -381,7 +381,7 @@ const sF32 *StSampleVoice::getCurrentFreqTableMM(void) const {
 }
 
 void StSampleVoice::_resetVoice(void) {
-   // // Dyac_host_printf("xxx StSampleVoice::_resetVoice\n");
+   // // Dyac_host_log2("StSampleVoice::_resetVoice\n");
    sample                      = NULL;
    b_used                      = YAC_FALSE;
    b_playing                   = YAC_FALSE;
@@ -543,7 +543,7 @@ void StSampleVoice::_resetVoice(void) {
    }
    else
    {
-      // Dyac_host_printf("xxx skip liverec osc reset, liverec_copy_loop_len=%u\n", liverec_copy_loop_len);
+      // Dyac_host_log2("skip liverec osc reset, liverec_copy_loop_len=%u\n", liverec_copy_loop_len);
    }
    liverec_copy_doublebuffer_rec_idx = 0u;
 #endif // TKSAMPLER_SKIP_LIVEREC
@@ -591,10 +591,10 @@ void StSampleVoice::clearGlideNoteHistory(void) {
 }
 
 void StSampleVoice::addToGlideNoteHistory(sSI _note) {
-   // Dyac_host_printf("xxx StSampleVoice::addToGlideNoteHistory: note=%d glide_note_history_idx=%d\n", _note, glide_note_history_idx);
+   // Dyac_host_log2("StSampleVoice::addToGlideNoteHistory: note=%d glide_note_history_idx=%d\n", _note, glide_note_history_idx);
    if(glide_note_history_idx < (GLIDE_NOTE_HISTORY_SZ-1))
    {
-      // Dyac_host_printf("xxx StSampleVoice::addToGlideNoteHistory: ADD note=%d glide_note_history_idx=%d\n", _note, glide_note_history_idx);
+      // Dyac_host_log2("StSampleVoice::addToGlideNoteHistory: ADD note=%d glide_note_history_idx=%d\n", _note, glide_note_history_idx);
       if(glide_note_history_idx >= 0)
       {
          sSI idx = 0;
@@ -607,7 +607,7 @@ void StSampleVoice::addToGlideNoteHistory(sSI _note) {
       glide_note_history[++glide_note_history_idx] = _note;
 
       // for(sSI i = 0; i <= glide_note_history_idx; i++)
-      //    Dyac_host_printf("xxx    ADD glide_note_history[%d] = %d\n", i, glide_note_history[i]);
+      //    Dyac_host_log2("   ADD glide_note_history[%d] = %d\n", i, glide_note_history[i]);
    }
 }
 
@@ -622,7 +622,7 @@ sBool StSampleVoice::removeFromGlideNoteHistory(sSI _note, sBool _bLastOnly) {
          {
             if(_bLastOnly)
             {
-               // Dyac_host_printf("xxx StSampleVoice::removeFromGlideNoteHistory: bLastOnly** note=%d idx=%u glide_note_history_idx=%d\n", _note, idx, glide_note_history_idx);
+               // Dyac_host_log2("StSampleVoice::removeFromGlideNoteHistory: bLastOnly** note=%d idx=%u glide_note_history_idx=%d\n", _note, idx, glide_note_history_idx);
                if(sSI(idx) != glide_note_history_idx)
                   return YAC_FALSE;  // not reachable ?
                glide_note_history[glide_note_history_idx--] = -1;
@@ -647,9 +647,9 @@ sBool StSampleVoice::removeFromGlideNoteHistory(sSI _note, sBool _bLastOnly) {
       }
    }
 
-   // Dyac_host_printf("xxx StSampleVoice::removeFromGlideNoteHistory: note=%d glide_note_history_idx=%d bLastOnly=%d bChanged=%d\n", _note, glide_note_history_idx, _bLastOnly, bChanged);
+   // Dyac_host_log2("StSampleVoice::removeFromGlideNoteHistory: note=%d glide_note_history_idx=%d bLastOnly=%d bChanged=%d\n", _note, glide_note_history_idx, _bLastOnly, bChanged);
    // for(sSI i = 0; i <= glide_note_history_idx; i++)
-   //    Dyac_host_printf("xxx    DEL glide_note_history[%d] = %d\n", i, glide_note_history[i]);
+   //    Dyac_host_log2("   DEL glide_note_history[%d] = %d\n", i, glide_note_history[i]);
 
    return bChanged;
 }
@@ -820,7 +820,7 @@ void StSampleVoice::tickGlide(void) {
       case STSAMPLE_GLIDE_TIME_EXP3:
       case STSAMPLE_GLIDE_TIME_EXP4:
          {
-            // yac_host->printf("xxx tickGlide: glide_time=%f\n", glide_time);
+            // Dyac_host_log2("tickGlide: glide_time=%f\n", glide_time);
             sF32 glideSpeed;
             if(glide_src_note > note)
             {
@@ -1001,7 +1001,7 @@ sUI StSampleVoice::getVoiceIndex(void) {
 }
 
 sBool StSampleVoice::isAllocated(void) {
-   //printf("xxx isAllocated: this=0x%p volramp_fadeout_countdown=%d\n", this, volramp_fadeout_countdown);
+   // Dyac_host_log2("isAllocated: this=0x%p volramp_fadeout_countdown=%d\n", this, volramp_fadeout_countdown);
    return (b_playing || queued_noteon.b_valid) && (volramp_fadeout_countdown < 0);
 }
 
@@ -1024,13 +1024,13 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
    //       -> do not reset block size since this fxn is called within the render() loop
    //       -> assumes that _mixRate has not changed
 
-   // Dyac_host_printf("xxx reallyStartVoice: ENTER\n");
+   // Dyac_host_log2("reallyStartVoice: ENTER\n");
 
-   ////printf("xxx StSampleVoice::reallyStartVoice: this=0x%p current_vol=%f next_vol=%f\n", this, current_vol, next_vol);
+   // Dyac_host_log2("StSampleVoice::reallyStartVoice: this=0x%p current_vol=%f next_vol=%f\n", this, current_vol, next_vol);
 
    queued_noteon.b_valid = YAC_FALSE;
 
-   // printf("xxx StSampleVoice::reallyStartVoice: note=%d vel=%f mod=%f vol=%f pan=%f freq=%f ts=%f so=%f cl=%f\n",
+   // Dyac_host_log2("StSampleVoice::reallyStartVoice: note=%d vel=%f mod=%f vol=%f pan=%f freq=%f ts=%f so=%f cl=%f\n",
    //        _params->_note,
    //        _params->_vel,
    //        _params->_mod,
@@ -1069,7 +1069,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
    {
       anticlick_fadeout_countdown = 0;
       anticlick_granular_smpoffinterpol_countdown = 0;
-      // // Dyac_host_printf("xxx reallyStartVoice: sample=%p wf=%p\n", sample, sample->waveform);
+      // // Dyac_host_log2("reallyStartVoice: sample=%p wf=%p\n", sample, sample->waveform);
 #ifndef LIBSYNERGY_BUILD
       sample->waveform->ui_last_played_offset = 0.0f;
 #endif // LIBSYNERGY_BUILD
@@ -1101,13 +1101,13 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
    }
    else
    {
-      // Dyac_host_printf("xxx reallyStartVoice: skip liverec osc reset, liverec_copy_loop_len=%u pitch_factor=%f\n", liverec_copy_loop_len, liverec_osc_pitch_factor);
+      // Dyac_host_log2("reallyStartVoice: skip liverec osc reset, liverec_copy_loop_len=%u pitch_factor=%f\n", liverec_copy_loop_len, liverec_osc_pitch_factor);
    }
 
    if(sample->b_liverec && sample->b_liverec_osc_sustain && (STSAMPLE_LIVEREC_OSC_MODE_OFF != sample->liverec_osc_mode))
    {
       const YAC_IntArray *loopsOverride = sample->getSampleLoopsOverride();
-      // Dyac_host_printf("xxx sustain: loopsOverride=%p\n", loopsOverride);
+      // Dyac_host_log2("sustain: loopsOverride=%p\n", loopsOverride);
       if((NULL != loopsOverride) && (loopsOverride->num_elements >= (2*3u)))
       {
          if(NULL == override_sample_loops)
@@ -1125,7 +1125,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
          for(sUI i = 0u; i < loopsOverride->num_elements; i++)
          {
             loopDat[i] = loopsOverride->elements[i];
-            // // Dyac_host_printf("xxx loopsOverride[%u]=%u\n", i, loopDat[i]);
+            // // Dyac_host_log2("loopsOverride[%u]=%u\n", i, loopDat[i]);
          }
 
          if(sample->b_liverec_copy)
@@ -1142,7 +1142,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
                }
             }
 
-            // Dyac_host_printf("xxx sustain+copy: copy_off=%d copy_len=%d\n", liverec_copy_loop_offset, liverec_copy_loop_len);
+            // Dyac_host_log2("sustain+copy: copy_off=%d copy_len=%d\n", liverec_copy_loop_offset, liverec_copy_loop_len);
             liverec_copy_doublebuffer_rec_idx = sample->liverec_doublebuffer_rec_idx;
          }
       }
@@ -1158,7 +1158,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
          liverec_copy_loop_len    = sample->liverec_override_loop_len;
       }
 
-      // Dyac_host_printf("xxx liverec_copy_loop_offset=%u liverec_copy_loop_len=%u\n", liverec_copy_loop_offset, liverec_copy_loop_len);
+      // Dyac_host_log2("liverec_copy_loop_offset=%u liverec_copy_loop_len=%u\n", liverec_copy_loop_offset, liverec_copy_loop_len);
 
       if(sample->b_liverec && sample->b_liverec_copy)
       {
@@ -1191,7 +1191,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
                               sz * sizeof(sF32)
                               );
                      b_override_smpdat_copied = YAC_TRUE;
-                     // Dyac_host_printf("xxx StSampleVoice::reallyStartVoice: copy sz=%u from front buffer\n");
+                     // Dyac_host_log2("StSampleVoice::reallyStartVoice: copy sz=%u from front buffer\n");
                   }
                }
             }
@@ -1235,7 +1235,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
                if(sample->liverec_ref_cyclelen > 0.0f)
                {
                   liverec_osc_pitch_factor = liverec_copy_loop_len / sample->liverec_ref_cyclelen;
-                  // Dyac_host_printf("xxx liverec_osc_pitch_factor=%f (ref_cyclelen=%u, copy_looplen=%u)\n", liverec_osc_pitch_factor, sUI(sample->liverec_ref_cyclelen), liverec_copy_loop_len);
+                  // Dyac_host_log2("liverec_osc_pitch_factor=%f (ref_cyclelen=%u, copy_looplen=%u)\n", liverec_osc_pitch_factor, sUI(sample->liverec_ref_cyclelen), liverec_copy_loop_len);
                }
             }
          }
@@ -1243,7 +1243,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
    }
    liverec_copy_doublebuffer_rec_idx = sample->liverec_doublebuffer_rec_idx;
 
-   // Dyac_host_printf("xxx reallyStartVoice: copy_loop off=%d len=%d\n", liverec_copy_loop_offset, liverec_copy_loop_len);
+   // Dyac_host_log2("reallyStartVoice: copy_loop off=%d len=%d\n", liverec_copy_loop_offset, liverec_copy_loop_len);
 #endif // TKSAMPLER_SKIP_LIVEREC
 
 
@@ -1252,7 +1252,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
 #endif // TKSAMPLER_SKIP_GLIDE
    {
       current_orig_sample_len = current_sample_len = sample->sample_len;  // should be 0 (== sample_loops only)
-      // Dyac_host_printf("xxx reallyStartVoice: sample->sample_len=%u\n", sample->sample_len);
+      // Dyac_host_log2("reallyStartVoice: sample->sample_len=%u\n", sample->sample_len);
       current_loop_idx      = -1;
       current_loop_countdown = getCurrentSampleLoops() ? 1 : 0;
       samples_until_end_of_loopstep = 0;
@@ -1398,8 +1398,8 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
       b_zero = YAC_FALSE;
    }
 
-   // printf("\n\nxxx reallyStartVoice: this=0x%p\n", this);
-   // Dyac_host_printf("xxx reallyStartVoice: this=0x%p num_sample_loops=%d sample=0x%p sample->sample_loops=0x%p\n", this, num_sample_loops, sample, sample->sample_loops);
+   // Dyac_host_log2("reallyStartVoice: this=0x%p\n", this);
+   // Dyac_host_log2("reallyStartVoice: this=0x%p num_sample_loops=%d sample=0x%p sample->sample_loops=0x%p\n", this, num_sample_loops, sample, sample->sample_loops);
 
    b_trig_pulse = YAC_TRUE;
    b_release = YAC_FALSE;
@@ -1445,7 +1445,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
       {
          // Absolute sample offset
          current_sample_offset = sample->sample_offset;
-         // Dyac_host_printf("xxx retrig current_sample_offset = %u\n", current_sample_offset);
+         // Dyac_host_log2("retrig current_sample_offset = %u\n", current_sample_offset);
       }
 
       // Calculate initial (relative) play offset
@@ -1481,7 +1481,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
 #endif // TKSAMPLER_WAVEPATH
 
       // Clip play offset
-      // Dyac_host_printf("xxx clip play offset: relSmpOff=%f off=%f currentLen=%u\n", relSmpOff, current_play_offset, current_sample_len);
+      // Dyac_host_log2("clip play offset: relSmpOff=%f off=%f currentLen=%u\n", relSmpOff, current_play_offset, current_sample_len);
       if( ((sUI)current_play_offset) >= current_sample_len)
       {
          if(0 != current_sample_len)
@@ -1502,9 +1502,9 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
       }
 #endif // TKSAMPLER_WAVEPATH
 
-      ////Dyac_host_printf("xxx reallyStartVoice: current_play_offset=%f\n", current_play_offset);
+      // Dyac_host_log2("reallyStartVoice: current_play_offset=%f\n", current_play_offset);
 
-      ////printf("xxx reallyStartVoice: off=%u len=%u\n", current_sample_offset, current_sample_len);
+      // Dyac_host_log2("reallyStartVoice: off=%u len=%u\n", current_sample_offset, current_sample_len);
 
 #ifndef TKSAMPLER_SKIP_ADDITIVE
       if(sample->b_timestretch_additive)
@@ -1521,7 +1521,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
                   {
                      partial_phases[k] = sU16( ((lfsr.randf() * sample->timestretch_startphase_rand_amount) + sample->partial_phases->elements[k]) * 65536);
                      // if(waveIdx == 0u)
-                     //    Dyac_host_printf("xxx reallyStartVoice: sample->partial_phases->elements[%u]=%f\n", k, sample->partial_phases->elements[k]);
+                     //    Dyac_host_log2("reallyStartVoice: sample->partial_phases->elements[%u]=%f\n", k, sample->partial_phases->elements[k]);
                      k++;
                   }
                }
@@ -1576,13 +1576,13 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
       }
    }
 
-   // Dyac_host_printf("xxx current_sample_offset = %u\n", current_sample_offset);
+   // Dyac_host_log2("current_sample_offset = %u\n", current_sample_offset);
 
-   // Dyac_host_printf("xxx reallyStartVoice: sample has %d loops. b_timedloop=%d\n", num_sample_loops, b_timedloop);
+   // Dyac_host_log2("reallyStartVoice: sample has %d loops. b_timedloop=%d\n", num_sample_loops, b_timedloop);
 
    sUI retrigMask = _params->_retrigmask;
-   // Dyac_host_printf("xxx startvoice: retrigMask=%02x\n", retrigMask);
-   // Dyac_host_printf("xxx startvoice: b_glide=%d final retrigMask=%02x\n", b_glide, retrigMask);
+   // Dyac_host_log2("startvoice: retrigMask=%02x\n", retrigMask);
+   // Dyac_host_log2("startvoice: b_glide=%d final retrigMask=%02x\n", b_glide, retrigMask);
 
 
    // Start ADSR envelopes and LFOs
@@ -1591,7 +1591,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
                    && !b_glide
 #endif // TKSAMPLER_SKIP_GLIDE
                    );
-   // Dyac_host_printf("xxx reallystartvoice: after startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+   // Dyac_host_log2("reallystartvoice: after startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
 
 #ifndef TKSAMPLER_SKIP_GLIDE
    if(!b_glide)
@@ -1756,7 +1756,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
       current_block_offset = 0;
    }
 
-   // Dyac_host_printf("xxx reallystartvoice: 2 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+   // Dyac_host_log2("reallystartvoice: 2 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
 
 #ifndef TKSAMPLER_SKIP_GLIDE
    if(!b_glide || sample->b_glide_retrig_sample)
@@ -1784,12 +1784,12 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
    }
 #endif // TKSAMPLER_SKIP_GLIDE
 
-   // Dyac_host_printf("xxx volramp_fadein_countdown=%d\n", volramp_fadein_countdown);
-   // Dyac_host_printf("xxx volramp_fadeout_countdown=%d\n", volramp_fadeout_countdown);
+   // Dyac_host_log2("volramp_fadein_countdown=%d\n", volramp_fadein_countdown);
+   // Dyac_host_log2("volramp_fadeout_countdown=%d\n", volramp_fadeout_countdown);
 
 #ifndef TKSAMPLER_SKIP_PLUGINS
    // Configure voice plugins
-   // Dyac_host_printf("xxx reallyStartVoice: BEGIN configure voice plugins\n");
+   // Dyac_host_log2("reallyStartVoice: BEGIN configure voice plugins\n");
    for(sUI pluginIdx = 0u; pluginIdx < STSAMPLE_NUM_PLUGINS; pluginIdx++)
    {
       st_plugin_cache_entry_t *pce = plugin_cache_entries[pluginIdx];
@@ -1826,7 +1826,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
          }
 
          // Note-on
-         // Dyac_host_printf("xxx note on: layer_idx=%u num_layers=%u\n", layer_idx, voice_bus_first_voice->num_layers);
+         // Dyac_host_log2("note on: layer_idx=%u num_layers=%u\n", layer_idx, voice_bus_first_voice->num_layers);
          pce->voice->voice_bus_buffers = voice_bus_buffers;
          pce->voice->layer_idx         = layer_idx;
          pce->voice->voice_idx         = voice_idx;
@@ -1854,7 +1854,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
 #endif // TKSAMPLER_SKIP_PLUGINS
 
 
-   // Dyac_host_printf("xxx reallystartvoice: 3 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+   // Dyac_host_log2("reallystartvoice: 3 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
 
 #ifndef TKSAMPLER_SKIP_GLIDE
    if(!b_glide)  // [09Jan2024] fix glide clicks due to "cached_vel_vol" (velocity) changes
@@ -1863,11 +1863,11 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
       calcNextBlockState(YAC_FALSE/*bNext*/); // Calc initial state
    }
 
-   // Dyac_host_printf("xxx reallystartvoice: 4 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+   // Dyac_host_log2("reallystartvoice: 4 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
 
    calcNextBlockState(YAC_TRUE/*bNext*/); // Calc "next" state
 
-   // Dyac_host_printf("xxx reallystartvoice: 5 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+   // Dyac_host_log2("reallystartvoice: 5 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
 
 #ifndef TKSAMPLER_SKIP_GLIDE
    if(!b_glide || sample->b_glide_retrig_sample)
@@ -1882,7 +1882,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
 #endif // TKSAMPLER_SKIP_TIMED_LOOP
    }
 
-   ////printf("xxx reallyStartVoice: cvol=%f nvol=%f\n", current_vol, next_vol);
+   // Dyac_host_log2("reallyStartVoice: cvol=%f nvol=%f\n", current_vol, next_vol);
 
    // // printf("[---] reallyStartVoice: current_sample_len is %u\n", current_sample_len);
    // // if(0 == current_sample_len)
@@ -1939,21 +1939,21 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
       }
 
       b_voiceplugin_osc_hint = bOk;
-      // Dyac_host_printf("xxx b_voiceplugin_osc_hint=%d\n", b_voiceplugin_osc_hint);
+      // Dyac_host_log2("b_voiceplugin_osc_hint=%d\n", b_voiceplugin_osc_hint);
    }
 #endif // TKSAMPLER_SKIP_PLUGINS
 
 
    b_playing = YAC_TRUE;
 
-   // Dyac_host_printf("xxx reallystartvoice: LEAVE adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
-   // Dyac_host_printf("xxx reallyStartVoice: LEAVE\n");
+   // Dyac_host_log2("reallystartvoice: LEAVE adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+   // Dyac_host_log2("reallyStartVoice: LEAVE\n");
 }
 
 void StSampleVoice::stopVoice(void) {
    // stop *immediately*
 
-   // Dyac_host_printf("xxx StSampleVoice::stopVoice: this=0x%p\n", this);
+   // Dyac_host_log2("StSampleVoice::stopVoice: this=0x%p\n", this);
 
    if(b_playing)
    {
@@ -1983,7 +1983,7 @@ void StSampleVoice::stopVoice(void) {
 
 void StSampleVoice::softStopVoice(void) {
 
-   // Dyac_host_printf("xxx StSampleVoice::softStopVoice: this=0x%p b_playing=%d volramp_fadeout_countdown=%d\n", this, b_playing, volramp_fadeout_countdown);
+   // Dyac_host_log2("StSampleVoice::softStopVoice: this=0x%p b_playing=%d volramp_fadeout_countdown=%d\n", this, b_playing, volramp_fadeout_countdown);
 
    if(volramp_fadeout_countdown < 0) // Not already fading out ?
    {
@@ -2000,7 +2000,7 @@ void StSampleVoice::softStopVoice(void) {
       if(volramp_fadeout_countdown < 0)
          volramp_fadeout_countdown = 0;
 
-      // Dyac_host_printf("xxx StSampleVoice::softStopVoice: volramp_fadeout_countdown=%d\n", volramp_fadeout_countdown);
+      // Dyac_host_log2("StSampleVoice::softStopVoice: volramp_fadeout_countdown=%d\n", volramp_fadeout_countdown);
 
       if(NULL != sample)
       {
@@ -2064,8 +2064,8 @@ void StSampleVoice::prepareToPlay(StSample *_sample, sSI _voiceKey, sUI _voiceAl
 void StSampleVoice::initStartedVoice(void) {
    // called when voice should actually start playing (after ctl/param have been set)
 
-   // Dyac_host_printf("xxx initStartedVoice: queued_noteon.b_valid=%d sample=%p\n", queued_noteon.b_valid, sample);
-   // Dyac_host_printf("xxx initStartedVoice: sample->num_volramp_steps_out=%u\n", sample->num_volramp_steps_out);
+   // Dyac_host_log2("initStartedVoice: queued_noteon.b_valid=%d sample=%p\n", queued_noteon.b_valid, sample);
+   // Dyac_host_log2("initStartedVoice: sample->num_volramp_steps_out=%u\n", sample->num_volramp_steps_out);
 
    b_alloc = YAC_FALSE;
 
@@ -2083,17 +2083,17 @@ void StSampleVoice::initStartedVoice(void) {
          // Delay actual note-on until sample has been faded out
          // TODO: make ctl. modification attempts block until new sample has really been started?
          volramp_fadeout_countdown = (sSI)sample->num_volramp_steps_out;
-         // printf("xxx StSampleVoice::initStartedVoice: fadeout current voice, cd=%d\n", volramp_fadeout_countdown);
+         // Dyac_host_log2("StSampleVoice::initStartedVoice: fadeout current voice, cd=%d\n", volramp_fadeout_countdown);
       }
       else
       {
          // Initialize voice immediately
-         // printf("xxx StSampleVoice::initStartedVoice: start immediately. b_playing=%d\n", b_playing);
+         // Dyac_host_log2("StSampleVoice::initStartedVoice: start immediately. b_playing=%d\n", b_playing);
          volramp_fadeout_countdown = -1;
          queued_noteon.b_valid     = 0;
 
          reallyStartVoice(&queued_noteon, 0);
-         // Dyac_host_printf("xxx 2 StSampleVoice::initStartedVoice: start immediately. b_playing=%d\n", b_playing);
+         // Dyac_host_log2("2 StSampleVoice::initStartedVoice: start immediately. b_playing=%d\n", b_playing);
       }
    }
    else
@@ -2103,7 +2103,7 @@ void StSampleVoice::initStartedVoice(void) {
       voice_key = 0;
    }
 
-   // Dyac_host_printf("xxx initStartedVoice: LEAVE: b_playing=%d\n", b_playing);
+   // Dyac_host_log2("initStartedVoice: LEAVE: b_playing=%d\n", b_playing);
 }
 
 void StSampleVoice::_restartVoice(void) {
@@ -2116,7 +2116,7 @@ void StSampleVoice::_restartVoice(void) {
    //         ==> must not be called when a voice is going to be allocated on the same replay tick
 
    // ///////////////if(b_playing)
-   // printf("xxx StSampleVoice::restartVoice: this=0x%p volramp_fadeout_countdown=%d\n", this, volramp_fadeout_countdown);
+   // Dyac_host_log2("StSampleVoice::restartVoice: this=0x%p volramp_fadeout_countdown=%d\n", this, volramp_fadeout_countdown);
    if(!Dsoftstopped())
    {
       // Re-Initialize voice immediately
@@ -2282,7 +2282,7 @@ void StSampleVoice::startVoiceInt(StSample *_sample,
 
    queued_noteon.b_valid = YAC_TRUE;
 
-   // Dyac_host_printf("xxx StSampleVoice::startVoice: this=0x%p note=%d vel=%f\n", this, _note, _vel);
+   // Dyac_host_log2("StSampleVoice::startVoice: this=0x%p note=%d vel=%f\n", this, _note, _vel);
 
    // Note: these queued params can be overwritten by setMod(), setVol(), ..
    //       before the voice is actually started (reallyStartVoice()).
@@ -2294,7 +2294,7 @@ void StSampleVoice::_startVoice(YAC_Object *_sample,
                                 sSI _note, sF32 _vel,
                                 sF32 _mod, sF32 _vol, sF32 _pan, sF32 _freq
                                 ) {
-   // Dyac_host_printf("xxx startVoice: sample=%p freqTable=%p\n", _sample, _freqTable);
+   // Dyac_host_log2("startVoice: sample=%p freqTable=%p\n", _sample, _freqTable);
    if(YAC_CHK(_sample, clid_StSample))
    {
       YAC_CAST_ARG(StSample, sample, _sample);
@@ -2323,7 +2323,7 @@ void StSampleVoice::_startVoice(YAC_Object *_sample,
 
 void StSampleVoice::noteOff(sF32 _vel) {
 
-   // Dyac_host_printf("xxx noteOff: vel=%f cached_vel_vol=%f\n", _vel, cached_vel_vol);
+   // Dyac_host_log2("noteOff: vel=%f cached_vel_vol=%f\n", _vel, cached_vel_vol);
 
    // // cached_vel_vol =
    // //    (cached_vel_vol * (1.0f - sample->volume_velocity_amount)) +
@@ -2337,7 +2337,7 @@ void StSampleVoice::noteOff(sF32 _vel) {
    // //    cached_vel_vol = 0.0f;
    // // }
 
-   // Dyac_host_printf("xxx noteOff b_release=%d delay_countdown=%d\n", b_release, current_delay_countdown);
+   // Dyac_host_log2("noteOff b_release=%d delay_countdown=%d\n", b_release, current_delay_countdown);
 
    // // // queued_noteon.b_valid = 0;
 
@@ -2356,7 +2356,7 @@ void StSampleVoice::noteOff(sF32 _vel) {
    if( (current_delay_countdown > 0) || (NULL == sample) )
    {
       // Has not started playing, yet
-      // Dyac_host_printf("xxx stopVoice 1\n");
+      // Dyac_host_log2("stopVoice 1\n");
       stopVoice();
    }
    else if(!b_release)
@@ -2378,7 +2378,7 @@ void StSampleVoice::noteOff(sF32 _vel) {
          {
             if(NULL != pce->voice->info->note_off)
             {
-               // Dyac_host_printf("xxx voice release ms=%u note=%u pluginIdx=%u\n", Dyac_host_yacMilliSeconds(), note, pluginIdx);
+               // Dyac_host_log2("voice release ms=%u note=%u pluginIdx=%u\n", Dyac_host_yacMilliSeconds(), note, pluginIdx);
                pce->voice->info->note_off(pce->voice,
                                           (sU8)note,
                                           _vel
@@ -2392,7 +2392,7 @@ void StSampleVoice::noteOff(sF32 _vel) {
       if(adsr_vol.adsr)
       {
          // // sBool bGlideRelease = (b_glide && sample->b_glide_release);
-         // // Dyac_host_printf("xxx bGlideRelease=%d adsr_vol.isInRelease()=%d\n", bGlideRelease, adsr_vol.isInRelease());
+         // // Dyac_host_log2("bGlideRelease=%d adsr_vol.isInRelease()=%d\n", bGlideRelease, adsr_vol.isInRelease());
          // // if(!bGlideRelease || !adsr_vol.isInRelease())
          if(adsr_vol.isInRelease())
             adsr_vol.noteOffRestartRelease();
@@ -2425,7 +2425,7 @@ void StSampleVoice::noteOff(sF32 _vel) {
 #endif // TKSAMPLER_SKIP_MODSEQ
 
             // jump to release loop step
-            // Dyac_host_printf("xxx current_loop_idx=%d sample->noteoff_loop_index=%d\n", current_loop_idx, sample->noteoff_loop_index);
+            // Dyac_host_log2("current_loop_idx=%d sample->noteoff_loop_index=%d\n", current_loop_idx, sample->noteoff_loop_index);
             if( (sUI(sample->noteoff_loop_index) < sUI(num_sample_loops)) &&
                 (current_loop_idx != sample->noteoff_loop_index)
                 )
@@ -2472,14 +2472,14 @@ void StSampleVoice::noteOff(sF32 _vel) {
          {
             // No Release phase, "immediately" stop voice (after volume ramp down)
             softStopVoice();
-            // Dyac_host_printf("xxx StSampleVoice::noteOff: no release phase, softStopVoice 2\n");
+            // Dyac_host_log2("StSampleVoice::noteOff: no release phase, softStopVoice 2\n");
          }
       }
       else
       {
          // No Release phase, "immediately" stop voice (after volume ramp down)
          softStopVoice();
-         // Dyac_host_printf("xxx StSampleVoice::noteOff: no release phase, softStopVoice\n");
+         // Dyac_host_log2("StSampleVoice::noteOff: no release phase, softStopVoice\n");
       }
 
    }
@@ -2493,7 +2493,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    current_aux_adsr  = next_aux_adsr;
    current_aux_lfo  = next_aux_lfo;
 
-   // Dyac_host_printf("xxx calcNextBlockState: this=0x%p b_playing=%d volramp_fadeout_countdown=%d cvol=%f cpan=%f\n", this, b_playing, volramp_fadeout_countdown, current_vol, current_pan);
+   // Dyac_host_log2("calcNextBlockState: this=0x%p b_playing=%d volramp_fadeout_countdown=%d cvol=%f cpan=%f\n", this, b_playing, volramp_fadeout_countdown, current_vol, current_pan);
 
    // Do sample fadeout
    if(volramp_fadeout_countdown >= 0)
@@ -2502,7 +2502,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
       volramp_fadeout_countdown--;
       if(-1 == volramp_fadeout_countdown)
       {
-         // Dyac_host_printf("xxx StSampleVoice: fade-out finished this=0x%p b_valid=%d\n", this, queued_noteon.b_valid);
+         // Dyac_host_log2("StSampleVoice: fade-out finished this=0x%p b_valid=%d\n", this, queued_noteon.b_valid);
 
          // Fadeout finished
          if(queued_noteon.b_valid) // xx paranoia check, should never be 0 ATP
@@ -2516,7 +2516,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
          }
          else
          {
-            // Dyac_host_printf("xxx stopVoice 2\n");
+            // Dyac_host_log2("stopVoice 2\n");
             stopVoice();
 
             // Allow re-allocation of voice
@@ -2526,7 +2526,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
       else
       {
          volramp_fade_vol = (((sF32)volramp_fadeout_countdown) / sample->num_volramp_steps_out);
-         // Dyac_host_printf("xxx volramp_fade_vol=%f countdown=%d\n", volramp_fade_vol, volramp_fadeout_countdown);
+         // Dyac_host_log2("volramp_fade_vol=%f countdown=%d\n", volramp_fade_vol, volramp_fadeout_countdown);
       }
    }
    else if(volramp_fadein_countdown >= 0)
@@ -2534,7 +2534,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
       // Do sample fade in
       volramp_fade_vol = 1.0f - ( ((sF32)volramp_fadein_countdown) / sample->num_volramp_steps_in);
       volramp_fadein_countdown--;
-      // Dyac_host_printf("xxx volramp_fade_vol=%f cd=%d/%d\n", volramp_fade_vol, volramp_fadein_countdown, sample->num_volramp_steps_in);
+      // Dyac_host_log2("volramp_fade_vol=%f cd=%d/%d\n", volramp_fade_vol, volramp_fadein_countdown, sample->num_volramp_steps_in);
    }
 
 
@@ -2542,7 +2542,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    // Update modifiers to values set by the application
 
    // Calc new state
-   ////printf("xxx sample.vol=%f cached_vel_vol=%f mod_vol=%f sp.vol=%f\n", sample->volume, cached_vel_vol, mod_vol, sample_player->mod_vol);
+   // Dyac_host_log2("sample.vol=%f cached_vel_vol=%f mod_vol=%f sp.vol=%f\n", sample->volume, cached_vel_vol, mod_vol, sample_player->mod_vol);
 
 #ifndef TKSAMPLER_SKIP_GLIDE
    next_freq = getCurrentGlideNote();
@@ -2550,7 +2550,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    next_freq = sF32(note);
 #endif // TKSAMPLER_SKIP_GLIDE
    next_freq = next_freq + sample->transpose + mod_freq + mod_freq2 + sample_player->mod_freq + sample_player->mod_freq2;
-   // printf("xxx next_freq=%f\n", next_freq);
+   // Dyac_host_log2("next_freq=%f\n", next_freq);
    if(NULL != sample->parent_samplebank)
    {
       next_freq += sample->parent_samplebank->transpose;
@@ -2577,7 +2577,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    }
 
 #if 0
-   Dyac_host_printf("xxx next_vol=%f sample->volume=%f cached_vel_vol=%f mod_vol=%f mod_vol2=%f sample_player->mod_vol=%f mod_altvolume=%f sample_player->mod_altvolume=%f modZoneVol=%f\n", next_vol, sample->volume, cached_vel_vol, mod_vol, mod_vol2, sample_player->mod_vol, mod_altvolume, sample_player->mod_altvolume, modZoneVol);
+   Dyac_host_log2("next_vol=%f sample->volume=%f cached_vel_vol=%f mod_vol=%f mod_vol2=%f sample_player->mod_vol=%f mod_altvolume=%f sample_player->mod_altvolume=%f modZoneVol=%f\n", next_vol, sample->volume, cached_vel_vol, mod_vol, mod_vol2, sample_player->mod_vol, mod_altvolume, sample_player->mod_altvolume, modZoneVol);
 #endif
 
 
@@ -2585,7 +2585,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    static int xxxVol = 0;
    if(0 == (xxxVol++&127))
    {
-      Dyac_host_printf("xxx next_vol=%f sample->volume=%f cached_vel_vol=%f mod_vol=%f mod_vol2=%f sample_player->mod_vol=%f mod_altvolume=%f sample_player->mod_altvolume=%f\n", next_vol, sample->volume, cached_vel_vol, mod_vol, mod_vol2, sample_player->mod_vol, mod_altvolume, sample_player->mod_altvolume);
+      Dyac_host_log2("next_vol=%f sample->volume=%f cached_vel_vol=%f mod_vol=%f mod_vol2=%f sample_player->mod_vol=%f mod_altvolume=%f sample_player->mod_altvolume=%f\n", next_vol, sample->volume, cached_vel_vol, mod_vol, mod_vol2, sample_player->mod_vol, mod_altvolume, sample_player->mod_altvolume);
    }
 #endif
 
@@ -2594,10 +2594,10 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
       next_vol *= sample->parent_samplebank->volume;
    }
 
-   // Dyac_host_printf("xxx calcNextBlockState: next_vol=%f sample->volume=%f cached_vel_vol=%f mod_vol=%f sample_player->mod_vol=%f mod_altvolume=%f sample_player->mod_altvolume=%f\n", next_vol, sample->volume, cached_vel_vol, mod_vol, sample_player->mod_vol, mod_altvolume, sample_player->mod_altvolume);
+   // Dyac_host_log2("calcNextBlockState: next_vol=%f sample->volume=%f cached_vel_vol=%f mod_vol=%f sample_player->mod_vol=%f mod_altvolume=%f sample_player->mod_altvolume=%f\n", next_vol, sample->volume, cached_vel_vol, mod_vol, sample_player->mod_vol, mod_altvolume, sample_player->mod_altvolume);
 
    next_pan  = sample->pan + mod_pan + mod_pan2 + sample_player->mod_pan;
-   // Dyac_host_printf("xxx next_pan=%f\n", next_pan);
+   // Dyac_host_log2("next_pan=%f\n", next_pan);
 
    if(NULL != sample->parent_samplebank)
    {
@@ -2615,9 +2615,9 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    next_aux_adsr = 0.0f;
    next_aux_lfo = 0.0f;
 
-   ////printf("xxx next_pan=%f smp=%f mod=%f sp=%f\n", next_pan, sample->pan, mod_pan, sample_player->mod_pan);
+   // Dyac_host_log2("next_pan=%f smp=%f mod=%f sp=%f\n", next_pan, sample->pan, mod_pan, sample_player->mod_pan);
 
-   // Dyac_host_printf("xxx nextblockstate: 1 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+   // Dyac_host_log2("nextblockstate: 1 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
 
    // (note) vol/pan destinations are next_vol and next_pan
 
@@ -2628,13 +2628,13 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    {
       if(0u == prepareNumFrames)
       {
-         // yac_host->printf("xxx call updatePluginModulationInitial mask=0x%08x\n", sample->plugin_mask_vm);
+         // Dyac_host_log2("call updatePluginModulationInitial mask=0x%08x\n", sample->plugin_mask_vm);
          updatePluginModulationInitial(sample->plugin_mask_vm);
          processPluginsVM(0u/*numFrames*/);  // just call prepare_block
       }
       else
       {
-         // yac_host->printf("xxx call regular processPluginsVM mask=0x%08x\n", sample->plugin_mask_vm);
+         // Dyac_host_log2("call regular processPluginsVM mask=0x%08x\n", sample->plugin_mask_vm);
       }
       processPluginsVM(1u/*numFrames*/);  // call prepare_block and process_replace (update STSAMPLE_MM_SRC_VOICE_PLUGIN_1..8)
    }
@@ -2644,7 +2644,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    calcModMatrix(mmdst);
 
    // if(replay_ticks < 10u)
-   //    Dyac_host_printf("xxx tick %u: reg[0] is %f \n", replay_ticks, mmdst_reg[0]);
+   //    Dyac_host_log2("tick %u: reg[0] is %f \n", replay_ticks, mmdst_reg[0]);
 
    // Retrig
    //  (todo) recalc lfo/env/modseq state when it is retriggered
@@ -2717,7 +2717,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
             if(mmJumpToLoopIdx > sSI(num_sample_loops-1))
                mmJumpToLoopIdx = sSI(num_sample_loops-1);
 
-            // Dyac_host_printf("xxx this=%p jumptoloop=%f => loopIdx=%d current_loop_idx=%u\n", this, mmdst.jumptoloop, mmJumpToLoopIdx, current_loop_idx);
+            // Dyac_host_log2("this=%p jumptoloop=%f => loopIdx=%d current_loop_idx=%u\n", this, mmdst.jumptoloop, mmJumpToLoopIdx, current_loop_idx);
 
             if(mmJumpToLoopIdx != current_loop_idx)
             {
@@ -2791,7 +2791,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
       if(mmdst.liverec_start >= 0.5f)
       {
          // Always restart
-         // Dyac_host_printf("xxx mmdst.liverec_start=%f\n", mmdst.liverec_start);
+         // Dyac_host_log2("mmdst.liverec_start=%f\n", mmdst.liverec_start);
          sSI smpIdx = sample->parent_samplebank->_getSampleIdx(sample);
          if(smpIdx >= 0)
          {
@@ -2861,35 +2861,35 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    {
       sF32 a = adsr_vol.adsr->intensity;
       sF32 av = mmdst.env.vol;
-      // Dyac_host_printf("xxx nextblockstate: 1a startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
-      // yac_host->printf("xxx next_vol=%f adsr_vol.adsr->intensity=%f mmdst.env.vol=%f\n", next_vol, adsr_vol.adsr->intensity, mmdst.env.vol);
+      // Dyac_host_log2("nextblockstate: 1a startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+      // Dyac_host_log2("next_vol=%f adsr_vol.adsr->intensity=%f mmdst.env.vol=%f\n", next_vol, adsr_vol.adsr->intensity, mmdst.env.vol);
 
       if(av < 0.0f)
          av = 0.0f;
       else if(av > 1.0f)
          av = 1.0f;
 
-      // Dyac_host_printf("xxx next_vol=%f cached_vel_vol=%f adsrintensity=%f av=%f\n", next_vol, cached_vel_vol, a, av);
+      // Dyac_host_log2("next_vol=%f cached_vel_vol=%f adsrintensity=%f av=%f\n", next_vol, cached_vel_vol, a, av);
       next_vol = ((1.0f - a)*next_vol) + (next_vol * a * av); // blend
-      // Dyac_host_printf("xxx after adsr next_vol=%f\n", next_vol);
+      // Dyac_host_log2("after adsr next_vol=%f\n", next_vol);
       if(adsr_vol.b_finished)
       {
          if(!queued_noteon.b_valid)
          {
-            // Dyac_host_printf("xxx stopVoice 3 queued_noteon.b_valid=%d\n", queued_noteon.b_valid);
+            // Dyac_host_log2("stopVoice 3 queued_noteon.b_valid=%d\n", queued_noteon.b_valid);
             softStopVoice();
          }
       }
    }
 
-   // Dyac_host_printf("xxx nextblockstate: 2 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+   // Dyac_host_log2("nextblockstate: 2 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
 
    // Pan ADSR
    if(adsr_pan.adsr)
    {
       sF32 a = adsr_pan.adsr->intensity;
       sF32 av = mmdst.env.pan;
-      ////printf("xxx next_pan=%f a=%f av=%f\n", next_pan, a, av);
+      // Dyac_host_log2("next_pan=%f a=%f av=%f\n", next_pan, a, av);
       next_pan += a * av * sample->pan_env_amt;
    }
 
@@ -2902,7 +2902,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
       static int xxxAux = 0;
       if(0 == (xxxAux++&127))
       {
-         Dyac_host_printf("xxx next_aux_adsr=%f\n", next_aux_adsr);
+         Dyac_host_log2("next_aux_adsr=%f\n", next_aux_adsr);
       }
 #endif
    }
@@ -2920,7 +2920,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
 #endif // TKSAMPLER_SKIP_LFO
 
    // Volume modmatrix modulation
-   // Dyac_host_printf("xxx next_vol=%f mmdst.vol=%f\n", next_vol, mmdst.vol);
+   // Dyac_host_log2("next_vol=%f mmdst.vol=%f\n", next_vol, mmdst.vol);
    next_vol += next_vol * mmdst.vol;
 
 #ifndef TKSAMPLER_SKIP_LFO
@@ -2943,7 +2943,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
 
    // Volume block ramping
    // if(volramp_fade_vol < 1.0f)
-   //    Dyac_host_printf("xxx volramp_fade_vol=%f\n", volramp_fade_vol);
+   //    Dyac_host_log2("volramp_fade_vol=%f\n", volramp_fade_vol);
    next_vol *= volramp_fade_vol;
 
    // Clip volume
@@ -2976,7 +2976,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
 
    // // if(current_freq != next_freq)
    // // {
-       // // Dyac_host_printf("xxx next_freq=%f\n", next_freq);
+       // // Dyac_host_log2("next_freq=%f\n", next_freq);
    // // }
 
    // Clip panning
@@ -3128,7 +3128,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
          Dcutoff(fltCutOffL);
          Dcutoff(fltCutOffR);
 
-         // Dyac_host_printf("xxx type=%d fltGainDb=%f fltCutOffL=%f fltRes=%f\n", type, fltGainDb, fltCutOffL, fltRes);
+         // Dyac_host_log2("type=%d fltGainDb=%f fltCutOffL=%f fltRes=%f\n", type, fltGainDb, fltCutOffL, fltRes);
 
          biquad_b_1[0].calcParams(float_block_size,
                                   type,
@@ -3267,7 +3267,7 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
          Dcutoff(fltCutOffR_1);
          Dcutoff(fltCutOffR_2);
 
-         // Dyac_host_printf("xxx cutoff l=(%f; %f) r=(%f; %f)  bw=%f\n",
+         // Dyac_host_log2("cutoff l=(%f; %f) r=(%f; %f)  bw=%f\n",
          //                  fltCutOffL_hp,
          //                  fltCutOffL_lp,
          //                  fltCutOffR_hp,
@@ -3307,8 +3307,8 @@ void StSampleVoice::calcNextBlockState(sBool _bNext) {
    } // switch filter_type
 #endif // TKSAMPLER_SKIP_FILTER
 
-   ////Dyac_host_printf("xxx calcNextBlockState: (final) next_vol=%f\n", next_vol);
-   ////Dyac_host_printf("xxx calcNextBlockState this=0x%p freq=%f vol=%f pan=%f\n", this, next_freq, next_vol, next_pan);
+   // Dyac_host_log2("calcNextBlockState: (final) next_vol=%f\n", next_vol);
+   // Dyac_host_log2("calcNextBlockState this=0x%p freq=%f vol=%f pan=%f\n", this, next_freq, next_vol, next_pan);
 
    replay_ticks++;
 }
@@ -3413,7 +3413,7 @@ sF32 StSampleVoice::normToCutOffFreq(sF32 _norm) {
 // //       if(current_orig_sample_len > 0u)
 // //       {
 // //          r = sF32(sample->liverec_override_loop_len) / sF32(current_orig_sample_len);
-// //          // Dyac_host_printf("xxx calcLiveRecOscTuningFactor=%f\n", r);
+// //          // Dyac_host_log2("calcLiveRecOscTuningFactor=%f\n", r);
 // //       }
 // //    }
 // //    return r;
@@ -3743,12 +3743,12 @@ void StSampleVoice::_setRetrigMask(sUI _mask) {
 
    if(queued_noteon.b_valid)
    {
-      ////printf("xxx b_valid: setRetrigMask=%02x\n", _mask);
+      // Dyac_host_log2("b_valid: setRetrigMask=%02x\n", _mask);
       queued_noteon._retrigmask = _mask;
    }
    else
    {
-      // Dyac_host_printf("xxx voice running setRetrigMask=%02x\n", _mask);
+      // Dyac_host_log2("voice running setRetrigMask=%02x\n", _mask);
       startADSRAndLFO(_mask, false);
    }
 }
@@ -4329,7 +4329,7 @@ void StSampleVoice::_setRAuxSpd(sF32 _spd) {
 
 void StSampleVoice::startADSRAndLFO(sUI _mask, sBool _bNoteOn) {
 
-   // Dyac_host_printf("xxx startADSRAndLFO: mask=0x%08x bNoteOn=%d b_release=%d\n", _mask, _bNoteOn, b_release);
+   // Dyac_host_log2("startADSRAndLFO: mask=0x%08x bNoteOn=%d b_release=%d\n", _mask, _bNoteOn, b_release);
 
    if(_mask & 0x01u)
    {
@@ -4441,12 +4441,12 @@ void StSampleVoice::_setModSeqRetrigMask(sUI _mask) {
 
    if(queued_noteon.b_valid)
    {
-      ////printf("xxx b_valid: setRetrigMask=%02x\n", _mask);
+      // Dyac_host_log2("b_valid: setRetrigMask=%02x\n", _mask);
       queued_noteon._modseq_retrigmask = _mask;
    }
    else
    {
-      // Dyac_host_printf("xxx voice running setRetrigMask=%02x\n", _mask);
+      // Dyac_host_log2("voice running setRetrigMask=%02x\n", _mask);
       startModSeq(_mask, false);
    }
 }
@@ -4504,7 +4504,7 @@ void StSampleVoice::_setModSeqAdvance(sUI _idx, sF32 _advance) {
 }
 
 void StSampleVoice::startModSeq(sUI _mask, sBool _bNoteOn) {
-   // Dyac_host_printf("xxx startModSeq: mask=0x%02x bNoteOn=%d\n", _mask, _bNoteOn);
+   // Dyac_host_log2("startModSeq: mask=0x%02x bNoteOn=%d\n", _mask, _bNoteOn);
    sUI bit = 1u;
    for(sUI i = 0u; i < STSAMPLE_NUM_MODSEQ; i++)
    {
@@ -4526,7 +4526,7 @@ void StSampleVoice::startModSeq(sUI _mask, sBool _bNoteOn) {
       }
       bit <<= 1;
    }
-   // Dyac_host_printf("xxx startModSeq: LEAVE\n");
+   // Dyac_host_log2("startModSeq: LEAVE\n");
 }
 #endif // TKSAMPLER_SKIP_MODSEQ
 
@@ -4695,9 +4695,9 @@ void StSampleVoice::handleEndOfLoopOver(const sF32  *_smpDatCur,
                   {
                      if(NULL != override_smpdat)
                      {
-                        // Dyac_host_printf("xxx b_override_smpdat_copied=%d\n", b_override_smpdat_copied);
+                        // Dyac_host_log2("b_override_smpdat_copied=%d\n", b_override_smpdat_copied);
                         smpDatBase = override_smpdat;
-                        // Dyac_host_printf("xxx override smpDatBase to %p\n", override_smpdat);
+                        // Dyac_host_log2("override smpDatBase to %p\n", override_smpdat);
                      }
                      else
                      {
@@ -4749,7 +4749,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
    // end of sample, begin next loop
    //
 
-   // Dyac_host_printf("xxx handleEndOfLoop: bFromStart=%d bAllowCOffReset=%d current_loop_countdown=%d\n", _bFromStart, _bAllowCOffReset, current_loop_countdown);
+   // Dyac_host_log2("handleEndOfLoop: bFromStart=%d bAllowCOffReset=%d current_loop_countdown=%d\n", _bFromStart, _bAllowCOffReset, current_loop_countdown);
 
    sBool bCycleLenEOL = (queued_cyclelen_eol >= 0.0f);
    if(bCycleLenEOL || _bFromStart/*voice start*/)
@@ -4757,13 +4757,13 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
       if(bCycleLenEOL)
          cur_cyclelen_eol = queued_cyclelen_eol;
       queued_cyclelen_eol = -1.0f;
-      // yac_host->printf("xxx cur_cyclelen_eol=%f\n", cur_cyclelen_eol);
+      // Dyac_host_log2("cur_cyclelen_eol=%f\n", cur_cyclelen_eol);
       bCycleLenEOL = bCycleLenEOL && _bAllowCOffReset;
    }
 
-   // Dyac_host_printf("xxx 1 handleEndOfLoop: cOff=%f current_sample_len=%u mod_jumptoloop=%d bFromStart=%d\n", *cOff, current_sample_len, mod_jumptoloop, _bFromStart);
-   // printf("xxx smpDat=0x%p\n", smpDat);
-   // printf("xxx sample=0x%p\n", sample);
+   // Dyac_host_log2("1 handleEndOfLoop: cOff=%f current_sample_len=%u mod_jumptoloop=%d bFromStart=%d\n", *cOff, current_sample_len, mod_jumptoloop, _bFromStart);
+   // Dyac_host_log2("smpDat=0x%p\n", smpDat);
+   // Dyac_host_log2("sample=0x%p\n", sample);
 
    sBool bNextStep = false;
    b_allow_xfade = true;
@@ -4786,7 +4786,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
    if(1 == b_timedloop)
    {
       // Timeout loop mode
-      // Dyac_host_printf("xxx handleEndOfLoop: timedloop, samples_until_end_of_loopstep=%d mod_jumptoloop=%d\n", samples_until_end_of_loopstep, mod_jumptoloop);
+      // Dyac_host_log2("handleEndOfLoop: timedloop, samples_until_end_of_loopstep=%d mod_jumptoloop=%d\n", samples_until_end_of_loopstep, mod_jumptoloop);
 
       if((samples_until_end_of_loopstep > 0) && (-1 == mod_jumptoloop))
       {
@@ -4804,7 +4804,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
       }
       else
       {
-         // Dyac_host_printf("xxx bNextStep\n");
+         // Dyac_host_log2("bNextStep\n");
          bNextStep = 1;
       }
    }
@@ -4820,9 +4820,9 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
             (*cOff) -= (sF64) current_sample_len;
       }
 
-      // Dyac_host_printf("xxx handleEndOfLoop: current_loop_countdown=%u\n", current_loop_countdown);
+      // Dyac_host_log2("handleEndOfLoop: current_loop_countdown=%u\n", current_loop_countdown);
 
-      // Dyac_host_printf("xxx handleEndOfLoop: num_sample_loops=%u\n", num_sample_loops);
+      // Dyac_host_log2("handleEndOfLoop: num_sample_loops=%u\n", num_sample_loops);
 
       if(current_loop_countdown)
       {
@@ -4837,7 +4837,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
          // End of sample
          if(!queued_noteon.b_valid)
          {
-            ////printf("xxx stopVoice 4\n");
+            // Dyac_host_log2("stopVoice 4\n");
             stopVoice();
          }
          return YAC_FALSE;
@@ -4850,10 +4850,10 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
          if(b_playing)
             b_fwd ^= 1;
 
-         // printf("xxx 2c1 this=0x%p\n", this);
-         // Dyac_host_printf("xxx 2c1 sample=0x%p num_sample_loops=%d\n", sample, num_sample_loops);
-         // printf("xxx 2c1 sample->sample_loops=0x%p\n", sample->sample_loops);
-         // Dyac_host_printf("xxx loop last loop forever: current_loop_idx=%d\n", current_loop_idx);
+         // Dyac_host_log2("2c1 this=0x%p\n", this);
+         // Dyac_host_log2("2c1 sample=0x%p num_sample_loops=%d\n", sample, num_sample_loops);
+         // Dyac_host_log2("2c1 sample->sample_loops=0x%p\n", sample->sample_loops);
+         // Dyac_host_log2("loop last loop forever: current_loop_idx=%d\n", current_loop_idx);
          sUI sloff = 3u * current_loop_idx;
          YAC_IntArray *sampleLoops = getCurrentSampleLoops();
          current_sample_offset   = *(sUI*)&sampleLoops->elements[sloff + 0];
@@ -4934,7 +4934,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                         if(sample->liverec_ref_cyclelen > 0.0f)
                         {
                            liverec_osc_pitch_factor = liverec_copy_loop_len / sample->liverec_ref_cyclelen;
-                           // Dyac_host_printf("xxx liverec_osc_pitch_factor=%f (ref_cyclelen=%u, copy_looplen=%u)\n", liverec_osc_pitch_factor, sUI(sample->liverec_ref_cyclelen), liverec_copy_loop_len);
+                           // Dyac_host_log2("liverec_osc_pitch_factor=%f (ref_cyclelen=%u, copy_looplen=%u)\n", liverec_osc_pitch_factor, sUI(sample->liverec_ref_cyclelen), liverec_copy_loop_len);
                         }
                      }
                   } // if override_smpdat
@@ -4945,7 +4945,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
 
          calcCurrentSampleLen();
 
-         // Dyac_host_printf("xxx restart inf. loop idx=%i off=%u len=%u count=%u liverec_copy_loop_len=%u\n",
+         // Dyac_host_log2("restart inf. loop idx=%i off=%u len=%u count=%u liverec_copy_loop_len=%u\n",
          //                  current_loop_idx,
          //                  current_sample_offset,
          //                  current_sample_len,
@@ -4962,7 +4962,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
             {
                *cOff -= (sF64)current_sample_len;
             }
-            ////Dyac_host_printf("xxx loop last loop cOff=%u\n", (sUI)*cOff);
+            // Dyac_host_log2("loop last loop cOff=%u\n", (sUI)*cOff);
          }
 
 #if 0
@@ -4977,7 +4977,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                     current_orig_sample_len,
                     current_sample_len
                     );
-         // Dyac_host_printf("xxx loop smpDat=%p off=%d len=%d\n", *smpDat, current_sample_offset, current_sample_len);
+         // Dyac_host_log2("loop smpDat=%p off=%d len=%d\n", *smpDat, current_sample_offset, current_sample_len);
 
          bNextStep = YAC_FALSE;
          b_zero = YAC_FALSE;
@@ -4985,12 +4985,12 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
 
    } // else if b_timedloop
 
-   // Dyac_host_printf("xxx 2 handleEndOfLoop: bNextStep=%d cOff=%f current_sample_len=%u\n", bNextStep, *cOff, current_sample_len);
+   // Dyac_host_log2("2 handleEndOfLoop: bNextStep=%d cOff=%f current_sample_len=%u\n", bNextStep, *cOff, current_sample_len);
 
 
    if(-1 != mod_jumptoloop)
    {
-      // Dyac_host_printf("xxx handleEndOfLoop: mod_jumptoloop=%d\n", mod_jumptoloop);
+      // Dyac_host_log2("handleEndOfLoop: mod_jumptoloop=%d\n", mod_jumptoloop);
 
       if( ((sUI)mod_jumptoloop) < (sUI)num_sample_loops )
       {
@@ -5009,7 +5009,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
       }
    }
 
-   // Dyac_host_printf("xxx StSampleVoice::handleEndOfLoop: start next loop current_loop_idx=%d bNextStep=%d\n", current_loop_idx, bNextStep);
+   // Dyac_host_log2("StSampleVoice::handleEndOfLoop: start next loop current_loop_idx=%d bNextStep=%d\n", current_loop_idx, bNextStep);
    if(bNextStep)
    {
       // Start next loop
@@ -5026,12 +5026,12 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
             current_loop_idx++;
          }
 
-         // Dyac_host_printf("xxx handleEndOfLoop b_timedloop=%d loopIdx=%d/%d\n", b_timedloop, current_loop_idx, num_sample_loops);
+         // Dyac_host_log2("handleEndOfLoop b_timedloop=%d loopIdx=%d/%d\n", b_timedloop, current_loop_idx, num_sample_loops);
 
          if(current_loop_idx >= num_sample_loops)
          {
             // End of sample
-            ////printf("xxx stopVoice 5\n");
+            // Dyac_host_log2("stopVoice 5\n");
             stopVoice();
             return 0;
          }
@@ -5048,7 +5048,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
             }
             sUI target;
 
-            ////printf("xxx playnextloop idx=%d\n", current_loop_idx);
+            // Dyac_host_log2("playnextloop idx=%d\n", current_loop_idx);
 
 #ifndef TKSAMPLER_SKIP_LOOP_OPS
             while(times & StSample::LOOP_OP_MASK)
@@ -5060,7 +5060,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                   loop_vars[varIdx] = times & StSample::LOOP_VAL_MASK;
                   // Continue with next loop/command
                   target = (current_loop_idx + 1); // new jmp target (next instruction)
-                  ////Dyac_host_printf("xxx LOOP_OP_SET: %d = #%d\n", varIdx, loop_vars[varIdx]);
+                  // Dyac_host_log2("LOOP_OP_SET: %d = #%d\n", varIdx, loop_vars[varIdx]);
                }
                else if(StSample::LOOP_OP_JNZ == (times & StSample::LOOP_OP_MASK))
                {
@@ -5080,7 +5080,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                      // Continue with next loop/command
                      target = (current_loop_idx + 1);
                   }
-                  ////Dyac_host_printf("xxx LOOP_OP_JNZ: varIdx=%d val=%d target=%u\n", varIdx, loop_vars[varIdx], target);
+                  // Dyac_host_log2("LOOP_OP_JNZ: varIdx=%d val=%d target=%u\n", varIdx, loop_vars[varIdx], target);
                }
                else if(StSample::LOOP_OP_MOV == (times & StSample::LOOP_OP_MASK))
                {
@@ -5090,19 +5090,19 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                   loop_vars[varIdxDst] = loop_vars[varIdxSrc];
                   // Continue with next loop/command
                   target = (current_loop_idx + 1); // new jmp target (next instruction)
-                  ////Dyac_host_printf("xxx LOOP_OP_MOV: %d = %d\n", varIdxDst, varIdxSrc);
+                  // Dyac_host_log2("LOOP_OP_MOV: %d = %d\n", varIdxDst, varIdxSrc);
                }
                else
                {
                   // Unconditional jump
                   target = (times & StSample::LOOP_VAL_MASK);
-                  ////Dyac_host_printf("xxx LOOP_OP_JMP: target=%d\n", target);
+                  // Dyac_host_log2("LOOP_OP_JMP: target=%d\n", target);
                }
 
                if(StSample::LOOP_OP_JMP == (target & StSample::LOOP_OP_MASK))
                {
                   // avoid infinite loops
-                  ////printf("xxx stopVoice 6\n");
+                  // Dyac_host_log2("stopVoice 6\n");
                   stopVoice();
                   return YAC_FALSE;
                }
@@ -5122,7 +5122,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                else
                {
                   // illegal loop index
-                  ////printf("xxx stopVoice 7\n");
+                  // Dyac_host_log2("stopVoice 7\n");
                   stopVoice();
                   return 0;
                }
@@ -5169,25 +5169,25 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
 
             calcCurrentSampleLen();
 
-//                Dyac_host_printf("xxx start loop idx=%d off=%u len=%u count=%u\n",
+//                Dyac_host_log2("start loop idx=%d off=%u len=%u count=%u\n",
 //                                 current_loop_idx,
 //                                 current_sample_offset,
 //                                 current_sample_len,
 //                                 current_loop_countdown
 //                                 );
 
-            // Dyac_host_printf("xxx after: calcCurrentSampleLen: current_sample_len=%u\n", current_sample_len);
+            // Dyac_host_log2("after: calcCurrentSampleLen: current_sample_len=%u\n", current_sample_len);
 
             if(0 == current_sample_len)
             {
                // End of sample
-               ////printf("xxx stopVoice 8\n");
+               // Dyac_host_log2("stopVoice 8\n");
                stopVoice();
                return YAC_FALSE;
             }
             else
             {
-               ////Dyac_host_printf("xxx *cOff=%f current_sample_len=%d\n", *cOff, current_sample_len);
+               // Dyac_host_log2("*cOff=%f current_sample_len=%d\n", *cOff, current_sample_len);
 
 
 #ifndef TKSAMPLER_SKIP_TIMED_LOOP
@@ -5225,7 +5225,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                   else
                   {
                      samples_until_end_of_loopstep = (sSI) (times * mix_rate / timedloop_base);
-                     ////printf("xxx handleEndOfLoop: samples_until_end_of_loopstep=%d\n", samples_until_end_of_loopstep);
+                     // Dyac_host_log2("handleEndOfLoop: samples_until_end_of_loopstep=%d\n", samples_until_end_of_loopstep);
                      if(sample->b_timedloop_fade)
                      {
                         fadein_countdown = VOLRAMP_NUMSTEPS;
@@ -5256,8 +5256,8 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                   }
                }
 
-               ////Dyac_host_printf("xxx 2 *cOff=%f current_sample_len=%d\n", *cOff, current_sample_len);
-               ////Dyac_host_printf("xxx StSampleVoice: start loop off=%d len=%d\n", current_sample_offset, current_sample_len);
+               // Dyac_host_log2("2 *cOff=%f current_sample_len=%d\n", *cOff, current_sample_len);
+               // Dyac_host_log2("StSampleVoice: start loop off=%d len=%d\n", current_sample_offset, current_sample_len);
                calcSmpDat(*smpDat,
 #ifndef TKSAMPLER_SKIP_LIVEREC
                           *smpDatLRX,
@@ -5294,7 +5294,7 @@ void StSampleVoice::readWindowedCycleSample(const sF32 *smpDat,
       sF32 al,ar,bl,br;
       sF32 tsFrac = _tsOff - tsIntOff;
 
-      // printf("xxx readcyclesmp: LAST off=%u tsOff=%f tsFrac=%f\n", _off, _tsOff, tsFrac);
+      // Dyac_host_log2("readcyclesmp: LAST off=%u tsOff=%f tsFrac=%f\n", _off, _tsOff, tsFrac);
 
       // read last cycle sample
       readWindowedSample(smpDat,
@@ -5334,10 +5334,10 @@ void StSampleVoice::readWindowedCycleSample(const sF32 *smpDat,
    }
    else
    {
-      // printf("xxx readcyclesmp: off=%u tsOff=%f\n", _off, _tsOff);
+      // Dyac_host_log2("readcyclesmp: off=%u tsOff=%f\n", _off, _tsOff);
       // if(_tsOff >= current_cyclelen)
       // {
-      //    // printf("xxx readcyclesmp: CLIP tsoff=%f cyclelen=%f\n", _tsOff, current_cyclelen);
+      //    // Dyac_host_log2("readcyclesmp: CLIP tsoff=%f cyclelen=%f\n", _tsOff, current_cyclelen);
       //    _tsOff = current_cyclelen - 1;
       // }
       readWindowedSample(smpDat,
@@ -5386,7 +5386,7 @@ sF32 StSampleVoice::BitReduce(sF32 f, const sF32 _brPreAmp, const sU16 _brMask) 
    }
    // static int xxx = 0;
    // if(0 == (++xxx & 4095))
-   //    Dyac_host_printf("xxx f_8bit=%d\n", sSI(f*127));
+   //    Dyac_host_log2("f_8bit=%d\n", sSI(f*127));
    return f;
 }
 
@@ -5437,7 +5437,7 @@ void StSampleVoice::readWindowedSample(const sF32 *smpDat,
          smpOffR = smpOff + numCh;
       }
 
-      ////printf("xxx _off=%f smpOff=%u len=%u\n", _off, smpOff, current_sample_len);
+      // Dyac_host_log2("_off=%f smpOff=%u len=%u\n", _off, smpOff, current_sample_len);
 
       sF32 smpL;
       sF32 smpLn;
@@ -6028,7 +6028,7 @@ void StSampleVoice::readWindowedSample(const sF32 *smpDat,
 #endif // TKSAMPLER_SKIP_WAVETABLE
 
 void StSampleVoice::calcCurrentSampleLen(void) {
-   // Dyac_host_printf("xxx calcCurrentSampleLen: b_zero=%d current_orig_sample_len=%u\n", b_zero, current_orig_sample_len);
+   // Dyac_host_log2("calcCurrentSampleLen: b_zero=%d current_orig_sample_len=%u\n", b_zero, current_orig_sample_len);
    if(!b_zero)
    {
       if(0) {}
@@ -6039,7 +6039,7 @@ void StSampleVoice::calcCurrentSampleLen(void) {
          (sample->b_liverec_copy || sample->hasLiveRecAdaptiveLoopSize())
          )
       {
-         // yac_host->printf("xxx liverec_copy_loop_len=%d\n", liverec_copy_loop_len);
+         // Dyac_host_log2("liverec_copy_loop_len=%d\n", liverec_copy_loop_len);
          if(sample->b_liverec_copy)
          {
             // Read from buffer copy
@@ -6060,7 +6060,7 @@ void StSampleVoice::calcCurrentSampleLen(void) {
                // Osc mode (adaptive loop len)
                current_sample_offset = 0u;
                current_sample_len    = sUI(liverec_copy_loop_len);
-               // Dyac_host_printf("xxx calcCurrentSampleLen: read from buffer copy override_smpdat=%p len=%u\n", override_smpdat, liverec_copy_loop_len);
+               // Dyac_host_log2("calcCurrentSampleLen: read from buffer copy override_smpdat=%p len=%u\n", override_smpdat, liverec_copy_loop_len);
                if(current_sample_len < 2u)
                   current_sample_len = 2u;
             }
@@ -6071,7 +6071,7 @@ void StSampleVoice::calcCurrentSampleLen(void) {
             // Read from live buf
             current_sample_offset = sUI(sample->liverec_override_loop_offset);
             current_sample_len    = sUI(sample->liverec_override_loop_len);
-            // Dyac_host_printf("xxx liverec read from live buffer: off=%u len=%u\n", current_sample_offset, current_sample_len);
+            // Dyac_host_log2("liverec read from live buffer: off=%u len=%u\n", current_sample_offset, current_sample_len);
             if(current_sample_len < 2u)
                current_sample_len = 2u;
          }
@@ -6087,9 +6087,9 @@ void StSampleVoice::calcCurrentSampleLen(void) {
 #endif // TKSAMPLER_SKIP_WAVETABLE
       else
       {
-         // Dyac_host_printf("xxx current_orig_sample_len=%u\n", current_orig_sample_len);
+         // Dyac_host_log2("current_orig_sample_len=%u\n", current_orig_sample_len);
          current_sample_len = (sUI) (current_orig_sample_len * mod_cyclelen * sample_player->mod_cyclelen * mmdst_cyclelen * cur_cyclelen_eol);
-         // Dyac_host_printf("xxx current_sample_len=%u cur_cyclelen_eol=%f\n", current_sample_len, cur_cyclelen_eol);
+         // Dyac_host_log2("current_sample_len=%u cur_cyclelen_eol=%f\n", current_sample_len, cur_cyclelen_eol);
 
          if(current_sample_len < 2)
             current_sample_len = 2;
@@ -6111,7 +6111,7 @@ void StSampleVoice::calcCurrentOffset(void) {
 
    sF32 relSmpOff = mod_sampleoff + mod_sampleoff2 + mod_sampleoff_wt2d + mmdst_sampleoff + sample_player->mod_sampleoff + sample->sampleoffset_rel;
 
-   // Dyac_host_printf("xxx relSmpOff=%f current_play_offset=%f\n", relSmpOff, current_play_offset);
+   // Dyac_host_log2("relSmpOff=%f current_play_offset=%f\n", relSmpOff, current_play_offset);
 
 #ifndef TKSAMPLER_SKIP_WAVETABLE
    if(sample->b_timestretch)
@@ -6150,11 +6150,11 @@ void StSampleVoice::calcCurrentOffset(void) {
        )
    {
 #ifndef TKSAMPLER_SKIP_WAVETABLE
-      // Dyac_host_printf("xxx recalc off relSmpOff=%f last_relsmpoff=%f\n", relSmpOff, last_relsmpoff);
+      // Dyac_host_log2("recalc off relSmpOff=%f last_relsmpoff=%f\n", relSmpOff, last_relsmpoff);
       if(last_relsmpoff >= 0.0f && sample->b_timestretch)
       {
          // voice already started, avoid clicks by interpolating with last played cycle
-         // Dyac_host_printf("xxx replay_ticks=%u anticlick_granular_smpoffinterpol_countdown=%u current_play_offset=%f cycleLen=%f tsOff=%f\n", replay_ticks, anticlick_granular_smpoffinterpol_countdown, current_play_offset, current_cyclelen, current_ts_offset);
+         // Dyac_host_log2("replay_ticks=%u anticlick_granular_smpoffinterpol_countdown=%u current_play_offset=%f cycleLen=%f tsOff=%f\n", replay_ticks, anticlick_granular_smpoffinterpol_countdown, current_play_offset, current_cyclelen, current_ts_offset);
          anticlick_granular_smpoffinterpol_countdown = sample->getCurrentTimestretchSmpOffInterpolNumFrames();
          anticlick_granular_smpoffinterpol_winoff    = (sUI) ( ((sUI)(current_play_offset / current_cyclelen)) * current_cyclelen );
          anticlick_granular_smpoffinterpol_tsoff     = current_ts_offset;
@@ -6173,8 +6173,8 @@ void StSampleVoice::calcCurrentOffset(void) {
 #endif // TKSAMPLER_SKIP_WAVETABLE
 
       current_play_offset  = (sF64) (relSmpOff * current_sample_len);
-      // Dyac_host_printf("xxx mod_sampleoff=%f relSmpOff=%f\n", mod_sampleoff, relSmpOff);
-      // Dyac_host_printf("xxx recalc current_play_offset=%f relSmpOff=%f\n", current_play_offset, relSmpOff);
+      // Dyac_host_log2("mod_sampleoff=%f relSmpOff=%f\n", mod_sampleoff, relSmpOff);
+      // Dyac_host_log2("recalc current_play_offset=%f relSmpOff=%f\n", current_play_offset, relSmpOff);
 
 #ifdef TKSAMPLER_WAVEPATH
       if(sample->b_wavepath)
@@ -6216,7 +6216,7 @@ void StSampleVoice::calcCurrentOffset(void) {
                wavepath_next_play_offset = winOffNext;
                current_play_offset = (sF64) winOff;
 
-               ////printf("xxx winOff=%u winOffNext=%u idx=%u\n", winOff, winOffNext, wavepath_idx);
+               // Dyac_host_log2("winOff=%u winOffNext=%u idx=%u\n", winOff, winOffNext, wavepath_idx);
 
             }
             else
@@ -6260,8 +6260,8 @@ void StSampleVoice::calcCurrentCycleLen(sF32 &ts) {
 
    current_cyclelen *= mod_cyclelen * sample_player->mod_cyclelen * mmdst_cyclelen * cur_cyclelen_eol;
 
-   ////printf("xxx StSampleVoice::calcCurrentCyclelen: len=%f\n", current_cyclelen);
-   ////printf("xxx mod_cyclelen=%f\n", mod_cyclelen);
+   // Dyac_host_log2("StSampleVoice::calcCurrentCyclelen: len=%f\n", current_cyclelen);
+   // Dyac_host_log2("mod_cyclelen=%f\n", mod_cyclelen);
 
    if(current_cyclelen < 2)
       current_cyclelen = 2;
@@ -6290,7 +6290,7 @@ void StSampleVoice::calcFragmentInterpolPhase(sF32 _phase, sF32 _width) {
 #endif // TKSAMPLER_SKIP_FRAGMENT_IPOL
 
 sF32 StSampleVoice::getEffectiveMod(void) {
-   // Dyac_host_printf("xxx getEffectiveMod: voicemod=%f spmod=%f\n", mod_mod, sample_player->mod_mod);
+   // Dyac_host_log2("getEffectiveMod: voicemod=%f spmod=%f\n", mod_mod, sample_player->mod_mod);
    sF32 m = mod_mod + sample_player->mod_mod;
    if(m < 0.0f) m = 0.0f; else if(m>1.0f) m = 1.0f;
    return m;
@@ -6313,7 +6313,7 @@ void StSampleVoice::updatePluginModulationInitial(const sUI _pluginMask) {
                {
                   if(NULL != pce->voice->info->set_mod_value)
                   {
-                     // Dyac_host_printf("xxx update modValue[%u][%u] to %f\n", pluginIdx, modIdx, mmdst.plugins[pluginIdx][modIdx]);
+                     // Dyac_host_log2("update modValue[%u][%u] to %f\n", pluginIdx, modIdx, mmdst.plugins[pluginIdx][modIdx]);
                      pce->voice->info->set_mod_value(pce->voice, modIdx, 0.0f, 0u/*frameOffset*/);
                   }
                   // else: plugin does not implement set_mod_value
@@ -6335,7 +6335,7 @@ void StSampleVoice::updatePluginModulationInitial(const sUI _pluginMask) {
 void StSampleVoice::updatePluginModulationFromMM(tksampler_mmdst_t &mmdst, const sUI _pluginMask) {
    sUI pluginBit = 1u;
    sUI pluginModBit = 1u;
-   // yac_host->printf("xxx updatePluginModulationFromMM: pluginMask=0x%02x mmdst.plugin_mod_mask=0x%08x\n", _pluginMask, mmdst.plugin_mod_mask);
+   // Dyac_host_log2("updatePluginModulationFromMM: pluginMask=0x%02x mmdst.plugin_mod_mask=0x%08x\n", _pluginMask, mmdst.plugin_mod_mask);
    for(sUI pluginIdx = 0u; pluginIdx < STSAMPLE_NUM_PLUGINS; pluginIdx++)
    {
       if(_pluginMask & pluginBit)
@@ -6351,7 +6351,7 @@ void StSampleVoice::updatePluginModulationFromMM(tksampler_mmdst_t &mmdst, const
                   {
                      if(NULL != pce->voice->info->set_mod_value)
                      {
-                        // Dyac_host_printf("xxx update modValue[%u][%u] to %f\n", pluginIdx, modIdx, mmdst.plugins[pluginIdx][modIdx]);
+                        // Dyac_host_log2("update modValue[%u][%u] to %f\n", pluginIdx, modIdx, mmdst.plugins[pluginIdx][modIdx]);
                         pce->voice->info->set_mod_value(pce->voice, modIdx, mmdst.plugins[pluginIdx][modIdx], 0u/*frameOffset*/);
                      }
                      // else: plugin does not implement set_mod_value
@@ -6382,7 +6382,7 @@ void StSampleVoice::updatePluginModulationFromMM(tksampler_mmdst_t &mmdst, const
       plugin_levels[pluginIdx][0] = sample->plugins[pluginIdx].level[0] * lvl;
       plugin_levels[pluginIdx][1] = sample->plugins[pluginIdx].level[1] * lvl;
 
-      // yac_host->printf("xxx updateFromMM: lvl=%f sample->plugin_levels[pluginIdx=%u]=%f pluginMask=x0%08x\n", lvl, pluginIdx, sample->plugins[pluginIdx].level[0], _pluginMask);
+      // Dyac_host_log2("updateFromMM: lvl=%f sample->plugin_levels[pluginIdx=%u]=%f pluginMask=x0%08x\n", lvl, pluginIdx, sample->plugins[pluginIdx].level[0], _pluginMask);
 
       // Next plugin
       pluginBit = pluginBit << 1;
@@ -6520,7 +6520,7 @@ sF32 StSampleVoice::processPluginsSR(const sF32 _cRate) {
             const sF32 lvl  = plugin_levels[pluginIdx][0];
             r = smpIO[0] * lvl;
             // if(0u == render_buf_sample_offset)
-            //    yac_host->printf("xxx SR lvl=%f plugin_levels[pluginIdx=%u][0]=%f\n", lvl, pluginIdx, plugin_levels[pluginIdx][0]);
+            //    Dyac_host_log2("SR lvl=%f plugin_levels[pluginIdx=%u][0]=%f\n", lvl, pluginIdx, plugin_levels[pluginIdx][0]);
          }
       }
       pluginBit = pluginBit << 1;
@@ -6540,7 +6540,7 @@ void StSampleVoice::processPluginsDef(sBool _bPreFilter,
       if(sample->plugin_mask_def & pluginBit)
       {
          st_plugin_cache_entry_t *pce = plugin_cache_entries[pluginIdx];
-         // Dyac_host_printf("xxx processPlugins: pluginIdx=%u pce=%p pce->voice=%p\n", pluginIdx, pce, pce->voice);
+         // Dyac_host_log2("processPlugins: pluginIdx=%u pce=%p pce->voice=%p\n", pluginIdx, pce, pce->voice);
          // // if(pce->voice->info->flags & ST_PLUGIN_FLAG_FX)
          {
             if(sample->plugins[pluginIdx].b_pre_filter == _bPreFilter)
@@ -6772,7 +6772,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
    if(mmdst.note_2 > 0.0f)
    {
       sF32 hz2 = noteToFreq(mmdst.note_2*127.0f + mmdst.freq_2) - noteToFreq(5.0f*12.0f/*C-5*/);
-      // Dyac_host_printf("xxx mmdst.note_2*127.0f=%f mmdst.freq_2=%f hz2=%f\n", mmdst.note_2*127.0f, mmdst.freq_2, hz2);
+      // Dyac_host_log2("mmdst.note_2*127.0f=%f mmdst.freq_2=%f hz2=%f\n", mmdst.note_2*127.0f, mmdst.freq_2, hz2);
       cNoteHz += hz2;
    }
    else if(mmdst.freq_2 != 0.0f)
@@ -6948,11 +6948,11 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
    // static int xxx = 0;
    // if(0 == (++xxx & 4095))
    // {
-      // Dyac_host_printf("xxx additive cRate=%f\n", cRate);
-   //    // Dyac_host_printf("xxx renderBlockAdditive\n");
-   //    // Dyac_host_printf("xxx partial_phases[0]=0x%04x\n", partial_phases[0]);
-   //    // Dyac_host_printf("xxx partial_speeds[0]=0x%04x\n", partial_speeds[0]);
-   //    Dyac_host_printf("xxx cOff=%g waveIdx=%u\n", cOff, waveIdx);
+      // Dyac_host_log2("additive cRate=%f\n", cRate);
+   //    // Dyac_host_log2("renderBlockAdditive\n");
+   //    // Dyac_host_log2("partial_phases[0]=0x%04x\n", partial_phases[0]);
+   //    // Dyac_host_log2("partial_speeds[0]=0x%04x\n", partial_speeds[0]);
+   //    Dyac_host_log2("cOff=%g waveIdx=%u\n", cOff, waveIdx);
     // }
 
    sBool bLerp = (1.0f == slewAmt) && ((STSAMPLE_TIMESTRETCH_INTERPOL_NONE != sample->timestretch_interpol_type) && (waveIdxB != waveIdx));
@@ -6997,7 +6997,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
    static int xxx = 0;
    if(0 == (++xxx & 255))
    {
-      yac_host->printf("xxx wiStart=%u wiNum=%u wi=%u wiB=%u ipol=%f bLerp=%d cOff=%f lpOff=%u lpLen=%u cyLen=%f\n", waveIdxLoopStart, loopNumWaves, waveIdx, waveIdxB, fragment_interpol, bLerp, cOff, current_sample_offset, current_sample_len, sample->timestretch_granularity);
+      Dyac_host_log2("wiStart=%u wiNum=%u wi=%u wiB=%u ipol=%f bLerp=%d cOff=%f lpOff=%u lpLen=%u cyLen=%f\n", waveIdxLoopStart, loopNumWaves, waveIdx, waveIdxB, fragment_interpol, bLerp, cOff, current_sample_offset, current_sample_len, sample->timestretch_granularity);
    }
 #endif
 
@@ -7026,9 +7026,9 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
    //    static int xxx = 0;
    //    if(0 == (xxx & 8191))
    //    {
-   //       yac_host->printf("xxx bAdditiveStereoSpread=%d bLerp=%d fBoost=%f br_mask=%u smpoff_mask=%u fade_partial_amt=%f\n",
-   //                        bAdditiveStereoSpread, bLerp, fBoost, br_mask, smpoff_mask, fade_partial_amt
-   //                        );
+   //       Dyac_host_log2("bAdditiveStereoSpread=%d bLerp=%d fBoost=%f br_mask=%u smpoff_mask=%u fade_partial_amt=%f\n",
+   //                      bAdditiveStereoSpread, bLerp, fBoost, br_mask, smpoff_mask, fade_partial_amt
+   //                      );
    //    }
    // }
 
@@ -7360,7 +7360,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
                      partialPhases16B[i] = sU16( (sample->partial_phases->elements[j++]*65536) + (partial_phase_offset/fRate) * partialSpeeds16B[i]);
                }
             }
-            // Dyac_host_printf("xxx RESET partial_phase_offset=%f fRate=%f cycleLen=%f\n", partial_phase_offset, fRate, sample->timestretch_granularity);
+            // Dyac_host_log2("RESET partial_phase_offset=%f fRate=%f cycleLen=%f\n", partial_phase_offset, fRate, sample->timestretch_granularity);
          }
       }
 
@@ -7384,7 +7384,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
    }
    if( ((sUI)cOff) >= current_sample_len )
    {
-      // Dyac_host_printf("xxx TS handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
+      // Dyac_host_log2("TS handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
       if(!handleEndOfLoop(&cOff,
                           &smpDat,
 #ifndef TKSAMPLER_SKIP_LIVEREC
@@ -7399,7 +7399,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
          return;
       }
       // // alignSampleLenToCyclelen(current_sample_len);
-      // Dyac_host_printf("xxx TS 2 handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
+      // Dyac_host_log2("TS 2 handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
    }
 
    current_play_offset = cOff;
@@ -7631,7 +7631,7 @@ sBool StSampleVoice::updateWt2dOffset(void) {
          last_relsmpoff = -1.0f;
 #endif
          calcCurrentOffset();
-         // Dyac_host_printf("xxx new wt2d mod_sampleoff_wt2d=%f (abs=%f)\n", mod_sampleoff_wt2d, absOff);
+         // Dyac_host_log2("new wt2d mod_sampleoff_wt2d=%f (abs=%f)\n", mod_sampleoff_wt2d, absOff);
          ret = YAC_TRUE;
       }
    }
@@ -7657,7 +7657,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
 #endif // TKSAMPLER_SKIP_LIVEREC
                                            )
 {
-   // Dyac_host_printf("xxx renderBlockTimestretch cVolL=%f cVolR=%f\n", cVolL, cVolR);
+   // Dyac_host_log2("renderBlockTimestretch cVolL=%f cVolR=%f\n", cVolL, cVolR);
 
    // Calculate timestretch and cyclelen
    sF32 ts;
@@ -7666,10 +7666,10 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
    // [15May2019] align to cyclelen
    alignSampleLenToCyclelen(current_sample_len);
 
-   // Dyac_host_printf("xxx current_cyclelen=%f current_sample_len=%u\n", current_cyclelen, current_sample_len);
+   // Dyac_host_log2("current_cyclelen=%f current_sample_len=%u\n", current_cyclelen, current_sample_len);
 
 
-   // Dyac_host_printf("xxx renderBlockTimestretch: smplen=%u cyclelen=%u\n", current_sample_len, current_cyclelen);
+   // Dyac_host_log2("renderBlockTimestretch: smplen=%u cyclelen=%u\n", current_sample_len, current_cyclelen);
    if(current_sample_len < current_cyclelen)
    {
       return;
@@ -7685,7 +7685,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
 
    // //////sF32 cycleLen  = (sF32) (mix_rate * sample->timestretch_granularity);
 
-   ////Dyac_host_printf("this=%p ts=%f cycleLen=%f\n", this, ts, cycleLen);
+   // Dyac_host_printf("this=%p ts=%f cycleLen=%f\n", this, ts, cycleLen);
 
    // mix rate to play sample at base frequency
    sF32 cRate;
@@ -7712,7 +7712,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
    if(mmdst.note_2 > 0.0f)
    {
       sF32 hz2 = noteToFreq(mmdst.note_2*127.0f + mmdst.freq_2) - noteToFreq(5.0f*12.0f/*C-5*/);
-      // Dyac_host_printf("xxx mmdst.note_2*127.0f=%f mmdst.freq_2=%f hz2=%f\n", mmdst.note_2*127.0f, mmdst.freq_2, hz2);
+      // Dyac_host_log2("mmdst.note_2*127.0f=%f mmdst.freq_2=%f hz2=%f\n", mmdst.note_2*127.0f, mmdst.freq_2, hz2);
       cNoteHz += hz2;
       nNoteHz += hz2;
    }
@@ -7795,11 +7795,11 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
 
    sF64 cOff = current_play_offset;
 
-   ////Dyac_host_printf("xxx this=%p hz=%f current_cyclelen=%f cRate=%f tsRate=%f sRate=%f tsOff=%f cyclePlayLen=%f\n", this, hz, current_cyclelen, cRate, tsRate, sRate, tsOff, cyclePlayLen);
+   // Dyac_host_log2("this=%p hz=%f current_cyclelen=%f cRate=%f tsRate=%f sRate=%f tsOff=%f cyclePlayLen=%f\n", this, hz, current_cyclelen, cRate, tsRate, sRate, tsOff, cyclePlayLen);
 
-   // Dyac_host_printf("xxx cOff=%f cRate=%f tsRate=%f tsOff=%f \n", cOff, cRate, tsRate, tsOff);
+   // Dyac_host_log2("cOff=%f cRate=%f tsRate=%f tsOff=%f \n", cOff, cRate, tsRate, tsOff);
 
-   ////Dyac_host_printf("xxx cVolL=%f cVolR=%f\n", cVolL, cVolR);
+   // Dyac_host_log2("cVolL=%f cVolR=%f\n", cVolL, cVolR);
 
 
    //
@@ -7836,7 +7836,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
 #endif // TKSAMPLER_SKIP_LIVEREC
       sUI nextSampleLen = current_sample_len;
 
-   // Dyac_host_printf("xxx tsOff=%f anticlick_granular_smpoffinterpol_tsoff=%f\n", tsOff, anticlick_granular_smpoffinterpol_tsoff);
+   // Dyac_host_log2("tsOff=%f anticlick_granular_smpoffinterpol_tsoff=%f\n", tsOff, anticlick_granular_smpoffinterpol_tsoff);
 
       sSI intWinOff = ((sSI)(cOff / current_cyclelen));
       sUI winOff = (sUI) (intWinOff * current_cyclelen);
@@ -7871,7 +7871,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
                           nextSampleLen
                           );
                // if(! (((sUI)cOff)&15 ) )
-               //    Dyac_host_printf("xxx lerpToNextLoop cOff=%f fragIpol=%f winOff=%u curOff=%u curLen=%u nextOff=%u nextLen=%u tsOff=%f\n", cOff, fragment_interpol, winOff, current_sample_offset, current_sample_len, nextSampleOffset, nextSampleLen, tsOff);
+               //    Dyac_host_log2("lerpToNextLoop cOff=%f fragIpol=%f winOff=%u curOff=%u curLen=%u nextOff=%u nextLen=%u tsOff=%f\n", cOff, fragment_interpol, winOff, current_sample_offset, current_sample_len, nextSampleOffset, nextSampleLen, tsOff);
             }
          }
       }
@@ -7887,11 +7887,11 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
 #ifdef TKSAMPLER_WAVEPATH
       if(sample->b_wavepath)
       {
-         ////printf("xxx check end of cycle: cOff=%f cRate=%f winOffNext=%u\n", cOff, cRate, winOffNext);
+         // Dyac_host_log2("check end of cycle: cOff=%f cRate=%f winOffNext=%u\n", cOff, cRate, winOffNext);
          ////if( (cOff + cRate) >= winOffNext )
          if(intWinOff != sSI(wavepath_idx)) // (todo) in case of wavepath_table this should be wavepath_table[wavepath_idx]
          {
-            //printf("xxx end of cycle\n");
+            // Dyac_host_log2("end of cycle\n");
             if(NULL != sample->wavepath_table)
             {
                // End of cycle
@@ -7922,7 +7922,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
             else
             {
                // Manual wavepath (use wavepath_idx as absolute cycle index)
-               // Dyac_host_printf("xxx endofcycle: cidx=%d nidx=%d coff=%f nextoff=%u ts=%f\n",
+               // Dyac_host_log2("endofcycle: cidx=%d nidx=%d coff=%f nextoff=%u ts=%f\n",
                //                  wavepath_idx, next_wavepath_idx,
                //                  current_play_offset, wavepath_next_play_offset,
                //                  ts
@@ -7940,7 +7940,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
 
                fragment_interpol = 0.0f;
 
-               // Dyac_host_printf("xxx endofcycle 2: cidx=%d nidx=%d coff=%f nextoff=%u\n",
+               // Dyac_host_log2("endofcycle 2: cidx=%d nidx=%d coff=%f nextoff=%u\n",
                //                  wavepath_idx, next_wavepath_idx,
                //                  current_play_offset, wavepath_next_play_offset
                //                  );
@@ -7963,7 +7963,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
 #endif // TKSAMPLER_SKIP_FRAGMENT_IPOL
 
       // if(! (((sUI)cOff)&15 ) )
-      //    Dyac_host_printf("xxx interpol=%f intWinOff=%d tsOff=%f winOff=%u winOffNext=%u cOff=%f current_cyclelen=%f current_sample_len=%u dt=%f\n",
+      //    Dyac_host_log2("interpol=%f intWinOff=%d tsOff=%f winOff=%u winOffNext=%u cOff=%f current_cyclelen=%f current_sample_len=%u dt=%f\n",
       //                     fragment_interpol, intWinOff, tsOff, winOff, winOffNext, cOff, current_cyclelen, current_sample_len, (cOff-winOff));
 
       sF32 tsReadOff;
@@ -8059,7 +8059,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
       // // // sF32 newSmpL = smpLA * (1.0f - fragment_interpol) + smpLB * fragment_interpol;
       // // // sF32 newSmpR = smpRA * (1.0f - fragment_interpol) + smpRB * fragment_interpol;
       // // if(fragment_interpol > 0.0f)
-      // //    Dyac_host_printf("xxx fragment_interpol=%f\n", fragment_interpol);
+      // //    Dyac_host_log2("fragment_interpol=%f\n", fragment_interpol);
       sF32 newSmpL = smpLA + (smpLB - smpLA) * fragment_interpol;
       sF32 newSmpR = smpRA + (smpRB - smpRA) * fragment_interpol;
 
@@ -8096,7 +8096,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
          sF32 lcSmpLB, lcSmpRB;
          // Read current fragment before modulation (linear sample interpolation)
          {
-            // Dyac_host_printf("xxx anticlick_granular_smpoffinterpol_winoff=%u anticlick_granular_smpoffinterpol_tsoff=%f winOff=%u tsOff=%f\n",
+            // Dyac_host_log2("anticlick_granular_smpoffinterpol_winoff=%u anticlick_granular_smpoffinterpol_tsoff=%f winOff=%u tsOff=%f\n",
             //                  anticlick_granular_smpoffinterpol_winoff,
             //                  anticlick_granular_smpoffinterpol_tsoff,
             //                  winOff,
@@ -8170,7 +8170,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
          sF32 t = ((sF32)anticlick_granular_smpoffinterpol_countdown) / sample->getCurrentTimestretchSmpOffInterpolNumFrames();
          if(t > 1.0f)
             t = 1.0f;  // edited
-         // Dyac_host_printf("xxx anticlick_granular: cd=%u t=%f\n", anticlick_granular_smpoffinterpol_countdown, t);
+         // Dyac_host_log2("anticlick_granular: cd=%u t=%f\n", anticlick_granular_smpoffinterpol_countdown, t);
 #if 1
          newSmpL = newSmpL + (lcSmpL - newSmpL) * t;
          newSmpR = newSmpR + (lcSmpR - newSmpR) * t;
@@ -8192,7 +8192,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
       }
 #endif // 1
 
-      // printf("xxx w=%u ts=%f n=(%f; %f) v=(%f; %f)\n", winOff, tsOff, newSmpL, newSmpR, cVolL, cVolR);
+      // Dyac_host_log2("w=%u ts=%f n=(%f; %f) v=(%f; %f)\n", winOff, tsOff, newSmpL, newSmpR, cVolL, cVolR);
 
 #ifndef TKSAMPLER_SKIP_LIVEREC
       // Add input
@@ -8285,7 +8285,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
 
       // // cNoteHz += sNoteHz;
 
-      ////Dyac_host_printf("xxx 1 tsOff=%f tsRate=%f\n", tsOff, tsRate);
+      // Dyac_host_log2("1 tsOff=%f tsRate=%f\n", tsOff, tsRate);
       if(tsOff >= current_cyclelen)
       {
          while(tsOff >= current_cyclelen)
@@ -8335,7 +8335,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
       }
       if( ((sUI)cOff) >= current_sample_len )
       {
-         // Dyac_host_printf("xxx TS handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
+         // Dyac_host_log2("TS handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
          if(!handleEndOfLoop(&cOff,
                              &smpDat,
 #ifndef TKSAMPLER_SKIP_LIVEREC
@@ -8350,7 +8350,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
             return;
          }
          alignSampleLenToCyclelen(current_sample_len);
-         // Dyac_host_printf("xxx TS 2 handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
+         // Dyac_host_log2("TS 2 handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
       }
 #endif
 
@@ -8382,7 +8382,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
    current_play_offset = cOff;
    current_ts_offset = tsOff;
 
-   // Dyac_host_printf("xxx renderBlockTimestretch   --> end block cOff=%f tsOff=%f\n", cOff, tsOff);
+   // Dyac_host_log2("renderBlockTimestretch   --> end block cOff=%f tsOff=%f\n", cOff, tsOff);
 }
 #endif // TKSAMPLER_SKIP_WAVETABLE
 
@@ -8405,16 +8405,16 @@ sUI StSampleVoice::renderFragmentOptFwdMonoSimple(sF32 *&    buf,
    sF64 cOff  = current_play_offset;
    ////sUI  numCh = sample->waveform->num_channels;
 
-   //printf("xxx renderFragmentOptFwdMonoSimple: start=%p smpDat=%p cOff=%f\n", sample->waveform->sample_data->elements, smpDat, cOff);
+   // Dyac_host_log2("renderFragmentOptFwdMonoSimple: start=%p smpDat=%p cOff=%f\n", sample->waveform->sample_data->elements, smpDat, cOff);
 
-   // Dyac_host_printf("xxx StSampleVoice::renderFragmentOptFwdMonoSimple: _inputsOrNull=%p\n", _inputsOrNull);
+   // Dyac_host_log2("StSampleVoice::renderFragmentOptFwdMonoSimple: _inputsOrNull=%p\n", _inputsOrNull);
    // if(NULL != _inputsOrNull)
    // {
-   //    Dyac_host_printf("xxx StSampleVoice::renderFragmentOptFwdMonoSimple: inputs[0]=%p\n", _inputsOrNull[0]);
+   //    Dyac_host_log2("StSampleVoice::renderFragmentOptFwdMonoSimple: inputs[0]=%p\n", _inputsOrNull[0]);
    // }
 
 
-   ////printf("xxx mixmono: coff=%f len=%u\n", cOff, current_sample_len);
+   // Dyac_host_log2("mixmono: coff=%f len=%u\n", cOff, current_sample_len);
 
    //
    // special case optimization:
@@ -8424,7 +8424,7 @@ sUI StSampleVoice::renderFragmentOptFwdMonoSimple(sF32 *&    buf,
 
    sUI smpLeft = (sUI) ( ((current_sample_len - cOff) / cRate) );
 
-   ///printf("xxx opt: smpLeft=%d\n", smpLeft);
+   // Dyac_host_log2("opt: smpLeft=%d\n", smpLeft);
 
    /////if( ( (smpLeft < 2) || ((sUI)cOff) == (current_sample_len-1) ) )
 //    if( (smpLeft < 2) ||
@@ -8461,7 +8461,7 @@ sUI StSampleVoice::renderFragmentOptFwdMonoSimple(sF32 *&    buf,
 // //       return 0;
 
    sSI xxxELO = (sSI)(cOff + smpLeft*cRate);
-   //printf("xxx opt: ELO=%d current_sample_len=%d\n", xxxELO);
+   // Dyac_host_log2("opt: ELO=%d current_sample_len=%d\n", xxxELO);
 
    if( (smpLeft < 2) || (xxxELO >= (sSI)(current_sample_len-2)) )
    {
@@ -8470,14 +8470,14 @@ sUI StSampleVoice::renderFragmentOptFwdMonoSimple(sF32 *&    buf,
       if(0 == genSizeHint)
       {
          genSizeHint = 8;
-         /////printf("xxx 1 genSizeHint is 0 (should never happen ATP) current_sample_len=%d cOff=%f cRate=%f\n", current_sample_len, cOff, cRate);
+         // Dyac_host_log2("1 genSizeHint is 0 (should never happen ATP) current_sample_len=%d cOff=%f cRate=%f\n", current_sample_len, cOff, cRate);
       }
       if(genSizeHint > _fragSize)
       {
          genSizeHint = _fragSize;
       }
 
-      ////printf("xxx renderFragmentOptFwdMonoSimple: fallback to generic loop: smpLeft=%u xxxELO=%d\n", smpLeft, xxxELO);
+      // Dyac_host_log2("renderFragmentOptFwdMonoSimple: fallback to generic loop: smpLeft=%u xxxELO=%d\n", smpLeft, xxxELO);
       return 0;
    }
 
@@ -8487,7 +8487,7 @@ sUI StSampleVoice::renderFragmentOptFwdMonoSimple(sF32 *&    buf,
    stat_opt_innermix += k;
 #endif // USE_STATS
 
-   ////printf("xxx render opt forward mono\n");
+   // Dyac_host_log2("render opt forward mono\n");
 
    const sSI interpolType = sample->getCurrentInterpolType();
 
@@ -8501,8 +8501,8 @@ sUI StSampleVoice::renderFragmentOptFwdMonoSimple(sF32 *&    buf,
 
 //       if( (smpOff+2) >= current_sample_len)
 //       {
-//          printf("xxx wtf smpLeft=%d cOff=%f current_sample_len=%d k=%d\n", smpLeft, cOff, current_sample_len, k);
-//          printf("xxx opt: ELO=%d current_sample_len=%d\n", xxxELO);
+//          Dyac_host_log2("smpLeft=%d cOff=%f current_sample_len=%d k=%d\n", smpLeft, cOff, current_sample_len, k);
+//          Dyac_host_log2("opt: ELO=%d current_sample_len=%d\n", xxxELO);
 //       }
          sF32 smpFrac = sF32(cOff - smpOff);
          sF32 smpL;
@@ -8582,7 +8582,7 @@ sUI StSampleVoice::renderFragmentOptFwdMonoSimple(sF32 *&    buf,
 
          sF32 smpL;
          smpL = smpDat[smpOff + 0];
-         ////printf("xxx smpOff=%u smpL=%f cVolL=%f cVolR=%f\n", smpOff, smpL, cVolL, cVolR);
+         // Dyac_host_log2("smpOff=%u smpL=%f cVolL=%f cVolR=%f\n", smpOff, smpL, cVolL, cVolR);
          last_sample_l = smpL * cVolL;
          last_sample_r = smpL * cVolR; // mono to stereo
          buf[0] += last_sample_l;
@@ -8710,12 +8710,12 @@ sF32 StSampleVoice::readSample1IntAI(const sF32 *smpDat, sSI _off) {
    // static int xxx = 0;
    // sBool bDebug = (0 == (++xxx&1023));
    // if(bDebug)
-   //    Dyac_host_printf("xxx readSample1IntAI ai_fc=%f\n", ai_fc);
+   //    Dyac_host_log2("readSample1IntAI ai_fc=%f\n", ai_fc);
    for(sSI revOff = -1; revOff <= 0; revOff++)
    {
       sF32 s = readSample1IntRaw(smpDat, _off + revOff);
       // if(bDebug)
-      //    Dyac_host_printf("xxx revOff=%d absOff=%d r=%f s=%f crate=%f biquad_ai[0].cur_a=(%f;%f;%f) b=(%f;%f)\n", revOff, (_off+revOff), r, s, ai_fc, biquad_ai[0].cur_a0, biquad_ai[0].cur_a1, biquad_ai[0].cur_a2, biquad_ai[0].cur_b1, biquad_ai[0].cur_b2);
+      //    Dyac_host_log2("revOff=%d absOff=%d r=%f s=%f crate=%f biquad_ai[0].cur_a=(%f;%f;%f) b=(%f;%f)\n", revOff, (_off+revOff), r, s, ai_fc, biquad_ai[0].cur_a0, biquad_ai[0].cur_a1, biquad_ai[0].cur_a2, biquad_ai[0].cur_b1, biquad_ai[0].cur_b2);
       r = biquad_ai[0].filterNoStep(s);
       for(sUI poleIdx = 1u; poleIdx < numPoles; poleIdx++)
       {
@@ -8749,7 +8749,7 @@ sF32 StSampleVoice::readSample1IntRaw(const sF32 *smpDat, sSI _off) /*const*/ {
       sUI frameOffOver = sUI(_off) - current_sample_len;
       handleEndOfLoopOver(smpDat, frameOffOver, &smpDatNew, &frameOffNew);
       r = smpDatNew[frameOffNew];
-      // Dyac_host_printf("xxx readSample1Int: smpDat=%p frameOffOver=%u smpDatNew=%p frameOffNew=%u r=%f\n", smpDat, frameOffOver, smpDatNew, frameOffNew, r);
+      // Dyac_host_log2("readSample1Int: smpDat=%p frameOffOver=%u smpDatNew=%p frameOffNew=%u r=%f\n", smpDat, frameOffOver, smpDatNew, frameOffNew, r);
    }
    else
    {
@@ -8836,7 +8836,7 @@ sF32 StSampleVoice::readSample1LRX(const sF32 *smpDat,
                amt *= 1.0f - ((_off - (sSI(sample->liverec_frame_offset) - L)) / sF32(L));
                // static int xxx = 0;
                // if(0 == (xxx++ & 512))
-               //    Dyac_host_printf("xxx sample->liverec_frame_offset_xfade_amt=%f amt=%f\n", sample->liverec_frame_offset_xfade_amt, amt);
+               //    Dyac_host_log2("sample->liverec_frame_offset_xfade_amt=%f amt=%f\n", sample->liverec_frame_offset_xfade_amt, amt);
             }
             r = r + (n - r) * amt;
          }
@@ -9210,7 +9210,7 @@ sF32 StSampleVoice::readSample1(const sF32 *smpDat,
                sSI winOff = _off - (((sSI)current_sample_len) - L);
                // static int xxx = 0;
                // if(0 == (++xxx & 255))
-               //    Dyac_host_printf("xxx winOff=%d current_sample_offset=%u current_sample_len=%u smpDat=%p smpDatLRX=%p\n", winOff, current_sample_offset, current_sample_len, smpDat, smpDatLRX);
+               //    Dyac_host_log2("winOff=%d current_sample_offset=%u current_sample_len=%u smpDat=%p smpDatLRX=%p\n", winOff, current_sample_offset, current_sample_len, smpDat, smpDatLRX);
                sF32 t = readSample1LRX(smpDat - L,
 #ifndef TKSAMPLER_SKIP_LIVEREC
                                        (NULL != smpDatLRX) ? (smpDatLRX - L) : NULL,
@@ -9280,12 +9280,12 @@ sF32 StSampleVoice::readSample2IntAI(const sF32 *smpDat, sSI _off) {
    // static int xxx = 0;
    // sBool bDebug = (0 == (++xxx&1023));
    // if(bDebug)
-   //    Dyac_host_printf("xxx readSample1Int AI ai_fc=%f\n", ai_fc);
+   //    Dyac_host_log2("readSample1Int AI ai_fc=%f\n", ai_fc);
    for(sSI revOff = -1*2; revOff <= 0; revOff+=2)
    {
       sF32 s = readSample2IntRaw(smpDat, _off + revOff);
       // if(bDebug)
-      //    Dyac_host_printf("xxx revOff=%d absOff=%d r=%f s=%f crate=%f biquad_ai[0].cur_a=(%f;%f;%f) b=(%f;%f)\n", revOff, (_off+revOff), r, s, ai_fc, biquad_ai[0].cur_a0, biquad_ai[0].cur_a1, biquad_ai[0].cur_a2, biquad_ai[0].cur_b1, biquad_ai[0].cur_b2);
+      //    Dyac_host_log2("revOff=%d absOff=%d r=%f s=%f crate=%f biquad_ai[0].cur_a=(%f;%f;%f) b=(%f;%f)\n", revOff, (_off+revOff), r, s, ai_fc, biquad_ai[0].cur_a0, biquad_ai[0].cur_a1, biquad_ai[0].cur_a2, biquad_ai[0].cur_b1, biquad_ai[0].cur_b2);
       r = biquad_ai[0].filterNoStep(s);
       for(sUI poleIdx = 1u; poleIdx < numPoles; poleIdx++)
       {
@@ -9416,7 +9416,7 @@ sF32 StSampleVoice::readSample2LRX(const sF32 *smpDat,
                amt *= sample->liverec_frame_offset_xfade_amt;
                // static int xxx = 0;
                // if(0 == (xxx++ & 512))
-               //    Dyac_host_printf("xxx sample->liverec_frame_offset_xfade_amt=%f amt=%f\n", sample->liverec_frame_offset_xfade_amt, amt);
+               //    Dyac_host_log2("sample->liverec_frame_offset_xfade_amt=%f amt=%f\n", sample->liverec_frame_offset_xfade_amt, amt);
                r = r + (n - r) * amt;
             }
          }
@@ -9867,8 +9867,8 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
 #endif // TKSAMPLER_SKIP_LIVEREC
                                          )
 {
-   // Dyac_host_printf("xxx voice renderFragmentGeneric ENTER\n");
-   // yac_host->printf("xxx renderFragmentGeneric: fragSize=%u\n", _fragSize);
+   // Dyac_host_log2("voice renderFragmentGeneric ENTER\n");
+   // Dyac_host_log2("renderFragmentGeneric: fragSize=%u\n", _fragSize);
 
    sF64 cOff  = current_play_offset;
    sUI  numCh = sample->waveform->num_channels;
@@ -9876,8 +9876,8 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
    // static int xxx = 0;
    // if((++xxx & 127) == 0)
    // {
-   // Dyac_host_printf("xxx cRate=%f sRate=%f\n", cRate, sRate);
-   //    Dyac_host_printf("xxx renderFragmentGeneric: start=%p smpDat=%p cOff=%f\n", sample->waveform->sample_data->elements, smpDat, cOff);
+   // Dyac_host_log2("cRate=%f sRate=%f\n", cRate, sRate);
+   //    Dyac_host_log2("renderFragmentGeneric: start=%p smpDat=%p cOff=%f\n", sample->waveform->sample_data->elements, smpDat, cOff);
    // }
 
 
@@ -9893,7 +9893,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
    sUI startEndFadeNumFrames = sUI(sample->startend_fade_num_frames * mod_cyclelen * sample_player->mod_cyclelen * mmdst_cyclelen * cur_cyclelen_eol);
 
    // if(fetchCycleOff > 0.0)
-   //    yac_host->printf("xxx fetchCycleOff=%f mmdst_cyclelen_sampleoff=%f current_sample_len=%u\n", fetchCycleOff, mmdst_cyclelen_sampleoff, current_sample_len);
+   //    Dyac_host_log2("fetchCycleOff=%f mmdst_cyclelen_sampleoff=%f current_sample_len=%u\n", fetchCycleOff, mmdst_cyclelen_sampleoff, current_sample_len);
 
    while(fragSize > 0)
    {
@@ -9903,7 +9903,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
       if(fetchOff >= current_sample_len)
          fetchOff -= current_sample_len;
 
-      ////printf("xxx fadein=%d fadeout=%d\n", fadein_countdown, fadeout_countdown);
+      // Dyac_host_log2("fadein=%d fadeout=%d\n", fadein_countdown, fadeout_countdown);
 
 #ifndef TKSAMPLER_SKIP_TIMED_LOOP
       if(fadein_countdown > 0)
@@ -9927,7 +9927,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
       }
 
       sUI intOff = sUI(fetchOff);
-      // Dyac_host_printf("xxx fetchOff=%f intOff=%d\n", fetchOff, intOff);
+      // Dyac_host_log2("fetchOff=%f intOff=%d\n", fetchOff, intOff);
 
       // [01Aug2021] wrap-around is handled in readSample*()
       // // if(intOff >= current_sample_len)
@@ -9949,7 +9949,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
       // [01Aug2021] wrap-around is handled in readSample*()
       // // if((intOff + 1u) >= current_sample_len)
       // // {
-      // //    Dyac_host_printf("xxx loop intOff=%u current_sample_len=%u\n", intOff, current_sample_len);
+      // //    Dyac_host_log2("loop intOff=%u current_sample_len=%u\n", intOff, current_sample_len);
 
       // //    // interpolate to current loop start (ideally: start of next loop..)
       // //    if(sample->b_timestretch || (current_sample_len <= 1024))
@@ -9971,14 +9971,14 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
 
       const sSI interpolType = sample->getCurrentInterpolType();
 
-      ////Dyac_host_printf("xxx smpDat=%p cRate=%f cVolL=%f cVolR=%f cOff=%f smpOff=%u/%u\n", smpDat, cRate, cVolL, cVolR, cOff, smpOff, current_sample_len);
+      // Dyac_host_log2("smpDat=%p cRate=%f cVolL=%f cVolR=%f cOff=%f smpOff=%u/%u\n", smpDat, cRate, cVolL, cVolR, cOff, smpOff, current_sample_len);
 
       sF32 smpL;
       sF32 smpLn;
       sF32 smpR;
       sF32 smpRn;
 
-      ////printf("xxx smpL=%f cVolL=%f smpFrac=%f fadeVol=%f smpDat=%p zero=%p\n", smpL, cVolL, smpFrac, fadeVol, smpDat, zero_samples);
+      // Dyac_host_log2("smpL=%f cVolL=%f smpFrac=%f fadeVol=%f smpDat=%p zero=%p\n", smpL, cVolL, smpFrac, fadeVol, smpDat, zero_samples);
 
       if(STSAMPLE_INTERPOL_LINEAR == interpolType)
       {
@@ -10542,7 +10542,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                          );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos4s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
+               //    Dyac_host_log2("lanczos4s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
                smpL += inSmpL * t;
                smpR += inSmpR * t;
                xf += xfStep;
@@ -10554,7 +10554,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                smpR = BitReduce(smpR, sample->br_preamp, br_mask);
             }
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos4s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos4s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
          }
          else
          {
@@ -10575,7 +10575,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                         );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos4m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
+               //    Dyac_host_log2("lanczos4m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
                smpL += inSmp * t;
                xf += xfStep;
                xi++;
@@ -10586,7 +10586,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             }
             smpR = smpL; // mono to stereo
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos4m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos4m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
          }
 #undef TSZ
 #undef TBL
@@ -10622,7 +10622,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                          );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos8s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
+               //    Dyac_host_log2("lanczos8s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
                smpL += inSmpL * t;
                smpR += inSmpR * t;
                xf += xfStep;
@@ -10634,7 +10634,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                smpR = BitReduce(smpR, sample->br_preamp, br_mask);
             }
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos8s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos8s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
          }
          else
          {
@@ -10655,7 +10655,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                         );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos8m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
+               //    Dyac_host_log2("lanczos8m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
                smpL += inSmp * t;
                xf += xfStep;
                xi++;
@@ -10666,7 +10666,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             }
             smpR = smpL; // mono to stereo
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos8m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos8m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
          }
 #undef TSZ
 #undef TBL
@@ -10702,7 +10702,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                          );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos16s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
+               //    Dyac_host_log2("lanczos16s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
                smpL += inSmpL * t;
                smpR += inSmpR * t;
                xf += xfStep;
@@ -10714,7 +10714,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                smpR = BitReduce(smpR, sample->br_preamp, br_mask);
             }
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos16s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos16s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
          }
          else
          {
@@ -10735,7 +10735,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                         );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos16m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
+               //    Dyac_host_log2("lanczos16m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
                smpL += inSmp * t;
                xf += xfStep;
                xi++;
@@ -10746,7 +10746,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             }
             smpR = smpL; // mono to stereo
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos16m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos16m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
          }
 #undef TSZ
 #undef TBL
@@ -10782,7 +10782,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                          );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos32s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
+               //    Dyac_host_log2("lanczos32s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
                smpL += inSmpL * t;
                smpR += inSmpR * t;
                xf += xfStep;
@@ -10794,7 +10794,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                smpR = BitReduce(smpR, sample->br_preamp, br_mask);
             }
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos32s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos32s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
          }
          else
          {
@@ -10815,7 +10815,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                         );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos32m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
+               //    Dyac_host_log2("lanczos32m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
                smpL += inSmp * t;
                xf += xfStep;
                xi++;
@@ -10826,7 +10826,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             }
             smpR = smpL; // mono to stereo
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos32m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos32m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
          }
 #undef TSZ
 #undef TBL
@@ -10862,7 +10862,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                          );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos32s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
+               //    Dyac_host_log2("lanczos32s: inSmp[%d]=(%f; %f), TBL[%u]=%f\n", xi, inSmpL, inSmpR, xf, t);
                smpL += inSmpL * t;
                smpR += inSmpR * t;
                xf += xfStep;
@@ -10874,7 +10874,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                smpR = BitReduce(smpR, sample->br_preamp, br_mask);
             }
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos32s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos32s: smpL=%f smpR=%f xfStep=%u xo=%d xi=%d\n", smpL, smpR, xfStep, xo, xi);
          }
          else
          {
@@ -10895,7 +10895,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                                         );
                sF32 t = TBL[xf];
                // if(0 == (xxx & 4095))
-               //    Dyac_host_printf("xxx lanczos32m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
+               //    Dyac_host_log2("lanczos32m: inSmp[%d]=%f, TBL[%u]=%f\n", xi, inSmp, xf, t);
                smpL += inSmp * t;
                xf += xfStep;
                xi++;
@@ -10906,7 +10906,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             }
             smpR = smpL; // mono to stereo
             // if(0 == (++xxx & 4095))
-            //    Dyac_host_printf("xxx lanczos32m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
+            //    Dyac_host_log2("lanczos32m: smp=%f xfStep=%u xo=%d xi=%d\n", smpL, xfStep, xo, xi);
          }
 #undef TSZ
 #undef TBL
@@ -10970,7 +10970,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
          {
             if(amt <= (1.0f / 64.0f))
             {
-               // yac_host->printf("xxx delay handleEndOfLoop. fade amt=%f cOff=%f fetchOff=%f current_sample_len=%u fdNum=%u\n", amt, cOff, fetchOff, current_sample_len, startEndFadeNumFrames);
+               // Dyac_host_log2("delay handleEndOfLoop. fade amt=%f cOff=%f fetchOff=%f current_sample_len=%u fdNum=%u\n", amt, cOff, fetchOff, current_sample_len, startEndFadeNumFrames);
 
                b_queued_delayed_loop = YAC_FALSE;
 
@@ -10996,7 +10996,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                   fetchCycleOff = current_sample_len;
                startEndFadeNumFrames = sUI(sample->startend_fade_num_frames * mod_cyclelen * sample_player->mod_cyclelen * mmdst_cyclelen * cur_cyclelen_eol);
 
-               // yac_host->printf("xxx 2 delay handleEndOfLoop. fade amt=%f cOff=%f fetchOff=%f current_sample_len=%u fdNum=%u\n", amt, cOff, fetchOff, current_sample_len, startEndFadeNumFrames);
+               // Dyac_host_log2("2 delay handleEndOfLoop. fade amt=%f cOff=%f fetchOff=%f current_sample_len=%u fdNum=%u\n", amt, cOff, fetchOff, current_sample_len, startEndFadeNumFrames);
 
             }
          }
@@ -11061,7 +11061,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             sUI algInt = sample->plugin_alg_int + YAC_FALSE/*bMonoIn*/;
             // // static int xxx = 0;
             // // if(0 == (xxx++ & 1023))
-            // //    Dyac_host_printf("xxx algInt=%u\n", algInt);
+            // //    Dyac_host_log2("algInt=%u\n", algInt);
             if(algInt < (sizeof(process_algint_tbl)/sizeof(stsamplevoice_process_alg_fxn_t)))
                (*this.*process_algint_tbl[algInt])();
             else
@@ -11188,17 +11188,17 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
          if(sample->b_timedloop)
          {
             samples_until_end_of_loopstep--;
-            ////printf("xxx cOff=%d csl=%d samples_until_end_of_loopstep=%d\n", (sSI)cOff, current_sample_len, samples_until_end_of_loopstep);
+            // Dyac_host_log2("cOff=%d csl=%d samples_until_end_of_loopstep=%d\n", (sSI)cOff, current_sample_len, samples_until_end_of_loopstep);
 
 //             {
 //                sUI smpUntilZero = ((current_sample_len - ((sUI)cOff)) / cRate);
-//                printf("xxx 1 smpUntilZero=%d\n", smpUntilZero);
+//                Dyac_host_log2("1 smpUntilZero=%d\n", smpUntilZero);
 //             }
 
             if((samples_until_end_of_loopstep <= 0) || (-1 != mod_jumptoloop))
             {
                // Timeout, start new loop
-               // Dyac_host_printf("xxx start new loop\n");
+               // Dyac_host_log2("start new loop\n");
                if(sample->b_jumptoloop_immediately)
                {
                   if(!handleEndOfLoop(&cOff,
@@ -11235,7 +11235,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                      }
                   }
                }
-               ///printf("xxx untilend=%d\n", samples_until_end_of_loopstep);
+               // Dyac_host_log2("untilend=%d\n", samples_until_end_of_loopstep);
 
                fetchCycleOff = (mmdst_cyclelen_sampleoff * current_sample_len);
                if(fetchCycleOff < 0.0)
@@ -11246,7 +11246,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             }
             else if(samples_until_end_of_loopstep == VOLRAMP_NUMSTEPS)
             {
-               /////printf("xxx b_timedloop_fade=%d b_fading_out=%d cd=%d\n", sample->b_timedloop_fade, b_fading_out, fadeout_countdown);
+               // Dyac_host_log2("b_timedloop_fade=%d b_fading_out=%d cd=%d\n", sample->b_timedloop_fade, b_fading_out, fadeout_countdown);
                if(sample->b_timedloop_fade)
                {
                   // start fadeout because of destsample boundary
@@ -11265,14 +11265,14 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                   if(!b_fading_out)
                   {
                      sUI smpUntilZero = (sUI) ((current_sample_len - ((sUI)cOff)) / cRate);
-                     //printf("xxx smpUntilZero=%d\n", smpUntilZero);
+                     // Dyac_host_log2("smpUntilZero=%d\n", smpUntilZero);
                      if( smpUntilZero <= VOLRAMP_NUMSTEPS )
                      {
                         // Fade sample out before auto-inserting silence
                         b_fading_out = 1;
                         fadeout_countdown = smpUntilZero;
                         fadein_countdown = -1;
-                        //printf("xxx fadeout countdown=%d\n", fadeout_countdown);
+                        // Dyac_host_log2("fadeout countdown=%d\n", fadeout_countdown);
                      }
                   }
                }
@@ -11283,10 +11283,10 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             {
                if(sample->b_oneshot_loopstep)
                {
-                  //printf("xxx start zero fadeout_countdown=%d\n", fadeout_countdown);
+                  // Dyac_host_log2("start zero fadeout_countdown=%d\n", fadeout_countdown);
                   b_zero = 1;
                   smpDat = zero_samples;
-                  ////printf("xxx zero smpDat=%p\n", smpDat);
+                  // Dyac_host_log2("zero smpDat=%p\n", smpDat);
                   current_sample_len = NUM_ZERO_SAMPLES;
                   cOff = 0.0f;
                }
@@ -11372,7 +11372,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
    stat_opt_generic += _fragSize;
 #endif
 
-   // Dyac_host_printf("xxx voice renderFragmentGeneric LEAVE\n");
+   // Dyac_host_log2("voice renderFragmentGeneric LEAVE\n");
 
    return _fragSize;
 }
@@ -11390,9 +11390,9 @@ sUI StSampleVoice::renderFragmentOptVoicePluginOsc(sF32 *&    buf,
    // (note) unfortunately the CPU savings are rather minimal (compared to renderFragmentGeneric()). interesting.
 
    // v1: fixed 1*2*3*4 algorithm
-   // Dyac_host_printf("xxx renderFragmentOptVoicePluginOsc: fragSize=%u\n", _fragSize);
+   // Dyac_host_log2("renderFragmentOptVoicePluginOsc: fragSize=%u\n", _fragSize);
 
-   // yac_host->printf("xxx VB render_buf_sample_offset=%u numFrames=%u\n", render_buf_sample_offset, _fragSize);
+   // Dyac_host_log2("VB render_buf_sample_offset=%u numFrames=%u\n", render_buf_sample_offset, _fragSize);
    if(0u != sample->plugin_mask_vb)
       processPluginsVB(_fragSize/*numFrames*/);
 
@@ -11406,7 +11406,7 @@ sUI StSampleVoice::renderFragmentOptVoicePluginOsc(sF32 *&    buf,
       if(sample->plugin_mask_def & pluginBit)
       {
          st_plugin_cache_entry_t *pce = plugin_cache_entries[pluginIdx];
-         // Dyac_host_printf("xxx processPlugins: pluginIdx=%u pce=%p pce->voice=%p\n", pluginIdx, pce, pce->voice);
+         // Dyac_host_log2("processPlugins: pluginIdx=%u pce=%p pce->voice=%p\n", pluginIdx, pce, pce->voice);
          // // if(pce->voice->info->flags & ST_PLUGIN_FLAG_FX)
          {
             // if(sample->plugins[pluginIdx].b_pre_filter == _bPreFilter)
@@ -11450,7 +11450,7 @@ sUI StSampleVoice::renderFragmentOptVoicePluginOsc(sF32 *&    buf,
                else
                {
                   pce->voice->voice_bus_read_offset = render_buf_sample_offset;
-                  // yac_host->printf("xxx DEF render_buf_sample_offset=%u numFrames=%u\n", render_buf_sample_offset, _fragSize);
+                  // Dyac_host_log2("DEF render_buf_sample_offset=%u numFrames=%u\n", render_buf_sample_offset, _fragSize);
                   pce->voice->info->process_replace(pce->voice,
                                                     YAC_FALSE/*bMonoIn*/,
                                                     pluginBuf,
@@ -11537,7 +11537,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
    // No timestretching, return number of samples left (>0 if voice stops, for example)
    //
    ////printf("renderblocknormal\n");
-   // Dyac_host_printf("xxx inputsOrNull=%p\n", _inputsOrNull);
+   // Dyac_host_log2("inputsOrNull=%p\n", _inputsOrNull);
 
    sF32 *bufStart = buf;
    sUI blkSzStart = blkSz;
@@ -11560,7 +11560,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
    if(mmdst.note_2 > 0.0f)
    {
       sF32 hz2 = noteToFreq(mmdst.note_2*127.0f + mmdst.freq_2) - noteToFreq(5.0f*12.0f/*C-5*/);
-      // Dyac_host_printf("xxx mmdst.note_2*127.0f=%f mmdst.freq_2=%f hz2=%f\n", mmdst.note_2*127.0f, mmdst.freq_2, hz2);
+      // Dyac_host_log2("mmdst.note_2*127.0f=%f mmdst.freq_2=%f hz2=%f\n", mmdst.note_2*127.0f, mmdst.freq_2, hz2);
       cNoteHz += hz2;
       nNoteHz += hz2;
    }
@@ -11571,7 +11571,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
       nNoteHz += hz2;
    }
 
-   // Dyac_host_printf("xxx cFreq=%f cNoteHz=%f nFreq=%f nNoteHz=%f\n", current_freq, cNoteHz, next_freq, nNoteHz);
+   // Dyac_host_log2("cFreq=%f cNoteHz=%f nFreq=%f nNoteHz=%f\n", current_freq, cNoteHz, next_freq, nNoteHz);
 
    if(mmdst_sync_speed > 0.0f)
    {
@@ -11610,7 +11610,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
 #if 0
       static int xxxPlayPos = 0;
       if(0 == (xxxPlayPos++&255))
-         Dyac_host_printf("xxx play_offset_orig_speed=%f play_offset_actual=%f ratio=%f f=%f\n", play_offset_orig_speed, play_offset_actual, r, f);
+         Dyac_host_log2("play_offset_orig_speed=%f play_offset_actual=%f ratio=%f f=%f\n", play_offset_orig_speed, play_offset_actual, r, f);
 #endif
    }
 
@@ -11644,7 +11644,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
 
    if(bDebug)
    {
-      Dyac_host_printf("xxx cRate=%f sRate=%f\n", cRate, sRate);
+      Dyac_host_log2("cRate=%f sRate=%f\n", cRate, sRate);
    }
 
 #ifndef TKSAMPLER_SKIP_LIVEREC
@@ -11709,9 +11709,9 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
                if(bDebug)
                {
 #ifndef TKSAMPLER_SKIP_LIVEREC
-                  Dyac_host_printf("xxx cFreq=%f lrPitchFac=%f cNoteHz=%f cRate=%f invRate=%f cRateOct=%f ai_fc=%f\n", current_freq, liverec_osc_pitch_factor, cNoteHz, cRate, invRate, cRateOct, ai_fc);
+                  Dyac_host_log2("cFreq=%f lrPitchFac=%f cNoteHz=%f cRate=%f invRate=%f cRateOct=%f ai_fc=%f\n", current_freq, liverec_osc_pitch_factor, cNoteHz, cRate, invRate, cRateOct, ai_fc);
 #else
-                  Dyac_host_printf("xxx cFreq=%f cNoteHz=%f cRate=%f invRate=%f cRateOct=%f ai_fc=%f\n", current_freq, cNoteHz, cRate, invRate, cRateOct, ai_fc);
+                  Dyac_host_log2("cFreq=%f cNoteHz=%f cRate=%f invRate=%f cRateOct=%f ai_fc=%f\n", current_freq, cNoteHz, cRate, invRate, cRateOct, ai_fc);
 #endif // TKSAMPLER_SKIP_LIVEREC
                }
             }
@@ -11720,9 +11720,9 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
                if(bDebug)
                {
 #ifndef TKSAMPLER_SKIP_LIVEREC
-                  Dyac_host_printf("xxx cFreq=%f lrPitchFac=%f cNoteHz=%f cRate=%f\n", current_freq, liverec_osc_pitch_factor, cNoteHz, cRate);
+                  Dyac_host_log2("cFreq=%f lrPitchFac=%f cNoteHz=%f cRate=%f\n", current_freq, liverec_osc_pitch_factor, cNoteHz, cRate);
 #else
-                  Dyac_host_printf("xxx cFreq=%f cNoteHz=%f cRate=%f\n", current_freq, cNoteHz, cRate);
+                  Dyac_host_log2("cFreq=%f cNoteHz=%f cRate=%f\n", current_freq, cNoteHz, cRate);
 #endif // TKSAMPLER_SKIP_LIVEREC
                }
             }
@@ -11781,7 +11781,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
                                                      , inputs
 #endif // TKSAMPLER_SKIP_LIVEREC
                                                      );
-            // Dyac_host_printf("xxx opt: numDone=%d genSizeHint=%d blkSize=%d cVol=(%f; %f) b_playing=%d\n", numDone, genSizeHint, blkSz, cVolL, cVolR, b_playing);
+            // Dyac_host_log2("opt: numDone=%d genSizeHint=%d blkSize=%d cVol=(%f; %f) b_playing=%d\n", numDone, genSizeHint, blkSz, cVolL, cVolR, b_playing);
 
             play_offset_actual += cRate * blkSz;
          }
@@ -11805,12 +11805,12 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
                                                , inputs
 #endif // TKSAMPLER_SKIP_LIVEREC
                                                );
-               ////printf("xxx gen: numDone=%d genSizeHint=%d blkSize=%d b_playing=%d\n", numDone, genSizeHint, blkSz, b_playing);
+               // Dyac_host_log2("gen: numDone=%d genSizeHint=%d blkSize=%d b_playing=%d\n", numDone, genSizeHint, blkSz, b_playing);
             }
             else
             {
                // voice stopped playing in optimized loop
-               ////printf("xxx voice stopped in opt. loop\n");
+               // Dyac_host_log2("voice stopped in opt. loop\n");
                return blkSz;
             }
          }
@@ -11825,7 +11825,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
 //          {
 //             last_sample_l = buf[-2];
 //             last_sample_r = buf[-1];
-//             ////printf("xxx renderBlockNormal: voice stopped, lastSample=(%f; %f)\n", last_sample_l, last_sample_r);
+//             // Dyac_host_log2("renderBlockNormal: voice stopped, lastSample=(%f; %f)\n", last_sample_l, last_sample_r);
 //          }
 // //          else
 // //          {
@@ -11842,7 +11842,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
 //          {
 //             last_sample_l = buf[-2];
 //             last_sample_r = buf[-1];
-//             ////printf("xxx renderBlockNormal: numDone=%u lastSample=(%f; %f)\n", numDone, last_sample_l, last_sample_r);
+//             // Dyac_host_log2("renderBlockNormal: numDone=%u lastSample=(%f; %f)\n", numDone, last_sample_l, last_sample_r);
 //          }
 //          else
 //          {
@@ -11867,7 +11867,7 @@ void StSampleVoice::adjustPlayOffsetToNextZeroCrossing(const sF32 *_smpDat) {
       const sUI offMax = sMIN(current_sample_len, 512u) + curOff;
       sF32 c = _smpDat[curOff];
       sBool bZC = Dfltzero(c);
-      // Dyac_host_printf("xxx adjustPlayOffsetToNextZeroCrossing: curOff=%u bZC=%d\n", curOff, bZC);
+      // Dyac_host_log2("adjustPlayOffsetToNextZeroCrossing: curOff=%u bZC=%d\n", curOff, bZC);
       if(!bZC)
       {
          sF32 l;
@@ -11878,7 +11878,7 @@ void StSampleVoice::adjustPlayOffsetToNextZeroCrossing(const sF32 *_smpDat) {
                ((l >= 0.0f) && (c <= 0.0f)) ||
                ((l <= 0.0f) && (c >= 0.0f))
                ;
-            // Dyac_host_printf("xxx adjustPlayOffsetToNextZeroCrossing: bZC2=%d l=%f c=%f\n", bZC, l, c);
+            // Dyac_host_log2("adjustPlayOffsetToNextZeroCrossing: bZC2=%d l=%f c=%f\n", bZC, l, c);
          }
          if(!bZC)
          {
@@ -11888,7 +11888,7 @@ void StSampleVoice::adjustPlayOffsetToNextZeroCrossing(const sF32 *_smpDat) {
             {
                l = c;
                c = _smpDat[off];
-               // Dyac_host_printf("xxx adjustPlayOffsetToNextZeroCrossing: off=%u l=%f c=%f\n", off, l, c);
+               // Dyac_host_log2("adjustPlayOffsetToNextZeroCrossing: off=%u l=%f c=%f\n", off, l, c);
                if(Dfltzero(c) ||
                   ((l >= 0.0f) && (c <= 0.0f)) ||
                   ((l <= 0.0f) && (c >= 0.0f))
@@ -11914,7 +11914,7 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
 #endif // TKSAMPLER_SKIP_LIVEREC
                                ) {
 
-    // Dyac_host_printf("xxx voice.renderBlock ENTER\n");
+    // Dyac_host_log2("voice.renderBlock ENTER\n");
 
    // return number of samples that have NOT been processed (e.g. voice stops)
 
@@ -11936,8 +11936,8 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
    if(0u == sample->waveform->sample_data->num_elements)
       return 0u;  // data deleted in editor
 
-   ////printf("xxx renderBlock: this=%p blkSz=%d a=%f b=%f cVol=%f nVol=%f\n", this, blkSz, a,b,cVol,nVol);
-   ////printf("xxx renderBlock: cVol=%f nVol=%f current_vol=%f next_vol=%f volScale=%f\n", cVol,nVol, current_vol, next_vol, _volScale);
+   // Dyac_host_log2("renderBlock: this=%p blkSz=%d a=%f b=%f cVol=%f nVol=%f\n", this, blkSz, a,b,cVol,nVol);
+   // Dyac_host_log2("renderBlock: cVol=%f nVol=%f current_vol=%f next_vol=%f volScale=%f\n", cVol,nVol, current_vol, next_vol, _volScale);
 
    // Lerp volume
    sF32 aVol = cVol + (nVol - cVol) * a;
@@ -11947,7 +11947,7 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
    sF32 aPan = current_pan + (next_pan - current_pan) * a;
    sF32 bPan = current_pan + (next_pan - current_pan) * b;
 
-   // Dyac_host_printf("xxx aVol=%f aPan=%f bPan=%f\n", aVol, aPan, bPan);
+   // Dyac_host_log2("aVol=%f aPan=%f bPan=%f\n", aVol, aPan, bPan);
 
    // Hotfix for clicking samples when pan=1.0
    //  (todo) investigate actual root cause
@@ -11978,7 +11978,7 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
    bVolL *= bVol;
    bVolR *= bVol;
 
-   // Dyac_host_printf("xxx cVol=(%f; %f) bVol=(%f; %f)\n", cVolL, cVolR, bVolL, bVolR);
+   // Dyac_host_log2("cVol=(%f; %f) bVol=(%f; %f)\n", cVolL, cVolR, bVolL, bVolR);
 #endif
 
    // Calc volume delta
@@ -11998,7 +11998,7 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
 
    calcCurrentOffset();
 
-   // Dyac_host_printf("xxx 1 current_sample_offset=%u current_orig_sample_len=%u current_sample_len=%u\n", current_sample_offset, current_orig_sample_len, current_sample_len);
+   // Dyac_host_log2("1 current_sample_offset=%u current_orig_sample_len=%u current_sample_len=%u\n", current_sample_offset, current_orig_sample_len, current_sample_len);
 
    sF32 *smpDat;
 #ifndef TKSAMPLER_SKIP_LIVEREC
@@ -12023,14 +12023,14 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
                  );
    }
 
-   // Dyac_host_printf("xxx 2 current_sample_offset=%u current_sample_len=%u\n", current_sample_offset, current_sample_len);
+   // Dyac_host_log2("2 current_sample_offset=%u current_sample_len=%u\n", current_sample_offset, current_sample_len);
 
 #if 0
    {
       static int xxx = 0;
       if(0 == (++xxx & 127))
       {
-         Dyac_host_printf("xxx renderBlock: current_play_offset=%f\n", current_play_offset);
+         Dyac_host_log2("renderBlock: current_play_offset=%f\n", current_play_offset);
       }
    }
 #endif
@@ -12039,7 +12039,7 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
    sUI blkLeft;
 
 
-   // Dyac_host_printf("xxx renderBlock: cVolL=%f sVolL=%f\n", cVolL, sVolL);
+   // Dyac_host_log2("renderBlock: cVolL=%f sVolL=%f\n", cVolL, sVolL);
 
 #ifndef TKSAMPLER_SKIP_WAVETABLE
    if(sample->b_timestretch)
@@ -12060,7 +12060,7 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
       else
 #endif // TKSAMPLER_SKIP_ADDITIVE
       {
-         // Dyac_host_printf("xxx call renderBlockTimestretch a=%f b=%f cVol=(%f; %f) sVol=(%f; %f)\n", a, b, cVolL, cVolR, sVolL, sVolR);
+         // Dyac_host_log2("call renderBlockTimestretch a=%f b=%f cVol=(%f; %f) sVol=(%f; %f)\n", a, b, cVolL, cVolR, sVolL, sVolR);
          renderBlockTimestretch(buf, blkSz, smpDat,
 #ifndef TKSAMPLER_SKIP_LIVEREC
                                 smpDatLRX,
@@ -12080,12 +12080,12 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
       if(sample->b_initial_sampleoffset_zc && 0.0 == play_offset_actual && b_allow_smpoff)
       {
          // Adjust current_play_offset(0) to next zero crossing
-         // Dyac_host_printf("xxx voice first block  current_sample_offset=%u current_sample_len=%u current_play_offset=%f\n", current_sample_offset, current_sample_len, current_play_offset);
+         // Dyac_host_log2("voice first block  current_sample_offset=%u current_sample_len=%u current_play_offset=%f\n", current_sample_offset, current_sample_len, current_play_offset);
          adjustPlayOffsetToNextZeroCrossing(smpDat);
       }
 #endif // !TKSAMPLER_PLUGINS_ONLY
 
-      // Dyac_host_printf("xxx voice renderBlockNormal 1\n");
+      // Dyac_host_log2("voice renderBlockNormal 1\n");
       blkLeft = renderBlockNormal(buf, blkSz, smpDat,
 #ifndef TKSAMPLER_SKIP_LIVEREC
                                   smpDatLRX,
@@ -12095,7 +12095,7 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
                                   , _inputsOrNull
 #endif // TKSAMPLER_SKIP_LIVEREC
                                   );
-      // Dyac_host_printf("xxx voice renderBlockNormal 2\n");
+      // Dyac_host_log2("voice renderBlockNormal 2\n");
    } // else if b_timestrech
 
    play_offset_orig_speed += (sF64(blkSz) * noteToSampleRate(12*5/*C-5*/ + sample->transpose + ((NULL != sample->parent_samplebank) ? sample->parent_samplebank->transpose : 0.0f)));
@@ -12113,7 +12113,7 @@ void StSampleVoice::liveRecCopyToOverride(sF32 *_smpDatBase, sUI _waveOff) {
       // (note) liverec_queued_override_loop_offset/len is updated each time new sample frames have been added to the ring buffer
       if( (b_override_smpdat_copied && (sample->liverec_osc_fade_amt < 0.9999f)) || sample->keepInitialOscCopyOverrideBuffer())
       {
-         // Dyac_host_printf("xxx call liveRecFadeRingToOverride\n");
+         // Dyac_host_log2("call liveRecFadeRingToOverride\n");
          sample->liveRecFadeRingToOverride(override_smpdat,
                                            _waveOff,
                                            // // liverec_copy_loop_offset,
@@ -12125,7 +12125,7 @@ void StSampleVoice::liveRecCopyToOverride(sF32 *_smpDatBase, sUI _waveOff) {
       }
       else
       {
-         // Dyac_host_printf("xxx call liveRecCopyRingToOverride\n");
+         // Dyac_host_log2("call liveRecCopyRingToOverride\n");
          sample->liveRecCopyRingToOverride(override_smpdat,
                                            _waveOff,
                                            // // liverec_copy_loop_offset,
@@ -12147,7 +12147,7 @@ void StSampleVoice::liveRecCopyToOverride(sF32 *_smpDatBase, sUI _waveOff) {
 #endif
    }
 
-   // Dyac_host_printf("xxx liverec copy from off=%u waveOff=%u num=%u #ch=%u\n", liverec_copy_loop_offset, waveOff, liverec_copy_loop_len, numCh);
+   // Dyac_host_log2("liverec copy from off=%u waveOff=%u num=%u #ch=%u\n", liverec_copy_loop_offset, waveOff, liverec_copy_loop_len, numCh);
 }
 #endif // TKSAMPLER_SKIP_LIVEREC
 
@@ -12173,7 +12173,7 @@ void StSampleVoice::liveRecResampleToOverride(sF32 *_smpDatBase, sUI _waveOff) {
       else
       {
          // Copy to implicit dstOffset=0
-         // Dyac_host_printf("xxx call liveRecCopyRingToOverride 2\n");
+         // Dyac_host_log2("call liveRecCopyRingToOverride 2\n");
          sample->liveRecCopyRingToOverride(override_smpdat,
                                            _waveOff,
                                            // // liverec_copy_loop_offset,  // src
@@ -12195,7 +12195,7 @@ void StSampleVoice::liveRecResampleToOverride(sF32 *_smpDatBase, sUI _waveOff) {
 #endif
    }
 
-   // Dyac_host_printf("xxx liverec copy from off=%u waveOff=%u num=%u #ch=%u\n", liverec_copy_loop_offset, waveOff, liverec_copy_loop_len, numCh);
+   // Dyac_host_log2("liverec copy from off=%u waveOff=%u num=%u #ch=%u\n", liverec_copy_loop_offset, waveOff, liverec_copy_loop_len, numCh);
 }
 #endif // TKSAMPLER_SKIP_LIVEREC
 
@@ -12221,7 +12221,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
 #if 0
    static int xxx = 0;
    if(0 == (++xxx & 2047))
-      Dyac_host_printf("xxx _curSampleOffset=%u _curSampleLen=%u liveRecOff=%d liveRecLen=%d\n", _curSampleOffset, _curSampleLen, sample->liverec_override_loop_offset, sample->liverec_override_loop_len);
+      Dyac_host_log2("_curSampleOffset=%u _curSampleLen=%u liveRecOff=%d liveRecLen=%d\n", _curSampleOffset, _curSampleLen, sample->liverec_override_loop_offset, sample->liverec_override_loop_len);
 #endif
 
 #ifndef TKSAMPLER_SKIP_LIVEREC
@@ -12229,7 +12229,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
    {
       if(sample->b_liverec_copy && (STSAMPLE_LIVEREC_OSC_MODE_OFF == sample->liverec_osc_mode))
       {
-         // Dyac_host_printf("xxx override_smpdat_sz=%u\n", override_smpdat_sz);
+         // Dyac_host_log2("override_smpdat_sz=%u\n", override_smpdat_sz);
          if((NULL != override_smpdat) && (override_smpdat_sz >= waveNumFrames))
          {
             // Use current sample front buffer
@@ -12260,7 +12260,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
                }
                else if(sample->b_liverec_doublebuffer_xfade)
                   waveOffNext = sSI(waveNumFrames);
-               // Dyac_host_printf("xxx calcSmpDat: waveOff=%u\n", waveOff);
+               // Dyac_host_log2("calcSmpDat: waveOff=%u\n", waveOff);
             }
             else
             {
@@ -12277,7 +12277,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
             }
             if(NULL != override_smpdat)
             {
-               // Dyac_host_printf("xxx b_override_smpdat_copied=%d\n", b_override_smpdat_copied);
+               // Dyac_host_log2("b_override_smpdat_copied=%d\n", b_override_smpdat_copied);
                if(!b_override_smpdat_copied)
                {
                   if(_curSampleLen > STSAMPLEVOICE_OVERRIDE_SMPDAT_SZ)
@@ -12300,7 +12300,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
                }
 
                smpDatBase = override_smpdat;
-               // Dyac_host_printf("xxx override smpDatBase to %p\n", override_smpdat);
+               // Dyac_host_log2("override smpDatBase to %p\n", override_smpdat);
 
                waveNumFrames = STSAMPLEVOICE_OVERRIDE_SMPDAT_SZ;
                waveOff = 0u;
@@ -12331,7 +12331,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
       }
       current_smpdat_shift = (sSI) (smpLeft * modSh);
       smpShift += current_smpdat_shift;
-      ////printf("xxx calcSmpDat: modSh=%f\n", modSh);
+      // Dyac_host_log2("calcSmpDat: modSh=%f\n", modSh);
    }
    if(smpShift < 0)
    {
@@ -12421,9 +12421,9 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
       static int xxx = 0;
       if(0 == (++xxx & 127))
       {
-         Dyac_host_printf("xxx calcSmpDat: b_used=%d smpOff=%u smpShift=%u ui_last_played_offset=%f\n", b_used, current_sample_offset, smpShift, sample->waveform->ui_last_played_offset);
+         Dyac_host_log2("calcSmpDat: b_used=%d smpOff=%u smpShift=%u ui_last_played_offset=%f\n", b_used, current_sample_offset, smpShift, sample->waveform->ui_last_played_offset);
 
-         Dyac_host_printf("xxx set smpDat=%p smpShift=%d csoff=%d shift=%f spshift=%f\n", smpDat, smpShift, current_sample_offset, mod_sampleshift, sample_player->mod_sampleshift);
+         Dyac_host_log2("set smpDat=%p smpShift=%d csoff=%d shift=%f spshift=%f\n", smpDat, smpShift, current_sample_offset, mod_sampleshift, sample_player->mod_sampleshift);
       }
    }
 #endif
@@ -12439,7 +12439,7 @@ sUI StSampleVoice::handleNextBlock(void) {
       current_block_offset = 0u;
       blkSz = current_block_size;
 
-      ////Dyac_host_printf("xxx StSampleVoice::render: next block size=%u\n", blkSz);
+      // Dyac_host_log2("StSampleVoice::render: next block size=%u\n", blkSz);
 
       // Determine new "next_" values (envelopes, modulation, zones)
       calcNextBlockState(YAC_TRUE/*bNext*/);
@@ -12460,7 +12460,7 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
 #endif // TKSAMPLER_SKIP_LIVEREC
                               ) {
 
-   // Dyac_host_printf("xxx StSampleVoice::_render: b_playing=%i anticlick_fadeout_countdown=%u volScale=%f\n", b_playing, anticlick_fadeout_countdown,_volScale);
+   // Dyac_host_log2("StSampleVoice::_render: b_playing=%i anticlick_fadeout_countdown=%u volScale=%f\n", b_playing, anticlick_fadeout_countdown,_volScale);
 
    // "add" to stereo buffer
    if(YAC_BCHK(_buf, YAC_CLID_FLOATARRAY))
@@ -12470,11 +12470,11 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
       sF32 *buf = (sF32*) fa->yacArrayGetPointer();
       sF32 *dbgBufStart = buf;
       sUI dbgNumFrames  = numFrames;
-      // Dyac_host_printf("xxx StSampleVoice::_render: numFrames=%u\n", numFrames);
+      // Dyac_host_log2("StSampleVoice::_render: numFrames=%u\n", numFrames);
 
       if(b_playing)
       {
-         // Dyac_host_printf("xxx render() debug 1\n");
+         // Dyac_host_log2("render() debug 1\n");
 
          render_buf_sample_offset = 0u;
 
@@ -12485,7 +12485,7 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
             for(sUI i = 0u; i < num_layers; i++)
             {
                ::memset((void*)voice_bus_buffers[i], 0, sizeof(sF32) * STSAMPLEVOICE_MAX_VOICE_BUS_FRAMES * 2u);
-               // Dyac_host_printf("xxx init voice_bus_buffers_offset[%u]=%p\n", i, voice_bus_buffers_offset[i]);
+               // Dyac_host_log2("init voice_bus_buffers_offset[%u]=%p\n", i, voice_bus_buffers_offset[i]);
             }
          }
 
@@ -12520,11 +12520,11 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
          {
             sUI blkSz;
 
-            ////Dyac_host_printf("xxx samplevoice: numFrames=%u float_block_size=%f\n", numFrames, float_block_size);
+            // Dyac_host_log2("samplevoice: numFrames=%u float_block_size=%f\n", numFrames, float_block_size);
 
             if(current_delay_countdown > 0)
             {
-               ////printf("xxx StSampleVoice::render: current_delay_countdown=%d\n", current_delay_countdown);
+               // Dyac_host_log2("StSampleVoice::render: current_delay_countdown=%d\n", current_delay_countdown);
 
                blkSz = current_delay_countdown;
                if(blkSz > numFrames)
@@ -12586,13 +12586,13 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
 
                if(b_playing)
                {
-                  // Dyac_host_printf("xxx voice renderBlock 1\n");
+                  // Dyac_host_log2("voice renderBlock 1\n");
                   blkSz = blkSz - renderBlock(buf, blkSz, a, b, _volScale
 #ifndef TKSAMPLER_SKIP_LIVEREC
                                               , _inputsOrNull
 #endif // TKSAMPLER_SKIP_LIVEREC
                                               );
-                  // Dyac_host_printf("xxx voice renderBlock 2\n");
+                  // Dyac_host_log2("voice renderBlock 2\n");
                }
                else
                {
@@ -12600,7 +12600,7 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
                }
             }
 
-            // Dyac_host_printf("xxx render() debug 2\n");
+            // Dyac_host_log2("render() debug 2\n");
 
             current_block_offset     += blkSz;
             numFrames                -= blkSz;
@@ -12640,9 +12640,9 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
             sUI k = 0;
             sUI l = (blkSz < anticlick_fadeout_countdown) ? blkSz : anticlick_fadeout_countdown;
 
-            //Dyac_host_printf("xxx anticlick_fadeout_countdown=%u, numFrames=%u l=%u\n", anticlick_fadeout_countdown, numFrames, l);
+            // Dyac_host_log2("anticlick_fadeout_countdown=%u, numFrames=%u l=%u\n", anticlick_fadeout_countdown, numFrames, l);
 
-            ////Dyac_host_printf("xxx anticlick_fadeout_countdown=%u, bufOff=%u numFrames=%u l=%u\n", anticlick_fadeout_countdown, (sUI)(buf-dbgBufStart), numFrames, l);
+            // Dyac_host_log2("anticlick_fadeout_countdown=%u, bufOff=%u numFrames=%u l=%u\n", anticlick_fadeout_countdown, (sUI)(buf-dbgBufStart), numFrames, l);
 //          for(i=0; i<dbgNumSamples; i++)
 //          {
 //             printf("%f, ", dbgBufStart[i*2+0]);
@@ -12652,17 +12652,17 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
             for(i=0; i<l; i++)
             {
                sF32 f = anticlick_fadeout_countdown * (1.0f / ((sF32)ANTICLICK_FADEOUT_TIME));
-               ////printf("xxx buf[k+0]=%f\n", buf[k+0]);
+               // Dyac_host_log2("buf[k+0]=%f\n", buf[k+0]);
                buf[k + 0] += last_sample_l * f;
                buf[k + 1] += last_sample_r * f;
-               ////Dyac_host_printf("xxx StSampleVoice: anticlick fadeout l=%f r=%f lastL=%f lastR=%f\n", buf[k+0], buf[k+1], last_sample_l, last_sample_r);
+               // Dyac_host_log2("StSampleVoice: anticlick fadeout l=%f r=%f lastL=%f lastR=%f\n", buf[k+0], buf[k+1], last_sample_l, last_sample_r);
                anticlick_fadeout_countdown--;
                k += 2;
             }
 
             if(0 == anticlick_fadeout_countdown)
             {
-               Dyac_host_printf("xxx StSampleVoice: replay finally stopped after fadeout last_sample_l=%f last_sample_r=%f queued_noteon.b_valid=%d\n", last_sample_l, last_sample_r, queued_noteon.b_valid);
+               Dyac_host_log2("StSampleVoice: replay finally stopped after fadeout last_sample_l=%f last_sample_r=%f queued_noteon.b_valid=%d\n", last_sample_l, last_sample_r, queued_noteon.b_valid);
 
                voice_key = 0; // setting this to 0 at this point will cause problems with noteretrig if sample has finished playing (i.e. must loop)
                b_used = 0;
@@ -12690,11 +12690,11 @@ void StSampleVoice::renderInt(YAC_Object *_buf, sF32 _volScale
                 dbgBufStart[i*2+0] = 0.0f;
                 dbgBufStart[i*2+1] = 0.0f;
              }
-             printf("xxx [%d] l=%f r=%f\n", i, l, r);
+             Dyac_host_log2("[%d] l=%f r=%f\n", i, l, r);
             // Dyac_dbgflt_32(l);
             // Dyac_dbgflt_32(r);
          }
-         ////printf("\n---\n");
+         // Dyac_host_log2("\n---\n");
       }
 
    }
@@ -12736,7 +12736,7 @@ void StSampleVoice::_setTimedLoopBase(sF32 _base) {
          // // samples_until_end_of_loopstep = (sSI) (current_loop_countdown * mix_rate / timedloop_base);
          sUI currentNum = (sUI) (samples_until_end_of_loopstep * (oldBase / mix_rate));
          samples_until_end_of_loopstep = (sSI) (currentNum * mix_rate / timedloop_base);
-         // // printf("xxx new samples_until_end_of_loopstep=%d\n", samples_until_end_of_loopstep);
+         // Dyac_host_log2("new samples_until_end_of_loopstep=%d\n", samples_until_end_of_loopstep);
 
          if(fadeout_countdown > 0)
          {
@@ -13149,7 +13149,7 @@ StSampleVoiceBiquad::~StSampleVoiceBiquad() {
 void StSampleVoiceBiquad::calcQ(sF32 &freq, sF32 &bandwidth, sF32 &qScale, sF32 q) {
    bandwidth = q;
 
-   sF32 ra = ((lfsr.rand() & 65535u)*(1.0f/32768.0f)) - 1.0f; // xxx analogue feel
+   sF32 ra = ((lfsr.rand() & 65535u)*(1.0f/32768.0f)) - 1.0f;
    bandwidth = bandwidth + (ra*0.05f);
 
    if(bandwidth < 0)
@@ -13205,7 +13205,7 @@ void StSampleVoiceBiquad::calcCoeff(sSI  type,
    // sF32 beta;
    sF32 a0, a1, a2, b0, b1, b2;
 
-   // Dyac_host_printf("xxx flt freq=%f\n", freq);
+   // Dyac_host_log2("flt freq=%f\n", freq);
 
    /* setup variables */
    // A = powf(10, dbGain /40);
@@ -13305,7 +13305,7 @@ void StSampleVoiceBiquad::calcParams(sSI _type,
 
    // Cutoff/center frequency
    sF32 freq = _freq;
-   //Dyac_host_printf("xxx freq=%f\n", freq);
+   // Dyac_host_log2("freq=%f\n", freq);
 
    freq = sMIN(1.0f, sMAX(freq, 0.0001f));
 
@@ -13319,7 +13319,7 @@ void StSampleVoiceBiquad::calcParams(sSI _type,
 #undef Dfltfreq
 
 #if 0
-   sF32 ra = ((lfsr.rand()&65535u) * (1.0f/32768.0f)) - 1.0f; // xxx analogue feel
+   sF32 ra = ((lfsr.rand()&65535u) * (1.0f/32768.0f)) - 1.0f;
    freq = freq * (1.0f + ra*0.15f);
 #endif
 
@@ -13427,7 +13427,7 @@ void StSampleVoiceBiquad2::calcParams(sF32 _blkSz,
             static int xxx = 0;
             if(0 == (++xxx & 511))
             {
-               Dyac_host_printf("xxx hpf a0=%f a1=%f b1=%f b2=%f\n", a0, a1, b1, b2);
+               Dyac_host_log2("hpf a0=%f a1=%f b1=%f b2=%f\n", a0, a1, b1, b2);
             }
          }
 #endif

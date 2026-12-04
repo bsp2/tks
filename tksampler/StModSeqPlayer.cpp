@@ -23,7 +23,7 @@
 // ----
 // ---- created: 15Feb2020
 // ---- changed: 16Feb2020, 17Feb2020, 18Feb2020, 19Feb2020, 05Jun2020, 03Sep2020, 12Sep2020
-// ----          01Aug2021, 30Aug2021, 12Apr2023, 10Apr2026, 24May2026
+// ----          01Aug2021, 30Aug2021, 12Apr2023, 10Apr2026, 24May2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -141,9 +141,9 @@ void StModSeqPlayer::stopModSeq(void) {
 }
 
 sUI StModSeqPlayer::calcNumSteps(void) const {
-   // Dyac_host_printf("xxx calcNumSteps: sp_mod_numsteps=%p\n", sp_mod_numsteps);
+   // Dyac_host_log2("calcNumSteps: sp_mod_numsteps=%p\n", sp_mod_numsteps);
    sF32 modLen = (mod_numsteps + *sp_mod_numsteps + mmdst_numsteps);
-   // Dyac_host_printf("xxx calcNumSteps: modLen=%f\n", modLen);
+   // Dyac_host_log2("calcNumSteps: modLen=%f\n", modLen);
    modLen = sRANGE(modLen, 0.0f, 1.0f);
    sUI numSteps = sUI(modseq->num_steps * modLen + 0.5f);
    if(numSteps < 1u)
@@ -201,13 +201,13 @@ sUI StModSeqPlayer::calcStepIdx(sUI _idx, sUI _numSteps) const {
             {
                // bwd
                r = (_numSteps - (t - _numSteps) - 2u);
-               // Dyac_host_printf("xxx pingpong_nr _idx=%u t=%u numSteps=%u idx=%u  (BWD)\n", _idx, t, _numSteps, r);
+               // Dyac_host_log2("pingpong_nr _idx=%u t=%u numSteps=%u idx=%u  (BWD)\n", _idx, t, _numSteps, r);
             }
             else
             {
                // fwd
                r = t;
-               // Dyac_host_printf("xxx pingpong_nr numSteps=%u idx=%u  (FWD)\n", _numSteps, r);
+               // Dyac_host_log2("pingpong_nr numSteps=%u idx=%u  (FWD)\n", _numSteps, r);
             }
          }
          else
@@ -406,7 +406,7 @@ sF32 StModSeqPlayer::tick(sBool _bPulseGate) {
          return 0.0f;
    }
 
-   // Dyac_host_printf("xxx mseq::tick: ENTER\n");
+   // Dyac_host_log2("mseq::tick: ENTER\n");
    sF32 r = 0.0f;
 
    if(NULL != modseq)
@@ -414,7 +414,7 @@ sF32 StModSeqPlayer::tick(sBool _bPulseGate) {
       r = _bPulseGate ? last_level : (YAC_MAYBE == modseq->b_pulse) ? -1.0f : 0.0f;
 
       sUI numSteps = calcNumSteps();
-      // Dyac_host_printf("xxx mseq: numSteps=%u num_steps_played=%u\n", numSteps, num_steps_played);
+      // Dyac_host_log2("mseq: numSteps=%u num_steps_played=%u\n", numSteps, num_steps_played);
 
       if(0u == num_steps_played)
       {
@@ -443,7 +443,7 @@ sF32 StModSeqPlayer::tick(sBool _bPulseGate) {
       }
 
       sUI stepIdx = calcStepIdx(step_idx, numSteps);
-      // Dyac_host_printf("xxx mseq: stepIdx=%u\n", stepIdx);
+      // Dyac_host_log2("mseq: stepIdx=%u\n", stepIdx);
 
       if((STMODSEQ_STEPMODE_TIME == modseq->step_mode) ||
          (STMODSEQ_STEPMODE_START_MOD_NZ == modseq->step_mode) ||
@@ -469,7 +469,7 @@ sF32 StModSeqPlayer::tick(sBool _bPulseGate) {
          b_pulse = YAC_FALSE;
 
          r = modseq->step_values[stepIdx];
-         // Dyac_host_printf("xxx stepIdx=%u r=%f\n", stepIdx, r);
+         // Dyac_host_log2("stepIdx=%u r=%f\n", stepIdx, r);
 
          r = (r * modseq->value_scl) + modseq->value_off;
 
@@ -519,7 +519,7 @@ sF32 StModSeqPlayer::tick(sBool _bPulseGate) {
                stepT *= shAmt;
             }
          }
-         // Dyac_host_printf("xxx modseq->slew_amt=%f stepC=%u stepN=%u stepT=%f\n", modseq->slew_amt, stepC, stepN, stepT);
+         // Dyac_host_log2("modseq->slew_amt=%f stepC=%u stepN=%u stepT=%f\n", modseq->slew_amt, stepC, stepN, stepT);
 
          if(modseq->b_oneshot)
          {
@@ -554,7 +554,7 @@ sF32 StModSeqPlayer::tick(sBool _bPulseGate) {
 
    last_level = r;
 
-   // Dyac_host_printf("xxx mseq::tick: LEAVE r=%f\n", r);
+   // Dyac_host_log2("mseq::tick: LEAVE r=%f\n", r);
 
    return r;
 }

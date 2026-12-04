@@ -23,7 +23,7 @@
 // ----
 // ---- created: 23Sep2009
 // ---- changed: 21Jan2010, 23Dec2018, 05Jan2019, 06Jan2019, 05Mar2019, 12Apr2023, 03Oct2024
-// ----          24May2026, 11Sep2026
+// ----          24May2026, 11Sep2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -103,7 +103,7 @@ sF32 StRange::calcAmount(sF32 _val) {
    if(b_noteon_filter)
       return 1.0f;
 
-   // // Dyac_host_printf("xxx calcAmount: lo=%f hi=%f fade_in=%f fade_out=%f val=%f\n", lo, hi, fade_in, fade_out, _val);
+   // Dyac_host_log2("calcAmount: lo=%f hi=%f fade_in=%f fade_out=%f val=%f\n", lo, hi, fade_in, fade_out, _val);
 
    sF32 cLo = (lo - fade_in);
    sF32 cFadeIn = fade_in;
@@ -111,7 +111,7 @@ sF32 StRange::calcAmount(sF32 _val) {
    sF32 cHi = (hi + fade_out);
    sF32 cFadeOut = fade_out;
 
-   // // Dyac_host_printf("xxx calcAmount: cLo=%f cHi=%f cFadeIn=%f cFadeOut=%f val=%f\n", cLo, cHi, cFadeIn, cFadeOut, _val);
+   // Dyac_host_log2("calcAmount: cLo=%f cHi=%f cFadeIn=%f cFadeOut=%f val=%f\n", cLo, cHi, cFadeIn, cFadeOut, _val);
 
    if(_val < cLo)
       return 0.0f;
@@ -119,14 +119,14 @@ sF32 StRange::calcAmount(sF32 _val) {
    if(b_high_inclusive ? (_val > cHi) : (_val >= cHi))
       return 0.0f;
 
-   // // Dyac_host_printf("xxx 2 calcAmount: cLo=%f cHi=%f cFadeIn=%f cFadeOut=%f val=%f\n", cLo, cHi, cFadeIn, cFadeOut, _val);
+   // Dyac_host_log2("2 calcAmount: cLo=%f cHi=%f cFadeIn=%f cFadeOut=%f val=%f\n", cLo, cHi, cFadeIn, cFadeOut, _val);
 
    if((cFadeIn > 0.0f) && (_val < (cLo+cFadeIn)))
    {
       // Fade in
       sF32 t = (_val-cLo) / cFadeIn;
       t = t*t*(3.0f-2.0f*t);
-      // // Dyac_host_printf("xxx calcAmount: fade-in, t=%f\n", t);
+      // Dyac_host_log2("calcAmount: fade-in, t=%f\n", t);
       return t;
    }
    else if((cFadeOut > 0.0f) && (_val >= (cHi-cFadeOut)))
@@ -134,7 +134,7 @@ sF32 StRange::calcAmount(sF32 _val) {
       // Fade out
       sF32 t = (1.0f - ((_val - (cHi-cFadeOut)) / cFadeOut));
       t = t*t*(3.0f-2.0f*t);
-      // // Dyac_host_printf("xxx calcAmount: fade-out, t=%f\n", t);
+      // Dyac_host_log2("calcAmount: fade-out, t=%f\n", t);
       return t;
    }
    else

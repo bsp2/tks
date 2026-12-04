@@ -68,7 +68,7 @@ void StLFOPlayer::resetPhase(void) {
       if(phase >= 1.0f)
       {
          phase = lfsr.randf();
-         // // printf("xxx LFO::resetPhase: rand phase=%f\n", phase);
+         // Dyac_host_log2("LFO::resetPhase: rand phase=%f\n", phase);
       }
    }
 }
@@ -154,7 +154,7 @@ void StLFOPlayer::calcNextNoise() {
       ////noise_spd = 1.0f / (lfo->timebase * (noise_spd/1000.0f));
       noise_spd = 1000.0f / (lfo->timebase * noise_spd);
 
-      // printf("xxx calcNextNoise: noise_spd=%f\n", noise_spd);
+      // Dyac_host_log2("calcNextNoise: noise_spd=%f\n", noise_spd);
    }
    else
    {
@@ -259,8 +259,6 @@ sF32 StLFOPlayer::tick(void) {
 
             case STLFO_TYPE_NOISE:
             {
-               // xxx TODO: implement noise LFO
-
                if(lfo->b_noise_interpol)
                {
                   // Smoothstep:
@@ -273,9 +271,9 @@ sF32 StLFOPlayer::tick(void) {
                   r = (sF32) noise_cval * level + lfo->dc_offset;
                }
 
-               // printf("xxx noise r=%f\n", r);
+               // Dyac_host_log2("noise r=%f\n", r);
 
-               //printf("xxx noise_time=%f noise_spd=%f\n", noise_time, noise_spd);
+               // Dyac_host_log2("noise_time=%f noise_spd=%f\n", noise_time, noise_spd);
 
                // (note) noise_spd is typically ~0.001..~0.1
 
@@ -293,7 +291,7 @@ sF32 StLFOPlayer::tick(void) {
          {
             sF32 spd = lfo->speed;
             sF32 spdFaded = lfo->speed * lfo->faded_speed_factor;
-            // Dyac_host_printf("xxx lfo spd=%f spdFaded=%f mod_speed=%f\n", spd, spdFaded, mod_speed);
+            // Dyac_host_log2("lfo spd=%f spdFaded=%f mod_speed=%f\n", spd, spdFaded, mod_speed);
             spd = spd + (spdFaded - spd) * faded_speed_amt;  // lerp
             spd *= (mod_speed * *sp_mod_speed * mmdst_speed);
 

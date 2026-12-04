@@ -24,7 +24,7 @@
 // ---- created: ?????1998
 // ---- changed: 22Mar2011, 23Mar2011, 03Apr2013, 01Aug2016, 02Aug2016, 03May2019, 04May2019
 // ----          06May2019, 10May2019, 02Jun2020, 03Jun2020, 04Oct2021, 06Feb2023, 12Apr2023
-// ----          24May2026
+// ----          24May2026, 04Dec2026
 // ----
 // ----
 // ----
@@ -428,7 +428,7 @@ void StFFT::getSafeTriWindow(sF32 *_s,            // Input samples (possibly int
    sSI pre0, post0;
    Clip((sSI)num_samples, _inBegOff, _inEndOff, pre0, post0);
 
-   // Dyac_host_printf("xxx inBegOff=%d inEndOff=%d pre0=%d post0=%d\n", _inBegOff, _inEndOff, pre0, post0);
+   // Dyac_host_log2("inBegOff=%d inEndOff=%d pre0=%d post0=%d\n", _inBegOff, _inEndOff, pre0, post0);
 
    // Add clipped samples (left hand side)
    for(i=0; i < pre0; i++)
@@ -833,7 +833,7 @@ void StFFT::_blueNoiseFilter(void) {
    if(window_size > 0)
    {
       sUI numBins = (window_size/2 +1);
-      // Dyac_host_printf("xxx highpass3dB: window_size=%u / window_bits=%u => numBins=%u\n", window_size, window_bits, numBins);
+      // Dyac_host_log2("highpass3dB: window_size=%u / window_bits=%u => numBins=%u\n", window_size, window_bits, numBins);
 
       sF32 *nreal = new sF32[window_size];
       sF32 *nimg  = new sF32[window_size];
@@ -891,7 +891,7 @@ void StFFT::_pinkNoiseFilter(void) {
    if(window_size > 0)
    {
       sUI numBins = (window_size/2 +1);
-      // Dyac_host_printf("xxx highpass3dB: window_size=%u / window_bits=%u => numBins=%u\n", window_size, window_bits, numBins);
+      // Dyac_host_log2("highpass3dB: window_size=%u / window_bits=%u => numBins=%u\n", window_size, window_bits, numBins);
 
       sF32 *nreal = new sF32[window_size];
       sF32 *nimg  = new sF32[window_size];
@@ -952,7 +952,7 @@ void StFFT::_brownNoiseFilter(void) {
    if(window_size > 0)
    {
       sUI numBins = (window_size/2 +1);
-      // Dyac_host_printf("xxx highpass3dB: window_size=%u / window_bits=%u => numBins=%u\n", window_size, window_bits, numBins);
+      // Dyac_host_log2("highpass3dB: window_size=%u / window_bits=%u => numBins=%u\n", window_size, window_bits, numBins);
 
       sF32 *nreal = new sF32[window_size];
       sF32 *nimg  = new sF32[window_size];
@@ -1014,7 +1014,7 @@ void StFFT::_violetNoiseFilter(void) {
    if(window_size > 0)
    {
       sUI numBins = (window_size/2 +1);
-      // Dyac_host_printf("xxx highpass3dB: window_size=%u / window_bits=%u => numBins=%u\n", window_size, window_bits, numBins);
+      // Dyac_host_log2("highpass3dB: window_size=%u / window_bits=%u => numBins=%u\n", window_size, window_bits, numBins);
 
       sF32 *nreal = new sF32[window_size];
       sF32 *nimg  = new sF32[window_size];
@@ -1135,8 +1135,9 @@ sBool StFFT::_fft(sSI _inOff,      // in_real/in_img sample offset
    {
       Dyac_host_printf("[---] StFFT::fft: invalid input parameters\n");
 
-      printf("xxx in_real=%p in_real_skip=%d #samples=%d window_size=%d\n",
-             in_real, in_real_skip, num_samples, window_size);
+      Dyac_host_log2("in_real=%p in_real_skip=%d #samples=%d window_size=%d\n",
+                     in_real, in_real_skip, num_samples, window_size
+                     );
 
       // Failed
       return 0;
@@ -1151,11 +1152,11 @@ void StFFT::shiftBins(sSI _num) {
    {
       if(_num >= 0)
       {
-         sF32 *nreal = new sF32[window_size];
-         sF32 *nimg  = new sF32[window_size];
+         sF32 *nreal = new(std::nothrow) sF32[window_size];
+         sF32 *nimg  = new(std::nothrow) sF32[window_size];
 
-         memset(nreal, 0, sizeof(sF32)*window_size); //xxx
-         memset(nimg , 0, sizeof(sF32)*window_size); //xxx
+         memset(nreal, 0, sizeof(sF32)*window_size);
+         memset(nimg , 0, sizeof(sF32)*window_size);
 
          // sSI j = window_size - _num;
          // for(sSI i=0; i<_num; i++)
@@ -1207,7 +1208,7 @@ void StFFT::_testConvPolar(void) {
       sF64 phase = atan2(fi, fr); // => -PI..PI
       sF64 mag   = 0.5f * sqrt(fr*fr + fi*fi);
 
-      // printf("xxx [%i] phase=%f mag=%f\n", binIdx, phase, mag);
+      // Dyac_host_log2("[%i] phase=%f mag=%f\n", binIdx, phase, mag);
 
       // if(phase < 0)
       //    phase += 2.0 * sM_PI;
@@ -1403,7 +1404,7 @@ void StFFT::_testIFFTSin(YAC_Object *_fad, sSI _frameOffset, sUI _numFrames, sF3
                mags[binIdx] = 0;
             }
 
-            Dprintf("xxx ifftsin: bin[%4u] freq=%f w=%f speed.16=%u mag=%f\n", binIdx, freq, w, speeds[binIdx], mag);
+            Dprintf("ifftsin: bin[%4u] freq=%f w=%f speed.16=%u mag=%f\n", binIdx, freq, w, speeds[binIdx], mag);
          }
 
 #ifdef PRINT_RESYNTH_MILLISEC
@@ -1807,8 +1808,8 @@ void StFFT::_testIFFTSin_TrueFreq(YAC_Object *_fad, sSI _frameOffset, sUI _numFr
                mags[binIdx] = 0;
             }
 
-            // Dprintf("xxx ifftsin: bin[%4u] freq=%f w=%f speed.16=%u mag=%f\n", binIdx, freq, w, speeds[binIdx], mag);
-            Dprintf("xxx ifftsin: bin[%4u] freq=%f p=%f pI=%f pO=%f pDt=%f fDt=%f mag=%f\n", binIdx, freq, phase, phaseIdeal, phaseO, phaseDelta, freqDelta, mag);
+            // Dprintf("ifftsin: bin[%4u] freq=%f w=%f speed.16=%u mag=%f\n", binIdx, freq, w, speeds[binIdx], mag);
+            Dprintf("ifftsin: bin[%4u] freq=%f p=%f pI=%f pO=%f pDt=%f fDt=%f mag=%f\n", binIdx, freq, phase, phaseIdeal, phaseO, phaseDelta, freqDelta, mag);
          }
 
 
