@@ -16,7 +16,7 @@
 // ----          03Apr2023, 11Jun2023, 23Jun2023, 24Jun2023, 19Sep2023, 03Oct2023, 05Oct2023
 // ----          02Feb2024, 24Mar2024, 04Jan2025, 17Jan2025, 24Jan2025, 28Feb2025, 28May2025
 // ----          07Jun2025, 11Sep2025, 16Sep2025, 17Sep2025, 03Oct2025, 10Oct2025, 24Oct2026
-// ----          25Oct2026, 28Oct2026, 29Oct2026, 30Oct2026, 31Oct2026, 12Nov2026
+// ----          25Oct2026, 28Oct2026, 29Oct2026, 30Oct2026, 31Oct2026, 12Nov2026, 05Dec2026
 // ----
 // ----
 // ----
@@ -51,7 +51,13 @@ class NSQ_PrgChgFloatParamDialog : FloatingLayer {
    }
 
    // <ui_show.png>
-   public method showFP(NodeSeqEditor _editor, int _value, StringArray _options, int _uiPrgChgDisplayType, int _posX, int _posY) {
+   public method showFP(NodeSeqEditor _editor,
+                        int           _value,
+                        StringArray   _options,
+                        int           _uiPrgChgDisplayType,
+                        int           _posX,
+                        int           _posY
+                        ) {
       initFloatingLayer();
       fp <= new FloatParam;
       fp.initFloatParam();
@@ -3201,10 +3207,7 @@ class NSQ_Arranger extends Control, ActionProvider {
 
    // <method.png>
    public =replay= method createModMatricesForSelectedTracks(int _type) {
-      // type 0: velocity curve
-      // type 1: velocity randomization
-      // type 2: velocity * modwheel(last track) modulation
-      // type 3: modwheel * modwheel2<delta>(last track) modulation
+      // type: see Node.CREATE_MODMATRIX_TYPE_xxx
       NSQ_Pattern pat <= parent_editor.getEditPattern();
       if(null != pat)
       {
@@ -3281,247 +3284,16 @@ class NSQ_Arranger extends Control, ActionProvider {
             trackIdx++;
          } // loop numTracks
 
-         int numPorts = uniquePortDevIdx.numElements;
-         if(numPorts > 0)
-         {
-            PagePipe pgPipe <= root_form.pg_pipe;
-            PageNode pgNode <= root_form.pg_node;
-            boolean bWasPlaying = replay.b_playing;
-            int oldSongOffset = current_song.song_offset;
-            replay.b_playing = false;
-
-            // Create ModMatrix instance(s)
-            uniqueIdx = 0;
-            int numNodesCreated = 0;
-            int numEntriesCreated = 0;
-            int entryIdx = 0;
-            int mmPortIdx = 0;
-            local NodeModMatrix *mmNode;
-            local NodeModMatrix *mmNodeFirst;
-            loop(uniquePortDevIdx.numElements)
-            {
-               if(0 == (mmPortIdx & 3))
-               {
-                  // Up to 4 ports/curves per ModMatrix instance
-                  entryIdx = 0;
-                  mmPortIdx = 0;
-               }
-
-               if(0 == mmPortIdx)
-               {
-                  // Create new ModMatrix instance
-                  String nodeName <= ["seq vel curve",
-                                      "seq vel rand",
-                                      "seq vel * mw",
-                                      "seq mw * mwdt"
-                                      ].get(_type);
-                  MIDIPipeNodeScriptProxy pn <= pgPipe.handleAdd3(NodeModMatrix, nodeName, false/*bEdit*/);
-                  mmNode <= pn.sci;
-                  mmNode.nodeSetLastPatternStartSongOffset(seq.nodeGetLastPatternStartSongOffset());
-                  mmNode.nodeSetLastPatternStartEditorSongOffset(seq.nodeGetLastPatternStartEditorSongOffset());
-
-                  if(null == mmNodeFirst)
-                     mmNodeFirst <= mmNode;
-
-                  numNodesCreated++;
-               }
-
-               NMM_Pattern mmPat <= mmNode.nodeGetPatternByIdx(0);
-
-               String portName <= uniquePortNames[uniqueIdx];
-               portName.trim();
-               if(portName.isBlank())
-               {
-                  STX_MIDIOutDevice outDev <= MIDI.GetMIDIOutDeviceByIndex(uniquePortDevIdx[uniqueIdx]);
-                  if(null != outDev)
-                  {
-                     portName = outDev.getAliasOrDeviceName();
-                  }
-                  portName.append(":");
-                  portName.append( (uniquePortMidiCh[uniqueIdx] < 0) ? "*" : String(uniquePortMidiCh[uniqueIdx] +1) );
-               }
-
-               NMM_Arg *arg;
-               NMM_Entry mmEn <= mmPat.getEntry(entryIdx);
-               if(null == mmEn)
-                  mmEn <= mmPat.createNewEntry(entryIdx);
-
-               // Macro port
-               arg <= mmPat.getMacroArgByIdx(mmPortIdx);
-               arg.setDispType(NMM_Arg.TYPE_VELOCITY);
-               arg.setDispDevIdx(4/*skip macrodevs*/ + uniquePortDevIdx[uniqueIdx]);
-               arg.setDevCh(uniquePortMidiCh[uniqueIdx]);
-               mmPat.setMacroCtlNameByIdx(mmPortIdx, portName);
-
-               if(0 == _type)
-               {
-                  // Velocity curve
-                  mmEn.b_op = true;
-                  mmEn.op   = NMM_Entry.OP_CURVE;
-                  mmEn.name = portName+" vel curve "+mmPortIdx;
-
-                  arg <= mmEn.arg_dst;
-                  arg.setDispType(NMM_Arg.TYPE_VELOCITY);
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(0); // arg1 (mode)
-                  arg.setDispType(NMM_Arg.TYPE_CONST);
-                  arg.setConstValType(NMM_Arg.CONST_TYPE_INT_DEC);
-                  arg.setConstVal(0/*clamp*/);
-
-                  arg <= mmEn.getIndexedArg(1); // arg2 (curveIdx)
-                  arg.setDispType(NMM_Arg.TYPE_CONST);
-                  arg.setConstValType(NMM_Arg.CONST_TYPE_INT_DEC);
-                  arg.setConstVal(mmPortIdx/*curveIdx*/);
-
-                  arg <= mmEn.getIndexedArg(2); // arg3 (curve x-position)
-                  arg.setDispType(NMM_Arg.TYPE_VELOCITY);
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-               }
-               else if(1 == _type)
-               {
-                  // Velocity randomization
-                  //  (note) create random value and multiply by constant and breathctl CC
-                  mmEn.b_op = true;
-                  mmEn.op   = NMM_Entry.OP_MUL;
-                  mmEn.name = portName+" vel rand: vel*rand*ctl";
-
-                  arg <= mmEn.arg_dst; // output (velocity)
-                  arg.setDispType(NMM_Arg.TYPE_VELOCITY);
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(0); // arg1 (velocity input)
-                  arg.setDispType(NMM_Arg.TYPE_VELOCITY);
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(1); // arg2 (random)
-                  arg.setDispType(NMM_Arg.TYPE_RANDOM);
-                  arg.setRandMin(77);
-                  arg.setRandMax(127);
-                  arg.setRandValRange(NMM_Arg.VAL_RANGE_0_127);
-                  arg.setRandMinTime(0.02);
-                  arg.setRandMaxTime(0.07);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(2); // arg3 (breathctl CC, initially 127)
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setDispType(NMM_Arg.TYPE_CC);
-                  arg.setCC(2/*breath ctl*/);
-                  arg.setSH(NMM_Arg.SH_INF);
-                  arg.setDefValueId(NMM_Arg.DEF_HIGH/*127*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-               }
-               else if(2 == _type)
-               {
-                  // Velocity * modwheel randomization
-                  mmEn.b_op = true;
-                  mmEn.op   = NMM_Entry.OP_MUL;
-                  mmEn.name = portName+" vel scale: vel*ctl*amt";
-
-                  arg <= mmEn.arg_dst; // output (velocity)
-                  arg.setDispType(NMM_Arg.TYPE_VELOCITY);
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(0); // arg1 (velocity input)
-                  arg.setDispType(NMM_Arg.TYPE_VELOCITY);
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(1); // arg2 (modwheel CC, initially 127)
-                  arg.setDispDevIdx(4/*skip macro devs*/ + lastTrackDevIdx);
-                  arg.setDevCh(lastTrackMidiCh);
-                  arg.setDispType(NMM_Arg.TYPE_CC);
-                  arg.setCC(1/*modwheel*/);
-                  arg.setSH(NMM_Arg.SH_INF);
-                  arg.setDefValueId(NMM_Arg.DEF_HIGH/*127*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(2); // arg3 (amt)  (may be edited by user later on)
-                  arg.setDispType(NMM_Arg.TYPE_CONST);
-                  arg.setConstValRange(NMM_Arg.VAL_RANGE_0_10);
-                  arg.setConstValType(NMM_Arg.CONST_TYPE_FLOAT);
-                  arg.setConstVal(1/*ctl amount*/);
-               }
-               else // if(3 == _type)
-               {
-                  // Modwheel * modwheel2<delta> randomization
-                  mmEn.b_op = true;
-                  mmEn.op   = NMM_Entry.OP_BLEND;
-                  mmEn.name = portName+" mw delta: mw+(mw2-ctr)*amt";
-                  mmEn.setOpArg1(1);
-                  mmEn.setOpArg2(2);
-                  mmEn.setOpArg3(3);
-                  mmEn.setOpArg4(4);
-
-                  arg <= mmEn.arg_dst; // output (modwheel1)
-                  arg.setDispType(NMM_Arg.TYPE_CC);
-                  arg.setCC(1/*modwheel*/);
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(0); // arg1 (modwheel1 input)
-                  arg.setDispType(NMM_Arg.TYPE_CC);
-                  arg.setCC(1/*modwheel*/);
-                  arg.setDispDevIdx(mmPortIdx/*macro port*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(1); // arg2 (modwheel2 CC, initially 127)
-                  arg.setDispDevIdx(4/*skip macro devs*/ + lastTrackDevIdx);
-                  arg.setDevCh(lastTrackMidiCh);
-                  arg.setDispType(NMM_Arg.TYPE_CC);
-                  arg.setCC(1/*modwheel*/);
-                  arg.setSH(NMM_Arg.SH_INF);
-                  arg.setDefValueId(NMM_Arg.DEF_HIGH/*127*/);
-                  arg.setModifier(NMM_Arg.MOD_N7);
-
-                  arg <= mmEn.getIndexedArg(2); // arg3 (delta center pos, should be 0.5)
-                  arg.setDispType(NMM_Arg.TYPE_CONST);
-                  arg.setConstValRange(NMM_Arg.VAL_RANGE_0_10);
-                  arg.setConstValType(NMM_Arg.CONST_TYPE_FLOAT);
-                  arg.setConstVal(0.5/*center pos*/);
-
-                  arg <= mmEn.getIndexedArg(3); // arg4 (amt)
-                  arg.setDispType(NMM_Arg.TYPE_CONST);
-                  arg.setConstValRange(NMM_Arg.VAL_RANGE_0_10);
-                  arg.setConstValType(NMM_Arg.CONST_TYPE_FLOAT);
-                  arg.setConstVal(1.0/*delta amount*/);
-               }
-
-               // Next curve / port
-               numEntriesCreated++;
-               entryIdx++;
-               mmPortIdx++;
-               uniqueIdx++;
-            }
-
-            // Show first ModMatrix velocity curve editor
-            NodeModMatrixEditor mmEditor <= mmNodeFirst.nodeGetEditor();
-            pgNode.showPipeNodeByIdx(mmNodeFirst.parent_pipe.pipeIdx,
-                                     mmNodeFirst.parent_pipenode.nodeIdx
-                                     );
-
-
-            if(bWasPlaying)
-            {
-               // Continue replay
-               // // current_song.seek(oldSongOffset);
-               // // root_form.handleToggleReplay(false/*bSendMMC*/);
-               current_song.song_offset = oldSongOffset;
-               replay.b_playing = true;
-            }
-
-            loginfo "Create "+numNodesCreated+" node"+Utils.GetPluralString(numNodesCreated)+" for "+numPorts+" port"+Utils.GetPluralString(numPorts);
-
-         } // if #uniqueports > 0
-         else
-         {
-            logwarning "ModMatrix<vel>: no output ports found";
-         }
+         Node.CreateModMatricesForSelectedPorts(_type,
+                                                "seq",
+                                                uniquePortDevIdx,
+                                                uniquePortMidiCh,
+                                                uniquePortNames,
+                                                lastTrackDevIdx/*modDevIdx*/,
+                                                lastTrackMidiCh/*modMidiCh*/,
+                                                seq.nodeGetLastPatternStartSongOffset(),
+                                                seq.nodeGetLastPatternStartEditorSongOffset()
+                                                );
       }
    }
 
@@ -4813,9 +4585,9 @@ class NSQ_Arranger extends Control, ActionProvider {
             if(_k.modCtrl())
             {
                if(_k.modShift())
-                  createModMatricesForSelectedTracks(3/*mw+mw2<delta>*/);
+                  createModMatricesForSelectedTracks(Node.CREATE_MODMATRIX_TYPE_MW_MW2_DELTA);
                else
-                  createModMatricesForSelectedTracks(2/*velocity*mw2*/);
+                  createModMatricesForSelectedTracks(Node.CREATE_MODMATRIX_TYPE_VEL_MW);
                return true;
             }
             break;
@@ -4828,9 +4600,9 @@ class NSQ_Arranger extends Control, ActionProvider {
             if(_k.modCtrl())
             {
                if(_k.modShift())
-                  createModMatricesForSelectedTracks(1/*velocity rand*/);
+                  createModMatricesForSelectedTracks(Node.CREATE_MODMATRIX_TYPE_VEL_RAND);
                else
-                  createModMatricesForSelectedTracks(0/*velocity curve*/);
+                  createModMatricesForSelectedTracks(Node.CREATE_MODMATRIX_TYPE_VEL_CURVE);
                return true;
             }
             break;
@@ -5548,19 +5320,19 @@ class NSQ_Arranger extends Control, ActionProvider {
                   return true;
 
                case "sel_velcurve":
-                  createModMatricesForSelectedTracks(0/*type=velcurve*/);
+                  createModMatricesForSelectedTracks(Node.CREATE_MODMATRIX_TYPE_VEL_CURVE);
                   return true;
 
                case "sel_velrand":
-                  createModMatricesForSelectedTracks(1/*type=velrand*/);
+                  createModMatricesForSelectedTracks(Node.CREATE_MODMATRIX_TYPE_VEL_RAND);
                   return true;
 
                case "sel_vel_mw":
-                  createModMatricesForSelectedTracks(2/*velocity*mw2*/);
+                  createModMatricesForSelectedTracks(Node.CREATE_MODMATRIX_TYPE_VEL_MW);
                   return true;
 
                case "sel_mw_mwdelta":
-                  createModMatricesForSelectedTracks(3/*mw+mw2<delta>*/);
+                  createModMatricesForSelectedTracks(Node.CREATE_MODMATRIX_TYPE_MW_MW2_DELTA);
                   return true;
 
                case "sel_capture_paste":
