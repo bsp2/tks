@@ -460,13 +460,15 @@ class Node {
    public Object *last_editfocus;
 
    define int CREATE_MODMATRIX_TYPE_VEL_CURVE    = 0;  // velocity curve
-   define int CREATE_MODMATRIX_TYPE_VEL_RAND     = 1;  // velocity randomization
-   define int CREATE_MODMATRIX_TYPE_VEL_MW       = 2;  // velocity * modwheel(last track) modulation
-   define int CREATE_MODMATRIX_TYPE_MW_MW2_DELTA = 3;  // modwheel * modwheel2<delta>(last track) modulation
-   static StringArray a_create_modmatrix_type_names = ["vel curve",
-                                                       "vel rand",
-                                                       "vel * mw",
-                                                       "mw * mwdt"
+   define int CREATE_MODMATRIX_TYPE_VEL_RAND_MUL = 1;  // velocity randomization (multiply)
+   define int CREATE_MODMATRIX_TYPE_VEL_RAND_ADD = 2;  // velocity randomization (add)
+   define int CREATE_MODMATRIX_TYPE_VEL_MW       = 3;  // velocity * modwheel(last track) modulation
+   define int CREATE_MODMATRIX_TYPE_MW_MW2_DELTA = 4;  // modwheel * modwheel2<delta>(last track) modulation
+   static StringArray a_create_modmatrix_type_names = ["vel curve",  // 0
+                                                       "vel rand*",  // 1
+                                                       "vel rand+",  // 2
+                                                       "vel * mw",   // 3
+                                                       "mw * mwdt"   // 4
                                                        ];
 
 
@@ -4207,6 +4209,7 @@ class Node {
                mmNode <= pn.sci;
                mmNode.nodeSetLastPatternStartSongOffset(_lastPatternStartSongOffset);
                mmNode.nodeSetLastPatternStartEditorSongOffset(_lastPatternStartEditorSongOffset);
+               mmNode.setEnableProcessPlayFrameOnly(true);
 
                if(null == mmNodeFirst)
                   mmNodeFirst <= mmNode;
@@ -4268,12 +4271,12 @@ class Node {
                arg.setDispDevIdx(mmPortIdx/*macro port*/);
                arg.setModifier(NMM_Arg.MOD_N7);
             }
-            else if(CREATE_MODMATRIX_TYPE_VEL_RAND == _type)
+            else if(CREATE_MODMATRIX_TYPE_VEL_RAND_MUL == _type)
             {
                // Velocity randomization
-               //  (note) create random value and multiply by constant and breathctl CC
+               //  (note) multiply by random value * constant * breathctl CC
                mmEn.b_op = true;
-               mmEn.op   = NMM_Entry.OP_MUL;
+               mmEn.op   = NMM_Entry.OP_MUL;  // Dst = Src1*Src2 + Src3*Src4
                mmEn.name = portName+" vel rand: vel*rand*ctl";
 
                arg <= mmEn.arg_dst; // output (velocity)
@@ -4302,6 +4305,46 @@ class Node {
                arg.setSH(NMM_Arg.SH_INF);
                arg.setDefValueId(NMM_Arg.DEF_HIGH/*127*/);
                arg.setModifier(NMM_Arg.MOD_N7);
+            }
+            else if(CREATE_MODMATRIX_TYPE_VEL_RAND_ADD == _type)
+            {
+               // Velocity randomization
+               //  (note) offset by random value * constant
+               mmEn.b_op = true;
+               mmEn.op   = NMM_Entry.OP_MIX;  // Dst = Src1*Src2 + Src3*Src4
+               mmEn.name = portName+" vel rand: vel+rand*ctl";
+
+               arg <= mmEn.arg_dst; // output (velocity)
+               arg.setDispType(NMM_Arg.TYPE_VELOCITY);
+               arg.setDispDevIdx(mmPortIdx/*macro port*/);
+               arg.setModifier(NMM_Arg.MOD_N7);
+
+               arg <= mmEn.getIndexedArg(0); // arg1 (velocity input)
+               arg.setDispType(NMM_Arg.TYPE_VELOCITY);
+               arg.setDispDevIdx(mmPortIdx/*macro port*/);
+               arg.setModifier(NMM_Arg.MOD_N7);
+
+               arg <= mmEn.getIndexedArg(1); // arg2 (1.0 / input scaling)
+               arg.setDispType(NMM_Arg.TYPE_CONST);
+               arg.setConstValRange(NMM_Arg.VAL_RANGE_0_10);
+               arg.setConstValType(NMM_Arg.CONST_TYPE_FLOAT);
+               arg.setConstVal(1.0/*input scaling*/);
+
+               arg <= mmEn.getIndexedArg(2); // arg3 (random)
+               arg.setDispType(NMM_Arg.TYPE_RANDOM);
+               arg.setRandValRange(NMM_Arg.VAL_RANGE_0_127);
+               arg.setEnableRandValSigned(true);
+               arg.setRandMin(-64);
+               arg.setRandMax( 64);
+               arg.setRandMinTime(0.02);
+               arg.setRandMaxTime(0.07);
+               arg.setModifier(NMM_Arg.MOD_N7);
+
+               arg <= mmEn.getIndexedArg(3); // arg4 (const)
+               arg.setDispType(NMM_Arg.TYPE_CONST);
+               arg.setConstValRange(NMM_Arg.VAL_RANGE_0_10);
+               arg.setConstValType(NMM_Arg.CONST_TYPE_FLOAT);
+               arg.setConstVal(1.0/*input scaling*/);
             }
             else if(CREATE_MODMATRIX_TYPE_VEL_MW == _type)
             {
