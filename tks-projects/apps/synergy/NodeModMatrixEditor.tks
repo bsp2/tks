@@ -17,7 +17,7 @@
 // ----          27Jan2021, 13May2021, 21Jul2021, 11Feb2023, 19Feb2023, 24Mar2023, 23Jun2023
 // ----          27Jul2023, 21Sep2023, 03Oct2023, 14Oct2023, 19Oct2023, 21Oct2023, 31Oct2023
 // ----          22Mar2024, 06Oct2024, 07Oct2024, 28Feb2025, 08Feb2026, 30Oct2026, 31Oct2026
-// ----          12Nov2026, 05Dec2026
+// ----          12Nov2026, 05Dec2026, 06Dec2026
 // ----
 // ----
 // ----
@@ -2565,26 +2565,6 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
       handleScript1();
    }
 
-   // <method_parse.png>
-   protected method getScriptWord(StringArray _words, int _idx, int _lastIdx) : String {
-      if(_idx <= _lastIdx)
-         return _words.get(_idx);
-      else
-         throw NMM_Arg::ParseError("Parse: word idx="+_idx+" out of bounds (lastIdx="+_lastIdx+")");
-   }
-
-   // <method_parse.png>
-   protected method getNextScriptWord() : String {
-      return getScriptWord(script_words, script_word_idx++, script_word_last_idx);
-   }
-
-   // <method_parse.png>
-   protected method expectScriptWord(String _s) {
-      String n <= getNextScriptWord();
-      if(n != _s)
-         throw NMM_Arg::ParseError("Parse: expected \""+_s+"\", have \""+n+"\"");
-   }
-
    // <method.png>
    protected method scriptExpandSourceDelimiters(String _s) {
 
@@ -2624,7 +2604,7 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
       last_script = _script;
 
       if(NodeModMatrixEditor.b_script_debug)
-         log4 "parse \""+_script+"\"";
+         log2 "parse \""+_script+"\"";
 
       scriptExpandSourceDelimiters(_script);
       script_words <= _script.splitSpace(true/*bConsiderQuotes*/);
@@ -2633,12 +2613,34 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
       {
          if(script_words.numElements > 0)
          {
+            // Lowercase words and find arg mapping (optional)
             String *w;
+            String sArgOrder <= null;
+            int argOrderState = 0;  // 0=unknown, 1='w' found, 2='o' found
             foreach w in script_words
+            {
                w.toLower();
 
+               // log4 "w.quotFlag="+w.quotFlag+" w=\'"+w+"\'";
+               if(0 == w.quotFlag)
+               {
+                  if(2 == argOrderState)
+                  {
+                     sArgOrder <= w;
+                     // log4 "NodeModMatrixEditor::parseEntry: found sArgOrder="+sArgOrder;
+                     argOrderState = 0;
+                  }
+                  else if(w == "o")
+                     argOrderState = 1;
+                  else if(1 == argOrderState && w == ":")
+                     argOrderState = 2;
+                  else
+                     argOrderState = 0;
+               }
+            }
+
             if(NodeModMatrixEditor.b_script_debug)
-               log4 "script words="+#(script_words);
+               log2 "script words="+#(script_words);
 
             script_word_idx = 0;
             script_word_last_idx = script_words.numElements -1;
@@ -2674,6 +2676,9 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
                opWordIdx++;
             }
 
+            if(null != sArgOrder)
+               opWordIdx += 3;  // skip 'o', ':', <orderstring>
+
             boolean bKeepOpAndDest = false;
 
             if(!bHaveOp)
@@ -2703,10 +2708,34 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
                {
                   en.setOp(opIdx);
 
+                  if(null != sArgOrder)
+                  {
+                     opArgs.empty();
+                     int opOrderCharIdx = 0;
+                     loop(sArgOrder.numChars - opOrderCharIdx)
+                     {
+                        switch(sArgOrder.getc(opOrderCharIdx))
+                        {
+                           case 'd':  opArgs.add(0);  break;  // Dest
+                           case '1':  opArgs.add(1);  break;  // Arg1
+                           case '2':  opArgs.add(2);  break;  // Arg2
+                           case '3':  opArgs.add(3);  break;  // Arg3
+                           case '4':  opArgs.add(4);  break;  // Arg4
+                        }
+                        opOrderCharIdx++;
+                     }
+                     // log4 "NodeModMatrixEditor::parseEntry: custom opArgs order = "+opArgs;
+                  }
+                  else
+                  {
+                     // Entry uses default mapping
+                     opArgs = NMM_Entry.op_def_args.get(opIdx);
+                  }
+
                   if(0 != opWordIdx)
                   {
                      // Parse dest
-                     en.arg_dst.parseScript(script_words, 0, opWordIdx - 1);
+                     en.arg_dst.parseScript(script_words, 0, opWordIdx - ((null != sArgOrder) ? (1+3) : 1));
                      script_word_idx = opWordIdx + 1;
                   }
                   else
@@ -3792,7 +3821,9 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
 
    // <ui_handle.png>
    protected method handleTogglePlayFrameOnly() {
-      cb_play_frame.toggleSelectionAction();
+      modmatrix.setEnableProcessPlayFrameOnly(!modmatrix.getEnableProcessPlayFrameOnly());
+      cb_play_frame.setSelected(modmatrix.getEnableProcessPlayFrameOnly());
+      loginfo "Process-play-frame-only is "+Utils.GetEnableString(modmatrix.getEnableProcessPlayFrameOnly());
    }
 
    // <method.png>
@@ -3829,7 +3860,6 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
 
    // <method_handle.png>
    public virtual handleStartPlaying() {
-
       log3 "NodeModMatrixEditor::handleStartPlaying";
 
       // // // modmatrix.nodeCopyLastPatternStartSongOffsetFromEditor();
@@ -3837,7 +3867,6 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
 
    // <method_handle.png>
    public virtual handleStopPlaying(boolean _bAllowBookmark) {
-
       log3 "NodeModMatrixEditor::handleStopPlaying";
 
       // // // modmatrix.nodeCopyLastPatternStartSongOffsetFromEditor();
@@ -3845,7 +3874,6 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
 
    // <method_handle.png>
    public virtual handleSongPosSelected() {
-
       log3 "NodeModMatrixEditor::handleSongPosSelected";
 
       // called from UI thread while =replay= is locked
@@ -3905,7 +3933,7 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
 
    // <ui_mouse.png>
    public virtual onMouse(MouseEvent _ev) : boolean {
-      //log4 "onMouse: _ev.changed_state="+_ev.changed_state+" _ev.current_state="+_ev.current_state;
+      // log4 "onMouse: _ev.changed_state="+_ev.changed_state+" _ev.current_state="+_ev.current_state;
 
       return NodeEditor::onMouse(_ev);
    }
@@ -4013,7 +4041,7 @@ class NodeModMatrixEditor extends NodeEditor, ActionProvider, MIDIMapEventListen
 
    // <ui_kbd.png>
    public virtual onKey(Key _k) : boolean {
-      // log4 "NodeModMatrixEditor::onKey: k.name="+_k.name+" k.pressed="+_k.pressed;
+      // log2 "NodeModMatrixEditor::onKey: k.name="+_k.name+" k.pressed="+_k.pressed+" k.mod="+_k.mod;
 
       switch(_k.pressed)
       {
