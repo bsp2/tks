@@ -12,7 +12,7 @@
 // ----          28Feb2018, 01Mar2018, 21May2018, 21Jul2018, 05Jan2019, 31Jul2019, 17Nov2019
 // ----          03Feb2021, 16Feb2021, 13Apr2021, 07Dec2021, 18Dec2022, 08Jul2023, 21Sep2023
 // ----          01Nov2023, 22Mar2024, 05Jan2025, 17Apr2026, 18Apr2026, 23Apr2026, 24Apr2026
-// ----          08May2026, 17May2026, 31Oct2026, 07Nov2026, 16Nov2026, 17Nov2026
+// ----          08May2026, 17May2026, 31Oct2026, 07Nov2026, 16Nov2026, 17Nov2026, 08Dec2026
 // ----
 // ----
 // ----
@@ -152,6 +152,66 @@ class ModGridEmptyButton : ModGridButtonBase {
       }
    }
 
+   // <method.png>
+   protected method genSTFXSubMenu(PopupMenu spm) {
+      local StringArray aPlugins;  // e.g. "Zebra"  (matches ZebraHZ, Zebra2, Zebra3, ..)
+
+      local String buf;
+      if(buf.loadLocal(Utils.ToNativePathName("$(ROOT)/plugin_filters_stfx.ini"), false/*bRemoveCR*/))
+      {
+         buf.replace("\r","");  // bRemoveCR replaces it with ' '
+         boolean bCatList = true;
+         String curCat = "Other";
+         local StringArray lines <= buf.splitChar('\n');
+
+         if(null != lines)
+         {
+            String *line;
+            foreach line in lines
+            {
+               if(!line.isBlank())
+               {
+                  if!(line.trim() <= "#")
+                  {
+                     if(line <= "[")
+                     {
+                        bCatList = false;
+                        line.trim();
+                        if(line.endsWith("]"))
+                        {
+                           line.replace("[", "");
+                           line.replace("]", "");
+                           curCat = line;
+                        }
+                     }
+                     else if(line & "default=")
+                     {
+                     }
+                     else if(bCatList)
+                     {
+                     }
+                     else
+                     {
+                        // log4 "add filter_mapping \""+line+"\" => \""+curCat+"\"";
+                        if("menu" == curCat)
+                        {
+                           aPlugins.add(line);
+                        }
+                     }
+                  }
+               }
+            } // loop lines
+
+         } // if lines
+      } // if load .ini
+
+      local String *sPlugin;
+      foreach sPlugin in aPlugins
+      {
+         PopupMenuButton pmb <= spm.addDefaultButton(sPlugin, "new_stfx_"+sPlugin.toLower());
+      }
+   }
+
    // <ui_show.png>
    public method showContextMenu(boolean _bBelowLayer) {
 
@@ -209,6 +269,12 @@ class ModGridEmptyButton : ModGridButtonBase {
       pmb <= spm.addDefaultButton("Audio to RPN",        "new_builtin_audio2rpn");
       pmb.setToolTipCaption(" (note) converts left/mono channel audio to RPN 100..115\n\n (note) e.g. for ES-6 DC coupled modular audio interface");
       pmb <= spm.addDefaultButton("Label",               "new_builtin_label");
+
+      pm.addSeparator();
+      spm <= PopupMenu.New(pm);
+      pmb <= pm.addIconMenu("STFX", "add", deref spm);
+      pmb.setIconScale(0.5);
+      genSTFXSubMenu(spm);
 
       pm.addSeparator();
       spm <= PopupMenu.New(pm);
@@ -339,6 +405,21 @@ class ModGridEmptyButton : ModGridButtonBase {
    }
 
    // <ui_handle.png>
+   protected method handleCreateModSTFX(String _acName) {
+      local String sFlt <= _acName.replace("new_stfx_","");
+      log1 "ModGridEmptyButton::handleCreateModSTFX: sFlt=\""+sFlt+"\"";
+      StPluginInfo info <= VoicePlugins.FindFirstVoicePluginInfoByFilterString(sFlt);
+      if(null != info)
+      {
+         if(parent_modgrid.createModSTFXAt(grid_x, grid_y, info.id, "menu"/*try init_menu preset*/))
+         {
+            parent_modgrid.provideChanged(grid_x);
+            log1 "ModGridEmptyButton::handleCreateModSTFX: plugin \""+info.id+"\" instance created";
+         }
+      }
+   }
+
+   // <ui_handle.png>
    protected method handleCreateDefaultMod() {
       log1 "ModGridEmptyButton::handleCreateDefaultMod";
       Lane lane <= parent_modgrid.getLaneByIdx(grid_x);
@@ -411,6 +492,11 @@ class ModGridEmptyButton : ModGridButtonBase {
                   else if(acName <= "new_vst2_")
                   {
                      handleCreateModVST2(acName);
+                     return true;
+                  }
+                  else if(acName <= "new_stfx_")
+                  {
+                     handleCreateModSTFX(acName);
                      return true;
                   }
                   loginfo "Select: "+acName;

@@ -17,7 +17,7 @@
 // ----          04Oct2023, 01Nov2023, 05Nov2023, 24Nov2023, 22Mar2024, 03Jul2024, 05Jul2024
 // ----          10Aug2024, 23Sep2024, 27Sep2024, 27Dec2024, 05Jan2025, 08Jan2025, 11Dec2025
 // ----          13Dec2025, 17Apr2026, 18Apr2026, 24Apr2026, 08May2026, 17May2026, 31Oct2026
-// ----          07Nov2026, 16Nov2026, 17Nov2026, 18Nov2026
+// ----          07Nov2026, 16Nov2026, 17Nov2026, 18Nov2026, 08Dec2026
 // ----
 // ----
 // ----
@@ -504,7 +504,6 @@ class ModGrid : Panel, Control {
                btEmpty.grid_x = gridX;
                btEmpty.grid_y = gridY;
                btEmpty.num_lanes = track.lanes.numElements;
-               btEmpty.setUserData(UnsignedInteger.New((gridX << 16) | gridY));
                all_buttons.add(btEmpty);
                mp.addLayer(deref btEmpty, Layout.CENTER);
 
@@ -820,6 +819,8 @@ class ModGrid : Panel, Control {
 
    // <ui_handle.png>
    public method handleDeleteMod(Mod _mod) {
+      boolean bOldSuppressUnderrunError = Audio.PushSuppressUnderrunError();
+
       hideModParamSetDialog();
 
       int modLaneIdx = track.findLaneIdxByMod(_mod);
@@ -862,6 +863,8 @@ class ModGrid : Panel, Control {
       updateGrid(true/*bRelayout*/);
       loginfo("Delete "+numDeleted+" instance"+Utils.GetPluralString(numDeleted));
       PageTrack.FocusCursorButton();
+
+      Audio.PopSuppressUnderrunError(bOldSuppressUnderrunError);
    }
 
    // <method.png>
@@ -1835,7 +1838,7 @@ class ModGrid : Panel, Control {
    }
 
    // <method.png>
-   public =replay= method createModSTFXAt(int _gridX, int _gridY, String _uid, String _filterHintOrNull) {
+   public =replay= method createModSTFXAt(int _gridX, int _gridY, String _uid, String _filterHintOrNull) : boolean {
       Lane lane <= track.getOrCreateLaneByIdx_Sync(_gridX);
       int numCreated = 0;
       if(null != lane)
@@ -1851,7 +1854,10 @@ class ModGrid : Panel, Control {
 
          Audio.PopSuppressUnderrunError(bOldSuppressUnderrunError);
          loginfo("Create "+numCreated+" instance"+Utils.GetPluralString(numCreated)+" (uid="+_uid+")");
+
+         return true;
       }
+      return false;
    }
 
    // <ui_handle.png>
@@ -1990,13 +1996,22 @@ class ModGrid : Panel, Control {
       log1 "ModGrid::onDropObject: o="+#(_o)+" ev.mouse_rel=("+_ev.mouse_rel_x+";"+_ev.mouse_rel_y+")";
       if(null != first_child)
       {
-         Layer bt <= first_child.layerAt2f(_ev.mouse_rel_x, _ev.mouse_rel_y);
+         Layer l <= first_child.layerAt2f(_ev.mouse_rel_x, _ev.mouse_rel_y);
+         ModGridButtonBase bt <= null;
+         while(null != l)
+         {
+            if(l instanceof ModGridButtonBase)
+            {
+               bt <= l;
+               break;
+            }
+            l <= l.parent;
+         }
          log1 "ModGrid::onDropObject: bt="+#(bt)+" rel="+_ev.getRelString();
 
          int gridX;
          int gridY;
          Mod *mod;
-         UnsignedInteger *ui;
 
          if(_o instanceof CLAPPluginEntry)
          {
@@ -2006,16 +2021,16 @@ class ModGrid : Panel, Control {
             {
                // Replace existing mod
                mod <= bt.getUserData();
-               gridX = track.findLaneIdxByMod(mod);
-               gridY = mod.ui_grid_y;
-               log1 "ModGrid::onDropObject: replace CLAP cell=("+gridX+";"+gridY+")";
+               gridX = bt.grid_x;
+               gridY = bt.grid_y;
+               log1 "ModGrid::onDropObject: replace mod="+#(mod)+" by CLAP instance at cell=("+gridX+";"+gridY+")";
+               handleDeleteMod(mod);
                createModCLAPAt(gridX, gridY, enCLAP.getUniqueIDString(), root_form.pg_track.getFilterPreset());
             }
             else if(bt instanceof ModGridEmptyButton)
             {
-               ui <= bt.getUserData();
-               gridX = (ui >> 16);
-               gridY = (ui & 65535);
+               gridX = bt.grid_x;
+               gridY = bt.grid_y;
                // Create new instance at empty cell
                log1 "ModGrid::onDropObject: create new CLAP instance at cell=("+gridX+";"+gridY+")";
                createModCLAPAt(gridX, gridY, enCLAP.getUniqueIDString(), root_form.pg_track.getFilterPreset());
@@ -2029,16 +2044,16 @@ class ModGrid : Panel, Control {
             {
                // Replace existing mod
                mod <= bt.getUserData();
-               gridX = track.findLaneIdxByMod(mod);
-               gridY = mod.ui_grid_y;
-               log1 "ModGrid::onDropObject: replace VST2 cell=("+gridX+";"+gridY+")";
+               gridX = bt.grid_x;
+               gridY = bt.grid_y;
+               log1 "ModGrid::onDropObject: replace mod="+#(mod)+" by VST2 instance at cell=("+gridX+";"+gridY+")";
+               handleDeleteMod(mod);
                createModVST2At(gridX, gridY, enVST2.getUniqueIDString(), root_form.pg_track.getFilterPreset());
             }
             else if(bt instanceof ModGridEmptyButton)
             {
-               ui <= bt.getUserData();
-               gridX = (ui >> 16);
-               gridY = (ui & 65535);
+               gridX = bt.grid_x;
+               gridY = bt.grid_y;
                // Create new instance at empty cell
                log1 "ModGrid::onDropObject: create new VST2 instance at cell=("+gridX+";"+gridY+")";
                createModVST2At(gridX, gridY, enVST2.getUniqueIDString(), root_form.pg_track.getFilterPreset());
@@ -2047,22 +2062,22 @@ class ModGrid : Panel, Control {
          else if(_o instanceof StPluginInfo)
          {
             StPluginInfo enSTFX <= _o;
-            if(bt instanceof ModGridSTFXButton)
+            if(bt instanceof ModGridButton)
             {
                // Replace existing mod
                mod <= bt.getUserData();
-               gridX = track.findLaneIdxByMod(mod);
-               gridY = mod.ui_grid_y;
-               log1 "ModGrid::onDropObject: replace cell=("+gridX+";"+gridY+")";
+               gridX = bt.grid_x;
+               gridY = bt.grid_y;
+               log1 "ModGrid::onDropObject: replace mod="+#(mod)+" by STFX instance at cell=("+gridX+";"+gridY+")";
+               handleDeleteMod(mod);
                createModSTFXAt(gridX, gridY, enSTFX.getId(), root_form.pg_track.getFilterPreset());
             }
             else if(bt instanceof ModGridEmptyButton)
             {
-               ui <= bt.getUserData();
-               gridX = (ui >> 16);
-               gridY = (ui & 65535);
+               gridX = bt.grid_x;
+               gridY = bt.grid_y;
                // Create new instance at empty cell
-               log1 "ModGrid::onDropObject: create new instance at cell=("+gridX+";"+gridY+")";
+               log1 "ModGrid::onDropObject: create new STFX instance at cell=("+gridX+";"+gridY+")";
                createModSTFXAt(gridX, gridY, enSTFX.getId(), root_form.pg_track.getFilterPreset());
             }
          }
