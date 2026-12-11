@@ -1,7 +1,7 @@
 // ----
 // ---- file   : plugin.h
 // ---- legal  : Distributed under terms of the MIT license (https://opensource.org/licenses/MIT)
-// ----          Copyright 2020-2024 by bsp
+// ----          Copyright 2020-2026 by bsp
 // ----
 // ----          Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 // ----          associated documentation files (the "Software"), to deal in the Software without restriction, including
@@ -25,6 +25,7 @@
 // ---- changed: 17May2020, 18May2020, 19May2020, 20May2020, 24May2020, 31May2020, 06Jun2020
 // ----          08Jun2020, 16Aug2021, 03Sep2023, 30Nov2023, 04Dec2023, 22Dec2023, 06Jan2024
 // ----          19Jan2024, 21Jan2024, 08Feb2024, 15Feb2024, 10Aug2024, 19Sep2024, 07Nov2024
+// ----          11Dec2026
 // ----
 // ----
 // ----
@@ -89,6 +90,9 @@ typedef void *st_ui_handle_t;
 
 // flags: plugin supports voicebus cross modulation
 #define ST_PLUGIN_FLAG_XMOD             (1u << 3)
+
+// flags: plugin implements an envelope
+#define ST_PLUGIN_FLAG_ENV              (1u << 4)
 
 // Maximum number of layers / voice buses
 #define ST_PLUGIN_MAX_LAYERS  (32u)
