@@ -5,7 +5,7 @@
 
 id     env_am_adsr_md0_v1
 name   env_am_adsr_md0_v1
-cat    amp
+cat    env
 author bsp
 
 #oversample 4

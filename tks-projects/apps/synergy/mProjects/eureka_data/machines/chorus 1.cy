@@ -1,4 +1,5 @@
 id chorus_1
+cat chorus
 author bsp
 
 # declare param p_amp and mod m_amp

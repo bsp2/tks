@@ -1,4 +1,5 @@
 id chorus_tri_1
+cat chorus
 author bsp
 
 mp dry       0.5 0 1
