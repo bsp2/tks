@@ -1,6 +1,6 @@
 % Cycle Sample Generator / Soft Synth
 % bsp
-% 15-May-2026
+% 12-Dec-2026
 >>>
 11Oct2020, 13Oct2020, 14Oct2020, 31Jul2021, 12Aug2021, 24Aug2021, 16Jan2022,
 06Jan2023, 07Jan2023, 28Mar2023, 07Apr2023, 19Apr2023, 04May2023, 05May2023,
@@ -15,7 +15,7 @@
 10Nov2024, 30Nov2024, 04Dec2024, 06Dec2024, 13Dec2024, 15Dec2024, 17Dec2024,
 18Dec2024, 19Dec2024, 20Dec2024, 21Dec2024, 22Dec2024, 23Dec2024, 08Jan2025,
 09Jan2025, 13Jan2025, 14Jan2025, 15Jan2025, 29Jan2025, 29May2025, 31May2025,
-01Jun2025, 12Jun2025, 25Apr2026, 15May2026
+01Jun2025, 12Jun2025, 25Apr2026, 15May2026, 11Dec2026, 12Dec2026
 <<<
 $(var:header)
 
@@ -114,11 +114,11 @@ Keywords used in plugin-generation mode:
 |+                    |+$(buf!plugin_name)
 | author             :| Plugin author (optional)
 | cat                :|
-|+category            |+Plugin category (optional. def="osc")
+|+category            |+Plugin category (optional. def="osc". use "env" for plugins that emit an envelope (CV), or "amp", "chorus", "comparator", "compressor", "convolver", "dac", "delay", "enhance", "eq", "filter", "flanger", "gate", "limiter", "lofi", "mixer", "pan", "pitch", "reverb", "ringmod", "transient", "unknown", "waveshaper", or "utility" for FX plugins)
 |+                    |+$(buf!plugin_cat)
 | param               | Declare plugin parameter (shortcut form: `p`)
 | param_values        | Declare plugin preset values (shortcut form: `pv`)
-| mod                 | Declare plugin modulation target (shortcut form: `m`)
+| mod                 | Declare plugin modulation target (shortcut form: `m`). When the plugin is used as a track effect, a `gate` mod will be set to 1.0 on note-on, and 0.0 on note-off (e.g. for envelope-shapers).
 | modparam            | Declare plugin parameter and modulation target (param will be prefixed with `p\_`, modulation with `m\_`) (shortcut form: `mp`)
 | xinc                | import native code (C / C++) extension module (e.g. `xinc xamp`). The file suffix `.h` is auto-appended.
 ].cmdline Plugin Keywords
