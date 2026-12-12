@@ -28,7 +28,7 @@
 // ----          11Aug2023, 08Sep2023, 19Sep2023, 22Sep2023, 18Nov2023, 03Oct2024, 07Dec2024
 // ----          04Jan2025, 09Jan2026, 10Apr2026, 09May2026, 15May2026, 17May2026, 18May2026
 // ----          19May2026, 20May2026, 22May2026, 23May2026, 25May2026, 26May2026, 08Sep2026
-// ----          10Sep2026, 11Sep2026, 12Sep2026
+// ----          10Sep2026, 11Sep2026, 12Sep2026, 12Dec2026
 // ----
 // ----
 // ----
@@ -2168,8 +2168,10 @@ public:
       st_plugin_info_t   *info;
       st_plugin_shared_t *shared;
       st_plugin_voice_t  *voice;
+      sS32                mod_idx_gate;  // env-shaper plugins ('gate' mod). -1 if not available
    } plugins[SR_MAX_TRACK_PLUGINS];
    sUI num_plugins;
+   sBool b_has_gate_mod;  // 1=any plugin has 'gate' mod (mod_idx_gate != -1)
 #endif // SR_TRACK_FX
    sU8 cc_modwheel;
    sU8 cc_breath;
@@ -2282,9 +2284,10 @@ public:
             voice = sr_create_plugin_instance_by_def(def);
             if(NULL != voice)
             {
-               plugins[num_plugins].info   = def->info;
-               plugins[num_plugins].shared = voice->shared;
-               plugins[num_plugins].voice  = voice;
+               plugins[num_plugins].info          = def->info;
+               plugins[num_plugins].shared        = voice->shared;
+               plugins[num_plugins].voice         = voice;
+               plugins[num_plugins].mod_idx_gate  = -1;
                num_plugins++;
                Dinfov("[...] SR_Track::addPluginById: added plugin id=\"%s\"\n", _id);
             }
@@ -2592,6 +2595,23 @@ public:
                      sSI note = sSI(_note) + track->note_trp;
                      note = sRANGE(note, 0, 127);
 
+                     // Update track fx env-shaper "gate" mod (note on)
+                     if(track->b_has_gate_mod)
+                     {
+                        for(sUI pluginIdx = 0u; pluginIdx < track->num_plugins; pluginIdx++)
+                        {
+                           if(-1 != track->plugins[pluginIdx].mod_idx_gate)
+                           {
+                              track->plugins[pluginIdx].info->set_mod_value(
+                                 track->plugins[pluginIdx].voice,
+                                 (sUI)track->plugins[pluginIdx].mod_idx_gate,
+                                 1.0f,
+                                 0u/*frameOff*/
+                                                                            );
+                           }
+                        }
+                     }
+
                      SR_Sample *smp = findSampleByPrgId(track->cur_prg);
                      Dreplay("[trc] midiNoteOn: port=%u(%c) ch=%u note=%d vel=%u prg=%u smp=%p\n", _port, (char)(_port+'a'), _ch, note, _vel, track->cur_prg, smp);
                      if(NULL != smp)
@@ -2658,6 +2678,23 @@ public:
                {
                   sSI note = sSI(_note) + track->note_trp;
                   note = sRANGE(note, 0, 127);
+
+                  // Update track fx env-shaper "gate" mod (note off)
+                  if(track->b_has_gate_mod)
+                  {
+                     for(sUI pluginIdx = 0u; pluginIdx < track->num_plugins; pluginIdx++)
+                     {
+                        if(-1 != track->plugins[pluginIdx].mod_idx_gate)
+                        {
+                           track->plugins[pluginIdx].info->set_mod_value(
+                              track->plugins[pluginIdx].voice,
+                              (sUI)track->plugins[pluginIdx].mod_idx_gate,
+                              0.0f,
+                              0u/*frameOff*/
+                                                                         );
+                        }
+                     }
+                  }
 
                   // SR_Sample *smp = findSampleByPrgId(track->cur_prg);
                   Dreplay("[trc] midiNoteOff: port=%u ch=%u note=%u vel=%u\n", _port, _ch, _note, _vel);
@@ -3405,6 +3442,7 @@ extern "C" sr_bool_t sr_proj_load_buffer(sr_proj_t _proj,
                track->midi_port      = ifs.u8();   // (todo) port/ch could be merged into one byte
                track->midi_ch        = ifs.s8();
                track->orig_track_idx = ifs.s8();
+               track->b_has_gate_mod = YAC_FALSE;
 
                const sUI numMods = ifs.u8();
                // Dprintf("xxx track %u numMods=%u\n", trackIdx, numMods);
@@ -3464,6 +3502,18 @@ extern "C" sr_bool_t sr_proj_load_buffer(sr_proj_t _proj,
                         (void)paramVal;
 #endif // SR_TRACK_FX
                      } // loop params
+
+                     // 'gate' mod input (env-shaper, ..) (v2+)
+                     if(ver >= 2)
+                     {
+                        sS8 modIdxGate = ifs.s8();
+                        if(-1 != modIdxGate)
+                        {
+                           track->plugins[track->num_plugins-1u].mod_idx_gate = modIdxGate;
+                           track->b_has_gate_mod = YAC_TRUE;
+                        }
+                     }
+
                      totalNumFX++;
                   }
                } // loop mods
