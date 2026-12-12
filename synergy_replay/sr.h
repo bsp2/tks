@@ -27,7 +27,7 @@
 // ---- changed: 13Apr2023, 14Apr2023, 15Apr2023, 20Apr2023, 21Apr2023, 22Apr2023, 23Apr2023
 // ----          11Aug2023, 08Sep2023, 19Sep2023, 22Sep2023, 18Nov2023, 03Oct2024, 07Dec2024
 // ----          04Jan2025, 09Jan2026, 10Apr2026, 09May2026, 15May2026, 17May2026, 18May2026
-// ----          19May2026, 20May2026, 22May2026, 24May2026, 26May2026
+// ----          19May2026, 20May2026, 22May2026, 24May2026, 26May2026, 12Dec2026
 // ----
 // ----
 // ----
@@ -46,7 +46,7 @@ extern "C" {
 #define SR_MAX_SAMPLES        128
 #define SR_MAX_PLUGIN_DEFS     32
 #define SR_MAX_TRACK_OUTPUTS    8
-#define SR_MAX_TRACK_PLUGINS    4
+#define SR_MAX_TRACK_PLUGINS    8
 
 // ---------------------------------------- default sample rate and output volume
 #ifndef SR_MIX_RATE
