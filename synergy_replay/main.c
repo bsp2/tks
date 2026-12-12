@@ -56,13 +56,25 @@
 #ifdef DEMO_3
 #define SONGNAME "demo_3_fm-a"
 #define CYCLE_CALC_FXN cycle_calc_waveform_demo_3_fm_a
-#elif defined(DEMO_SIMPLE)
+#define DEMO_INCLUDED defined
+#endif // DEMO_3
+
+#ifdef DEMO_SIMPLE
 #define SONGNAME "simple"
 #define CYCLE_CALC_FXN cycle_calc_waveform_simple
-#else
+#define DEMO_INCLUDED defined
+#endif // DEMO_SIMPLE
+
+#ifdef DEMO_SIMPLE3
+#define SONGNAME "simple3"
+#define CYCLE_CALC_FXN cycle_calc_waveform_simple3
+#define DEMO_INCLUDED defined
+#endif // DEMO_SIMPLE3
+
+#ifndef DEMO_INCLUDED
 #define SONGNAME "demo_2-s-sr"
 #define CYCLE_CALC_FXN cycle_calc_waveform_demo_2_s_sr
-#endif // DEMO_3
+#endif // !DEMO_INCLUDED
 
 extern void CYCLE_CALC_FXN (float *_wfAddr);
 
@@ -111,14 +123,19 @@ extern st_plugin_info_t *biquad_lsh_2_init (void);
 extern st_plugin_info_t *biquad_hsh_1_init (void);
 extern st_plugin_info_t *biquad_hsh_2_init (void);
 extern st_plugin_info_t *chorus_tri_1_init (void);
+extern st_plugin_info_t *clip_init (void);
 extern st_plugin_info_t *cycle_rms_comp_stereo_1_init (void);
+extern st_plugin_info_t *env_adsr_md0_v1_init (void);
 extern st_plugin_info_t *dly_2_init (void);
+extern st_plugin_info_t *dly_flt_2_init (void);
 extern st_plugin_info_t *dly_flt_2_mod_init (void);
 extern st_plugin_info_t *eq3_init (void);
 extern st_plugin_info_t *gain_init (void);
 // extern st_plugin_info_t *gm_rng_convolve_init (void);
+extern st_plugin_info_t *obxd_vcf_init (void);
 extern st_plugin_info_t *resample_linear_init (void);
 extern st_plugin_info_t *schroederverb_init (void);
+extern st_plugin_info_t *stereo_waveshaper_ms_1_init (void);
 extern st_plugin_info_t *valley_plateau_init (void);
 extern st_plugin_info_t *ws_tanh_asym_init (void);
 extern st_plugin_info_t *ws_fm_init (void);
@@ -313,6 +330,22 @@ static void loc_register_plugins_demo_simple(void) {
    sr_register_plugin(&bitflipper_init);
    sr_register_plugin(&tuned_fb_init);
 }
+#elif defined(DEMO_SIMPLE3)
+static void loc_register_plugins_demo_simple3(void) {
+   sr_register_plugin(&bitflipper_init);
+   sr_register_plugin(&clip_init);
+   sr_register_plugin(&cycle_rms_comp_stereo_1_init);
+   sr_register_plugin(&env_adsr_md0_v1_init);
+   sr_register_plugin(&dly_2_init);
+   sr_register_plugin(&dly_flt_2_init);
+   sr_register_plugin(&eq3_init);
+   sr_register_plugin(&gain_init);
+   sr_register_plugin(&obxd_vcf_init);
+   sr_register_plugin(&ws_tanh_asym_init);
+   sr_register_plugin(&schroederverb_init);
+   sr_register_plugin(&stereo_waveshaper_ms_1_init);
+   sr_register_plugin(&ws_tanh_asym_init);
+}
 #else
 static void loc_register_plugins_demo_2(void) {
    sr_register_plugin(&amp_init);
@@ -365,6 +398,8 @@ int main(int argc, char**argv) {
    loc_register_plugins_demo_3();
 #elif defined(DEMO_SIMPLE)
    loc_register_plugins_demo_simple();
+#elif defined(DEMO_SIMPLE3)
+   loc_register_plugins_demo_simple3();
 #else
    loc_register_plugins_demo_2();
 #endif // DEMO_3
