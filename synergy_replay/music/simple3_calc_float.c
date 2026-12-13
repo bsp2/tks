@@ -1,4 +1,4 @@
-// auto-generated on 20261212-123545
+// auto-generated on 20261213-124849
 
 //         name: sine off=0 num=24000
 //  sample_rate: 48000
@@ -39,6 +39,20 @@ extern short cycle_sine_tbl_i[16384];
 extern float cycle_xfade_buf[4096];
 
 static float ffrac_s(float _f) { int i; if(_f >= 0.0f) { i = (int)_f; return _f - (float)i; } else { i = (int)-_f; return 1.0f - (-_f - (float)i); } }
+
+#ifdef AMIGA
+static inline int mulsw(short b,short c) {
+   int a;
+   asm("mulsw %2,%0":"=d"(a): "0"(c),"d"(b): "cc");
+   return a;
+}
+#else
+static inline int mulsw(short b,short c) {
+  return b * c;
+}
+#endif // AMIGA
+#define Dmulsw_shr(A,B) (mulsw(A, B) >> 11)
+
 
 
 float tmp2_sin_speed__sine_0_;
@@ -88,7 +102,7 @@ static void calc_sine_0_(float *_d) {
 
 
 
-//         name: cycle_bd sat b off=24000 num=4000
+//         name: cycle_bd sat b 8bit 1 off=24000 num=4000
 //  sample_rate: 44100
 //    note_freq: 261.63
 //      #frames: 4000
@@ -96,44 +110,52 @@ static void calc_sine_0_(float *_d) {
 
 
 
-static float var_x_cycle_bd_sat_b_0_bd = 0.0f;
-static float var_wt_x_cycle_bd_sat_b_0_bd = 0.0f;
-static float var_wt_y_cycle_bd_sat_b_0_bd = 0.0f;
-static float var_wt_freq_cycle_bd_sat_b_0_bd = 0.0f;
+static float var_x_cycle_bd_sat_b_8bit_1_0_bd = 0.0f;
+static float var_wt_x_cycle_bd_sat_b_8bit_1_0_bd = 0.0f;
+static float var_wt_y_cycle_bd_sat_b_8bit_1_0_bd = 0.0f;
+static float var_wt_freq_cycle_bd_sat_b_8bit_1_0_bd = 0.0f;
 
-static short curve_0_cycle_bd_sat_b_0_bd[16] = {
+static short curve_0_cycle_bd_sat_b_8bit_1_0_bd[16] = {
 2048, 554, 220, 100, 51, 35, 33, 37, 43, 48, 50, 49, 44, 34, 19, 0, };
-static short curve_3_cycle_bd_sat_b_0_bd[32] = {
+static short curve_3_cycle_bd_sat_b_8bit_1_0_bd[32] = {
 2048, 1746, 1533, 1375, 1255, 1163, 1093, 1040, 1002, 976, 960, 952, 952, 958, 969, 985, 1005, 1028, 1053, 1081, 1110, 1141, 1172, 1202, 1233, 1262, 1289, 1314, 1335, 1352, 1363, 1368, 
 };
-static short curve_4_cycle_bd_sat_b_0_bd[32] = {
+static short curve_4_cycle_bd_sat_b_8bit_1_0_bd[32] = {
 -2023, -1883, -1744, -1605, -1467, -1330, -1193, -1058, -924, -792, -661, -533, -407, -283, -161, -39, 85, 219, 359, 502, 643, 783, 919, 1052, 1183, 1312, 1438, 1563, 1686, 1808, 1928, 2047, 
 };
 
-float tmp5_rmp_step__cycle_bd_sat_b_0_bd;
-float tmp7_rmp_step__cycle_bd_sat_b_0_bd;
-int tmp14_nos_seed1__cycle_bd_sat_b_0_bd;
-int tmp15_nos_seed2__cycle_bd_sat_b_0_bd;
-float tmp17_rmp_step__cycle_bd_sat_b_0_bd;
+int tmp5_rmp_cur;
+short tmp6_rmp_step__cycle_bd_sat_b_8bit_1_0_bd;
+int tmp7_rmp_cur;
+short tmp8_rmp_step__cycle_bd_sat_b_8bit_1_0_bd;
+int tmp12_nos_seed1__cycle_bd_sat_b_8bit_1_0_bd;
+int tmp13_nos_seed2__cycle_bd_sat_b_8bit_1_0_bd;
+int tmp14_rmp_cur;
+short tmp15_rmp_step__cycle_bd_sat_b_8bit_1_0_bd;
 
-static void calc_cycle_bd_sat_b_0_bd(float *_d) {
-   float tmp1_sin_phase = 0.0f;
-   float tmp4_rmp_cur = 0.0f;
-   float tmp6_rmp_cur = 0.0f;
-   short tmp8;
+static void calc_cycle_bd_sat_b_8bit_1_0_bd(float *_d) {
+   short tmp1;
+   short tmp3;
+   short tmp4;
    short tmp9;
-   float tmp13_box_last = 0.0f;
-   float tmp16_rmp_cur = 1.0f;
-   float tmp2;
+   short tmp10;
+   short tmp2_sin_phase = 0;
+   int tmp5_rmp_cur;
    // start=0 end=0.91 #frames=1380.1:
+   int tmp7_rmp_cur;
    // start=0 end=0.93 #frames=8093.53:
+   short tmp11_box_last = 0;
+   int tmp14_rmp_cur;
    // start=1 end=0 #frames=259.744:
    
-   tmp5_rmp_step__cycle_bd_sat_b_0_bd = 0.000659374f;
-   tmp7_rmp_step__cycle_bd_sat_b_0_bd = 0.000114907f;
-   tmp14_nos_seed1__cycle_bd_sat_b_0_bd = 1033877898;
-   tmp15_nos_seed2__cycle_bd_sat_b_0_bd = 1033877898;
-   tmp17_rmp_step__cycle_bd_sat_b_0_bd = -0.00384995f;
+   tmp6_rmp_step__cycle_bd_sat_b_8bit_1_0_bd = 172;
+   tmp8_rmp_step__cycle_bd_sat_b_8bit_1_0_bd = 30;
+   tmp12_nos_seed1__cycle_bd_sat_b_8bit_1_0_bd = 1033877898;
+   tmp13_nos_seed2__cycle_bd_sat_b_8bit_1_0_bd = 1033877898;
+   tmp15_rmp_step__cycle_bd_sat_b_8bit_1_0_bd = -1009;
+      tmp5_rmp_cur = 0;
+      tmp7_rmp_cur = 0;
+      tmp14_rmp_cur = 262144;
    int smpIdx = 0;
    int outIdx = 0;
    int xfadeCaptureLeft = 100;
@@ -145,107 +167,116 @@ static void calc_cycle_bd_sat_b_0_bd(float *_d) {
       float out = 0.0f;
       
       // ========
-      // ======== lane "out" modIdx=0 modString=sin
+      // ======== lane "out" modIdx=0 modString=int
       // ========
       
-      // -- mod="sin" dstVar=out
-      float tmp3;
+      // -- mod="int" dstVar=out
+      tmp1/*out_i*/ = (short)(out * 2048);
+      {
+         
+         // -- mod="sin" dstVar=tmp1/*out_i*/
+         
+         // ---- mod="sin" input "freq" seq 1/1
+         
+         // -- mod="rmp" dstVar=tmp4/*sin_freq*/
+         tmp4/*sin_freq*/ = (tmp5_rmp_cur >> (18-11));
+         tmp5_rmp_cur += tmp6_rmp_step__cycle_bd_sat_b_8bit_1_0_bd;
+         if(tmp5_rmp_cur > 238551) tmp5_rmp_cur = 238551;
+         
+         // -- mod="lut" dstVar=tmp4/*sin_freq*/
+         tmp_i = (tmp4/*sin_freq*/ >> 7);
+         tmp4/*sin_freq*/ = curve_0_cycle_bd_sat_b_8bit_1_0_bd[tmp_i & 15];
+         
+         // -- mod="$SIN_FREQ_RNG" dstVar=tmp4/*sin_freq*/
+         tmp4/*sin_freq*/ = Dmulsw_shr(tmp4/*sin_freq*/, 2504);
+         
+         // -- mod="1" dstVar=tmp4/*sin_freq*/
+         tmp4/*sin_freq*/ += 2048;
+         tmp3/*sin_speed*/ = Dmulsw_shr(97, tmp4/*sin_freq*/);
+         tmp4/*sin_tmp*/ = (tmp2_sin_phase);
+         tmp4/*sin_tmp*/ = tmp4/*sin_tmp*/ & 0x3FFF;
+         tmp1/*out_i*/ = cycle_sine_tbl_i[tmp4/*sin_tmp*/];
+         tmp2_sin_phase = (tmp2_sin_phase + tmp3/*sin_speed*/) & 0x3FFF;
+         
+         // -- mod="rmp" dstVar=tmp1/*out_i*/
+         tmp3/*seq*/ = tmp1/*out_i*/;
+         tmp3/*seq*/ = (tmp7_rmp_cur >> (18-11));
+         tmp7_rmp_cur += tmp8_rmp_step__cycle_bd_sat_b_8bit_1_0_bd;
+         if(tmp7_rmp_cur > 243793) tmp7_rmp_cur = 243793;
+         
+         // -- mod="lut" dstVar=tmp3/*seq*/
+         tmp4/*lut_idx*/ = (tmp3/*seq*/ >> 6);
+         tmp9/*lut_frac*/ = (tmp3/*seq*/ & 63);
+         tmp3/*seq*/ = curve_3_cycle_bd_sat_b_8bit_1_0_bd[tmp4/*lut_idx*/ & 31];
+         tmp10/*lut_r*/ = curve_3_cycle_bd_sat_b_8bit_1_0_bd[(tmp4/*lut_idx*/ + 1) & 31];
+         tmp3/*seq*/ += mulsw((short)(tmp10/*lut_r*/ - tmp3/*seq*/), tmp9/*lut_frac*/) >> 6;
+         tmp1/*out_i*/ = Dmulsw_shr(tmp1/*out_i*/, tmp3/*seq*/);
+         
+         // -- mod="$SIN_DRIVE" dstVar=tmp1/*out_i*/
+         tmp1/*out_i*/ = Dmulsw_shr(tmp1/*out_i*/, 4108);
+         
+         // -- mod="0.25" dstVar=tmp1/*out_i*/
+         tmp1/*out_i*/ = tmp1/*out_i*/ >> 2;
+         
+         // -- mod="0.5" dstVar=tmp1/*out_i*/
+         tmp1/*out_i*/ += 1024;
+         
+         // -- mod="lut" dstVar=tmp1/*out_i*/
+         tmp3/*lut_idx*/ = (tmp1/*out_i*/ >> 6);
+         tmp4/*lut_frac*/ = (tmp1/*out_i*/ & 63);
+         tmp1/*out_i*/ = curve_4_cycle_bd_sat_b_8bit_1_0_bd[tmp3/*lut_idx*/ & 31];
+         tmp9/*lut_r*/ = curve_4_cycle_bd_sat_b_8bit_1_0_bd[(tmp3/*lut_idx*/ + 1) & 31];
+         tmp1/*out_i*/ += mulsw((short)(tmp9/*lut_r*/ - tmp1/*out_i*/), tmp4/*lut_frac*/) >> 6;
+         
+         // -- mod="clp" dstVar=tmp1/*out_i*/
+         if(tmp1/*out_i*/ > 2045) tmp1/*out_i*/ = 2045;
+         else if(tmp1/*out_i*/ < -2045) tmp1/*out_i*/ = -2045;
+         
+         // -- mod="box" dstVar=tmp1/*out_i*/
+         tmp1/*out_i*/ = tmp11_box_last + (mulsw(((short)(tmp1/*out_i*/ - tmp11_box_last)), 24607) >> 15);
+         tmp11_box_last = tmp1/*out_i*/;
+         
+         // -- mod="$SIN_AMP" dstVar=tmp1/*out_i*/
+         tmp1/*out_i*/ = Dmulsw_shr(tmp1/*out_i*/, 1753);
+         
+         // -- mod="nos" dstVar=tmp1/*out_i*/
+         tmp3/*seq*/ = tmp1/*out_i*/;
+         tmp4/*nos_fb*/ = tmp12_nos_seed1__cycle_bd_sat_b_8bit_1_0_bd & 1;
+         tmp12_nos_seed1__cycle_bd_sat_b_8bit_1_0_bd >>= 1;
+         if(0 != tmp4/*nos_fb*/)
+             tmp12_nos_seed1__cycle_bd_sat_b_8bit_1_0_bd ^= 0xB4BCD35C;
+         tmp4/*nos_fb*/ = tmp13_nos_seed2__cycle_bd_sat_b_8bit_1_0_bd & 1;
+         tmp13_nos_seed2__cycle_bd_sat_b_8bit_1_0_bd >>= 1;
+         if(0 != tmp4/*nos_fb*/)
+             tmp13_nos_seed2__cycle_bd_sat_b_8bit_1_0_bd ^= 0x7A5BC2E3;
+         tmp3/*seq*/ = ((((tmp12_nos_seed1__cycle_bd_sat_b_8bit_1_0_bd ^ tmp13_nos_seed2__cycle_bd_sat_b_8bit_1_0_bd) ) & 0xFFF) - 0x800);
+         
+         // -- mod="rmp" dstVar=tmp3/*seq*/
+         tmp4/*seq*/ = tmp3/*seq*/;
+         tmp4/*seq*/ = (tmp14_rmp_cur >> (18-11));
+         tmp14_rmp_cur += tmp15_rmp_step__cycle_bd_sat_b_8bit_1_0_bd;
+         if(tmp14_rmp_cur < 0) tmp14_rmp_cur = 0;
+         tmp3/*seq*/ = Dmulsw_shr(tmp3/*seq*/, tmp4/*seq*/);
+         
+         // -- mod="$NOS_LVL" dstVar=tmp3/*seq*/
+         tmp3/*seq*/ = Dmulsw_shr(tmp3/*seq*/, 47);
+         tmp1/*out_i*/ += tmp3/*seq*/;
+         
+         // -- mod="clp" dstVar=tmp1/*out_i*/
+         if(tmp1/*out_i*/ > 2045) tmp1/*out_i*/ = 2045;
+         else if(tmp1/*out_i*/ < -2045) tmp1/*out_i*/ = -2045;
+         
+      }
+      out = tmp1/*out_i*/ * 0.000488281;
       
-      // ---- mod="sin" input "freq" seq 1/1
+      // -- mod="bit" dstVar=out
+      float tmp16;
       
-      // -- mod="rmp" dstVar=tmp3/*sin_freq*/
-      tmp3/*sin_freq*/ = tmp4_rmp_cur;
-      tmp4_rmp_cur = mathMinf(tmp4_rmp_cur+tmp5_rmp_step__cycle_bd_sat_b_0_bd, 0.91);
+      // ---- mod="bit" input "shift" seq 1/1
       
-      // -- mod="lut" dstVar=tmp3/*sin_freq*/
-      tmp3/*sin_freq*/ = curve_0_cycle_bd_sat_b_0_bd[((unsigned int)(tmp3/*sin_freq*/ * 16)) & 15] * (1.0f / 2048);
-      
-      // -- mod="$SIN_FREQ_RNG" dstVar=tmp3/*sin_freq*/
-      tmp3/*sin_freq*/ *= 1.22303f;
-      
-      // -- mod="1" dstVar=tmp3/*sin_freq*/
-      tmp3/*sin_freq*/ += 1.0f;
-      tmp2/*sin_speed*/ = 0.00593265f * tmp3/*sin_freq*/;
-      tmp3/*sin_tmp*/ = (tmp1_sin_phase);
-      tmp3/*sin_tmp*/ = ffrac_s(tmp3/*sin_tmp*/);
-      out = cycle_sine_tbl_f[(unsigned short)(16384 * tmp3/*sin_tmp*/)&16383u];
-      tmp1_sin_phase = ffrac_s(tmp1_sin_phase + tmp2/*sin_speed*/);
-      
-      // -- mod="rmp" dstVar=out
-      tmp2/*seq*/ = out;
-      tmp2/*seq*/ = tmp6_rmp_cur;
-      tmp6_rmp_cur = mathMinf(tmp6_rmp_cur+tmp7_rmp_step__cycle_bd_sat_b_0_bd, 0.93);
-      
-      // -- mod="lut" dstVar=tmp2/*seq*/
-      float tmp10;
-      float tmp11;
-      float tmp12;
-      tmp3/*lut_f*/ = (tmp2/*seq*/ * 32);
-      tmp8/*lut_idx_a*/ = (int)tmp3/*lut_f*/;
-      tmp10/*lut_frac*/ = tmp3/*lut_f*/ - (float)tmp8/*lut_idx_a*/;
-      tmp11/*lut_a*/ = curve_3_cycle_bd_sat_b_0_bd[( (unsigned int)tmp8/*lut_idx_a*/      ) & 31] * (1.0f / 2048);
-      tmp12/*lut_b*/ = curve_3_cycle_bd_sat_b_0_bd[(((unsigned int)tmp8/*lut_idx_a*/) + 1u) & 31] * (1.0f / 2048);
-      tmp2/*seq*/ = tmp11/*lut_a*/ + (tmp12/*lut_b*/ - tmp11/*lut_a*/) * tmp10/*lut_frac*/;
-      out *= tmp2/*seq*/;
-      
-      // -- mod="$SIN_DRIVE" dstVar=out
-      out *= 2.00633f;
-      
-      // -- mod="0.25" dstVar=out
-      out *= 0.25f;
-      
-      // -- mod="0.5" dstVar=out
-      out += 0.5f;
-      
-      // -- mod="lut" dstVar=out
-      tmp2/*lut_f*/ = (out * 32);
-      tmp8/*lut_idx_a*/ = (int)tmp2/*lut_f*/;
-      tmp3/*lut_frac*/ = tmp2/*lut_f*/ - (float)tmp8/*lut_idx_a*/;
-      tmp10/*lut_a*/ = curve_4_cycle_bd_sat_b_0_bd[( (unsigned int)tmp8/*lut_idx_a*/      ) & 31] * (1.0f / 2048);
-      tmp11/*lut_b*/ = curve_4_cycle_bd_sat_b_0_bd[(((unsigned int)tmp8/*lut_idx_a*/) + 1u) & 31] * (1.0f / 2048);
-      out = tmp10/*lut_a*/ + (tmp11/*lut_b*/ - tmp10/*lut_a*/) * tmp3/*lut_frac*/;
-      
-      // -- mod="clp" dstVar=out
-      if(out > 0.999f) out = 0.999f;
-      else if(out < -0.999f) out = -0.999f;
-      
-      // -- mod="box" dstVar=out
-      out = mathLerpf(tmp13_box_last, out, 0.750976f);
-      tmp13_box_last = out;
-      
-      // -- mod="$SIN_AMP" dstVar=out
-      out *= 0.856057f;
-      
-      
-      // ========
-      // ======== lane "out" modIdx=1 modString=nos
-      // ========
-      
-      // -- mod="nos" dstVar=out
-      tmp2/*seq*/ = out;
-      tmp8/*nos_fb*/ = tmp14_nos_seed1__cycle_bd_sat_b_0_bd & 1;
-      tmp14_nos_seed1__cycle_bd_sat_b_0_bd >>= 1;
-      if(0 != tmp8/*nos_fb*/)
-          tmp14_nos_seed1__cycle_bd_sat_b_0_bd ^= 0xB4BCD35C;
-      tmp8/*nos_fb*/ = tmp15_nos_seed2__cycle_bd_sat_b_0_bd & 1;
-      tmp15_nos_seed2__cycle_bd_sat_b_0_bd >>= 1;
-      if(0 != tmp8/*nos_fb*/)
-          tmp15_nos_seed2__cycle_bd_sat_b_0_bd ^= 0x7A5BC2E3;
-      tmp2/*seq*/ = (((tmp14_nos_seed1__cycle_bd_sat_b_0_bd ^ tmp15_nos_seed2__cycle_bd_sat_b_0_bd) & 0xFFFF) - 0x8000) * (1.0 / 32767.0);
-      
-      // -- mod="rmp" dstVar=tmp2/*seq*/
-      tmp3/*seq*/ = tmp2/*seq*/;
-      tmp3/*seq*/ = tmp16_rmp_cur;
-      tmp16_rmp_cur = mathMaxf(tmp16_rmp_cur+tmp17_rmp_step__cycle_bd_sat_b_0_bd, 0);
-      tmp2/*seq*/ *= tmp3/*seq*/;
-      
-      // -- mod="$NOS_LVL" dstVar=tmp2/*seq*/
-      tmp2/*seq*/ *= 0.0230656f;
-      out += tmp2/*seq*/;
-      
-      // -- mod="clp" dstVar=out
-      if(out > 0.999f) out = 0.999f;
-      else if(out < -0.999f) out = -0.999f;
+      // -- mod="0.5" dstVar=tmp16/*bit_shift*/
+      tmp16/*bit_shift*/ = 0.5f;
+      out = ((((int)(out*32767)) >> ((int)(tmp16/*bit_shift*/ * 15 + 0.5))) << ((int)(tmp16/*bit_shift*/ * 15 + 0.5))) * (1.0f/32767.0f);
       
       // ------ xfade (100 frames) -----
       if(outIdx >= 3400)
@@ -647,8 +678,8 @@ void cycle_calc_waveform_simple3(float *_wfAddr) {
    // smp: "sine" sz=24000 (23.43k) bProc=1
    calc_sine_0_                                 (_wfAddr +      0);  // total= 24000 (93.75k)
    HSCF(0);
-   // smp: "cycle_bd sat b" sz=4000 (3.9k) bProc=1
-   calc_cycle_bd_sat_b_0_bd                     (_wfAddr +  24000);  // total=  4000 (15.62k)
+   // smp: "cycle_bd sat b 8bit 1" sz=4000 (3.9k) bProc=1
+   calc_cycle_bd_sat_b_8bit_1_0_bd              (_wfAddr +  24000);  // total=  4000 (15.62k)
    HSCF(1);
    // smp: "fm choir 1 cycle export 1b" sz=24000 (23.43k) bProc=1
    calc_fm_choir_1_cycle_export_1b_0_           (_wfAddr +  28000);  // total= 24000 (93.75k)

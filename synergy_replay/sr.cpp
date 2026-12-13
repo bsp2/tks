@@ -2289,7 +2289,7 @@ public:
                plugins[num_plugins].voice         = voice;
                plugins[num_plugins].mod_idx_gate  = -1;
                num_plugins++;
-               Dinfov("[...] SR_Track::addPluginById: added plugin id=\"%s\"\n", _id);
+               Dinfo("[...] SR_Track::addPluginById: added plugin id=\"%s\"\n", _id);
             }
             else
             {
