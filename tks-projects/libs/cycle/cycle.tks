@@ -73,6 +73,7 @@ boolean b_have_bts_int;
 boolean b_have_int_module;
 boolean b_have_float_fallback;
 boolean b_have_trc;
+boolean b_have_mulsw_int;
 
 function ResetHaveFlags() {
    // becomes true after emitting utility fxn
@@ -95,6 +96,7 @@ function ResetHaveFlags() {
    b_have_int_module     = false;
    b_have_float_fallback = false;
    b_have_trc            = false;
+   b_have_mulsw_int      = false;
 }
 
 use namespace st2;
@@ -7301,6 +7303,8 @@ class CyModuleInt : CyModule {
       _out.append(sVarOutI+" = (short)("+_sDstVar+" * "+FX_ONE+");\n");  // convert to 16bit fixpoint
       _out.append("{\n");
       local String sIndent;
+      // trace "xxx CyModuleInt::emitFloat: call emitIntSequence";
+      // trace "xxx seq_right.debugPrintTree="+seq_right.debugPrintTree(0);
       seq_right.emitIntSequence(_script, sIndent, sVarOutI);
       CyScript.AppendIndentedLines(_out, sIndent, 3);
       _out.append("}\n");
@@ -23646,6 +23650,11 @@ class CyScript : CyDefs {
             sFxnBipolarToScale.append("   return s;\n");
             sFxnBipolarToScale.append("}\n");
          }
+      } // if bFirstPatch
+      else
+      {
+         // nth patch, may add (additional) utility functions (which were not used by first patch)
+         sHeader.append("$(INT_FUNCTIONS)");
       }
 
       local String sDeclLUTShared;
@@ -23659,7 +23668,7 @@ class CyScript : CyDefs {
       IntArray *iaCurve;
       int curveIdx = 0;
       if(b_export_c)
-         trace "xxx emitFloat: curve_aliases="+curve_aliases+" b_export_c="+b_export_c;
+         log2 "emitFloat: curve_aliases="+curve_aliases+" b_export_c="+b_export_c;
       foreach curveId in curve_aliases
       {
          if(!curveId.isBlank())
@@ -23669,7 +23678,7 @@ class CyScript : CyDefs {
                // (note) even though the output is float, curves are stored as signed 16bit fixed point integers
                //         (like in emitInt())
                if(b_export_c)
-                  trace "xxx emitFloat: export curve_"+curveIdx+export_c_prefix;
+                  log2 "emitFloat: export curve_"+curveIdx+export_c_prefix;
                iaCurve <= curve_intarrays.get(curveIdx);
                if(b_plugin)
                {
@@ -24791,8 +24800,11 @@ class CyScript : CyDefs {
             if(b_use_sine_tbl_i && !b_have_sine_tbl_i)
             {
                b_have_sine_tbl_i = true;
-               sHeader.append("\n#define USE_CYCLE_SINE_TBL_I  defined\n");
-               sHeader.append("static "+short_type+" cycle_sine_tbl_i[16384];\n");
+               if(b_plugin)
+               {
+                  sHeader.append("\n#define USE_CYCLE_SINE_TBL_I  defined\n");
+                  sHeader.append("static "+short_type+" cycle_sine_tbl_i[16384];\n");
+               }
             }
          }
       }
@@ -25034,22 +25046,38 @@ class CyScript : CyDefs {
       // (lazy-)call shared LUT init functions
       _out.replace("$(CALL_LUT_SHARED)", sCallLUTShared);
 
+      // // when batch-exporting "C" precalc patches (not plugins):
+      // //   (note) ideally: scan all patches to determine feature set
+      // //   (note) workaround: simply emit the util fxns/macros when the first patch is exported
+      // boolean bForceFxnExport = (b_export_c && !b_plugin && bFirstPatch);
+
       if(b_use_int_module)
       {
-         addMulsw(sIntFunctions);  // static inline int mulsw() impl + Dmulsw_shr macro OR script function Dmulsw_shr() (int mode)
+         // trace "xxx b_use_int_module=1, b_have_mulsw_int="+b_have_mulsw_int;
+         if(!b_have_mulsw_int)
+         {
+            b_have_mulsw_int = true;
+            addMulsw(sIntFunctions);  // static inline int mulsw() impl + Dmulsw_shr macro OR script function Dmulsw_shr() (int mode)
+         }
 
          if(b_use_sine_tbl_i && !b_export_c)
             sIntFunctions.append("\nIntArray *cycle_sine_tbl_i;\n");
 
-         if(b_use_bts_int)
+         if(b_use_bts_int && !b_have_bts_int)
          {
+            b_have_bts_int = true;
             addBipolarToScale_int(sIntFunctions);
          }
       }
+
+      // trace "xxx emitFloat: sIntFunctions="+sIntFunctions+" sHeader=<<"+sHeader+">>";
       sHeader.replace("$(INT_FUNCTIONS)", sIntFunctions);
 
-      if(b_use_bts)
+      if(b_use_bts && !b_have_bts)
+      {
+         b_have_bts = true;
          sHeader += sFxnBipolarToScale;
+      }
 
       // trace "xxx replace sHeader=<<<"+sHeader+">>>";
       if(b_export_c && !b_plugin)
@@ -26517,7 +26545,7 @@ class CyScript : CyDefs {
 
       _out.replace("$(DITHER_TBL)", sDitherTbl);
 
-      // (todo) s_export_c_all_headers
+      // (todo) emitInt: s_export_c_all_headers
 
       if(b_export_c)
       {
