@@ -29,7 +29,7 @@
 // ----          15Dec2024, 17Dec2024, 19Dec2024, 20Dec2024, 21Dec2024, 22Dec2024, 23Dec2024
 // ----          09Jan2025, 10Jan2025, 11Jan2025, 13Jan2025, 15Jan2025, 29Jan2025, 31Jan2025
 // ----          17Jan2026, 31Jan2026, 25Apr2026, 14May2026, 15May2026, 22May2026, 07Nov2026
-// ----          11Dec2026
+// ----          11Dec2026, 13Dec2026
 // ----
 // ----
 // ----
@@ -7297,19 +7297,59 @@ class CyModuleInt : CyModule {
    }
 
    // <method.png>
-   public virtual emitFloat(CyScript _script, local String _out, local String _sDstVar) {
-      parent_script.b_use_int_module = true;  // add mulsw etc
+   public static EmitFloatModuleSeqAsInt(local Object   _modSeq,  // CyModule (SLL) or PointerArray
+                                               CyScript _script,
+                                         local String   _out,
+                                         local String   _sDstVar,
+                                         local boolean  _bTruncateTo8Bit,
+                                         local String   _sEmitCommentPrefix
+                                         ) {
+      _script.b_use_int_module = true;  // add mulsw etc
       local String sVarOutI <= _script.allocTmpVarInt(_out, "out_i");
       _out.append(sVarOutI+" = (short)("+_sDstVar+" * "+FX_ONE+");\n");  // convert to 16bit fixpoint
       _out.append("{\n");
       local String sIndent;
       // trace "xxx CyModuleInt::emitFloat: call emitIntSequence";
       // trace "xxx seq_right.debugPrintTree="+seq_right.debugPrintTree(0);
-      seq_right.emitIntSequence(_script, sIndent, sVarOutI);
-      CyScript.AppendIndentedLines(_out, sIndent, 3);
+      // trace "xxx EmitFloatModuleSeqAsInt: modSeq="+#(_modSeq);
+      local CyModule *mod;
+      if(_modSeq instanceof CyModule)
+      {
+         mod <= _modSeq;
+         mod.emitIntSequence(_script, sIndent, sVarOutI);
+         CyScript.AppendIndentedLines(_out, sIndent, 3);
+      }
+      else
+      {
+         local int modIdx = 0;
+         foreach mod in _modSeq
+         {
+            sIndent.empty();
+            sIndent.append("// ======== "+_sEmitCommentPrefix+" modIdx="+modIdx+" modString="+mod.getString()+"\n");
+            mod.emitIntSequence(_script, sIndent, sVarOutI);
+            CyScript.AppendIndentedLines(_out, sIndent, 3);
+            modIdx++;
+         }
+      }
       _out.append("}\n");
+      if(_bTruncateTo8Bit)
+      {
+         int iShift = FX_SHR - 7; // = 11 - 7 = 4   (signed 7bit / 8bit)
+         _out.append(sVarOutI+" = ("+sVarOutI+" >> "+iShift+") << "+iShift+";\n");
+      }
       _out.append(_sDstVar+" = "+sVarOutI+" * "+(1.0f / FX_ONE)+";\n");  // convert back to float
       _script.freeTmpVarInt(sVarOutI);
+   }
+
+   // <method.png>
+   public virtual emitFloat(CyScript _script, local String _out, local String _sDstVar) {
+      EmitFloatModuleSeqAsInt(seq_right/*modSeq*/,
+                              _script,
+                              _out,
+                              _sDstVar,
+                              false/*bTruncateTo8Bit*/,
+                              ""/*sEmitCommentPrefix*/
+                              );
    }
 
    // <method.png>
@@ -12179,6 +12219,8 @@ class CyModuleSin : CyModuleOscSync {
 
       sOut.append(sTmp+" = "+sTmp+" & 0x3FFF;\n");  // frac()
 
+      if(b_export_c && b_plugin)
+         parent_script.b_use_sine_tbl = true;
       parent_script.b_use_sine_tbl_i = true;
       sOut.append(_sDstVar+" = cycle_sine_tbl_i["+sTmp+"];\n");
 
@@ -13256,6 +13298,8 @@ class CyModuleSsl : CyModule {
                sOut.append("   "+sVarPhaseA+" = "+sVarIndexA+" + ("+sTmp+" & "+FX_FRAC+");\n");  // 0.0..7.99999 (16383)
                sOut.append("   "+_sDstVar+" = cycle_sine_tbl_i["+sVarPhaseA+" & 16383];\n");
                sOut.append("}\n");
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             else
@@ -13264,6 +13308,8 @@ class CyModuleSsl : CyModule {
                // sOut.append("trace \"phase=\"+"+sVarPhase+"+\" speed=\"+"+sVarSpeed+";\n");
                // sOut.append("trace \"index=\"+"+sVarIndexA+"+\" slicePhase=\"+Dfrac_u("+sTmp+");\n");
                sOut.append(_sDstVar+" = cycle_sine_tbl_i["+sVarPhaseA+" & 16383];\n");
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             break;
@@ -13287,6 +13333,8 @@ class CyModuleSsl : CyModule {
             }
             sOut.append("   "+_sDstVar+" = cycle_sine_tbl_i["+sVarPhaseA+" & 16383];\n");
             sOut.append("}\n");
+            if(b_export_c && b_plugin)
+               parent_script.b_use_sine_tbl = true;
             parent_script.b_use_sine_tbl_i = true;
             break;
 
@@ -13298,6 +13346,8 @@ class CyModuleSsl : CyModule {
             sOut.append("{\n");
             sOut.append("   "+sVarPhaseA+" = "+sVarIndexA+" + ("+sTmp+" & "+FX_FRAC+");\n");
             sOut.append("   "+_sDstVar+" = cycle_sine_tbl_i["+sVarPhaseA+" & 16383];\n");
+            if(b_export_c && b_plugin)
+               parent_script.b_use_sine_tbl = true;
             parent_script.b_use_sine_tbl_i = true;
             if(!bModAll)
             {
@@ -13308,6 +13358,8 @@ class CyModuleSsl : CyModule {
                sOut.append("      else\n");
                sOut.append("         "+_sDstVar+" += Dmulsw_shr(cycle_sine_tbl_i[("+sVarPhaseA+" - 4096)&16383] - "+_sDstVar+", -"+sVarModA+");\n");
                sOut.append("   }\n");
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             else
@@ -13316,6 +13368,8 @@ class CyModuleSsl : CyModule {
                sOut.append("      "+_sDstVar+" += Dmulsw_shr(cycle_sine_tbl_i[(4096 + "+sVarPhaseA+")&16383] - "+_sDstVar+", "+sVarModA+");\n");
                sOut.append("   else\n");
                sOut.append("      "+_sDstVar+" += Dmulsw_shr(cycle_sine_tbl_i[("+sVarPhaseA+" - 4096)&16383] - "+_sDstVar+", -"+sVarModA+");\n");
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             sOut.append("}\n");
@@ -13338,6 +13392,8 @@ class CyModuleSsl : CyModule {
                sOut.append("{\n");
                sOut.append("   "+_sDstVar+" = cycle_sine_tbl_i["+sVarPhaseA+" & 16383];\n");
                sOut.append("}\n");
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             else
@@ -13350,6 +13406,8 @@ class CyModuleSsl : CyModule {
                sOut.append("   if("+_sDstVar+" > "+FX_ONE+") "+_sDstVar+" = "+(FX_ONE*2)+" - "+_sDstVar+";\n");
                sOut.append("   else if("+_sDstVar+" < -"+FX_ONE+") "+_sDstVar+" = -("+(FX_ONE*2)+" + "+_sDstVar+");\n");
                sOut.append("}\n");
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             break;
@@ -13365,6 +13423,8 @@ class CyModuleSsl : CyModule {
                sOut.append("   "+_sDstVar+" = cycle_sine_tbl_i[("+sVarPhaseA+" + ("+sVarModA+" << 3)) & 16383];\n");
                sOut.append("else\n");
                sOut.append("   "+_sDstVar+" = cycle_sine_tbl_i["+sVarPhaseA+" & 16383];\n");
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             else
@@ -13380,6 +13440,8 @@ class CyModuleSsl : CyModule {
                {
                   sOut.append(_sDstVar+" = cycle_sine_tbl_i[("+sVarPhaseA+" + ("+sVarModA+" << 3)) & 16383];\n");
                }
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             break;
@@ -13395,6 +13457,8 @@ class CyModuleSsl : CyModule {
                sOut.append("   "+_sDstVar+" = Dmulsw_shr(cycle_sine_tbl_i["+sVarPhaseA+" & 16383], "+sVarModA+");\n");
                sOut.append("else\n");
                sOut.append("   "+_sDstVar+" = cycle_sine_tbl_i["+sVarPhaseA+" & 16383];\n");
+               if(b_export_c && b_plugin)
+                  parent_script.b_use_sine_tbl = true;
                parent_script.b_use_sine_tbl_i = true;
             }
             else
@@ -13405,11 +13469,15 @@ class CyModuleSsl : CyModule {
                   sOut.append("   "+_sDstVar+" = 0;\n");
                   sOut.append("else\n");
                   sOut.append("   "+_sDstVar+" = Dmulsw_shr(cycle_sine_tbl_i["+sVarPhaseA+" & 16383], "+sVarModA+");\n");
+                  if(b_export_c && b_plugin)
+                     parent_script.b_use_sine_tbl = true;
                   parent_script.b_use_sine_tbl_i = true;
                }
                else
                {
                   sOut.append(_sDstVar+" = Dmulsw_shr(cycle_sine_tbl_i["+sVarPhaseA+" & 16383], "+sVarModA+");\n");
+                  if(b_export_c && b_plugin)
+                     parent_script.b_use_sine_tbl = true;
                   parent_script.b_use_sine_tbl_i = true;
                }
             }
@@ -15896,7 +15964,17 @@ class CyModuleSto : CyModule {
       if(parent_script.b_use_int_module)
       {
          // within "int" sub-tree, vars are actually floats
-         _out.append("var_"+var_ref.id+export_c_prefix+" = "+_sDstVar+" * "+(1.0f / FX_ONE)+";\n");
+         if(b_plugin)
+         {
+            if(var_ref.b_smooth)
+               _out.append("voice->var_"+var_ref.id+"_next"+export_c_prefix+" = "+_sDstVar+" * "+(1.0f / FX_ONE)+";\n");
+            else
+               _out.append("voice->var_"+var_ref.id+export_c_prefix+" = "+_sDstVar+" * "+(1.0f / FX_ONE)+";\n");
+         }
+         else
+         {
+            _out.append("var_"+var_ref.id+export_c_prefix+" = "+_sDstVar+" * "+(1.0f / FX_ONE)+";\n");
+         }
       }
       else
          _out.append("var_"+var_ref.id+export_c_prefix+" = "+_sDstVar+";\n");
@@ -23103,7 +23181,8 @@ class CyScript : CyDefs {
    }
 
    // <method.png>
-   public method emitFloat(String _out, int _loopOffset,
+   public method emitFloat(String _out,
+                           int    _loopOffset,
                            String _exportCCallBuf,
                            String _exportCStaticInit,
                            int    _exportCFrameOffset,
@@ -23122,6 +23201,9 @@ class CyScript : CyDefs {
 
       b_lofi = false;
       b_stereo = false;
+
+      if(parent_patch.getEnableLoFi())
+         b_use_int_module = true;
 
       if(b_export_c && !b_plugin)
          oversample_factor = 1.0;
@@ -23549,11 +23631,12 @@ class CyScript : CyDefs {
             sMapValues.append("];\n\n");
       }
 
-      // Tmp var
+      // Tmp var (int emitFloat())
       if(bFirstPatch)
       {
          if(!b_plugin)
          {
+            // (note) tmp_* are local vars in plugin mode
             if(b_export_c)
             {
                _out.append("static float tmp_f;\n");
@@ -24091,13 +24174,41 @@ class CyScript : CyDefs {
                trace "[trc] CyScript::emitFloat: lutLane.id="+lutLane.id+" tree=";
                lutLane.debugPrintTree(0/*level*/);
             }
-            foreach mod in lutLane.modules
+
+            if(b_export_c && b_plugin)
+            {
+               sLutCalc.append("      float tmp_f; (void)tmp_f;\n");
+               sLutCalc.append("      float tmp2_f; (void)tmp2_f;\n");
+
+               if(parent_patch.getEnableLoFi())
+               {
+                  sLutCalc.append("      "+short_type+" tmp_i; (void)tmp_i;\n");
+                  sLutCalc.append("      "+short_type+" tmp2_i; (void)tmp2_i;\n");
+               }
+            }
+
+            if(parent_patch.getEnableLoFi())
             {
                modBuf.empty();
-               modBuf.append("// -------- lane \""+lutLane.id+"\" modIdx="+modIdx+" modString="+mod.getString()+"\n");
-               mod.emitFloatSequence(this, modBuf, "out");
+               CyModuleInt.EmitFloatModuleSeqAsInt(lutLane.modules,
+                                                   this/*script*/,
+                                                   modBuf/*out*/,
+                                                   "out"/*sDstVar*/,
+                                                   true/*bTruncateTo8Bit*/,
+                                                   "lofi lane \""+lutLane.id+"\" "/*sEmitCommentPrefix*/
+                                                   );
                AppendIndentedLines(sLutCalc, modBuf, 6);
-               modIdx++;
+            }
+            else
+            {
+               foreach mod in lutLane.modules
+               {
+                  modBuf.empty();
+                  modBuf.append("// -------- lane \""+lutLane.id+"\" modIdx="+modIdx+" modString="+mod.getString()+"\n");
+                  mod.emitFloatSequence(this, modBuf, "out");
+                  AppendIndentedLines(sLutCalc, modBuf, 6);
+                  modIdx++;
+               }
             }
             if(!lutLane.b_end)
             {
@@ -24205,13 +24316,30 @@ class CyScript : CyDefs {
             trace "[trc] CyScript::emitFloat: lane.id="+lane.id+" tree=";
             lane.debugPrintTree(0/*level*/);
          }
-         foreach mod in lane.modules
+         // emitFloat: init lane modules
+         if(parent_patch.getEnableLoFi())
          {
             modBuf.empty();
-            modBuf.append("// -------- lane \""+lane.id+"\" modIdx="+modIdx+" modString="+mod.getString()+"\n");
-            mod.emitFloatSequence(this, modBuf, "out");
+            modBuf.append("// -------- lane \""+lane.id+"\"\n");
+            CyModuleInt.EmitFloatModuleSeqAsInt(lane.modules,
+                                                this/*script*/,
+                                                modBuf/*out*/,
+                                                "out"/*sDstVar*/,
+                                                true/*bTruncateTo8Bit*/,
+                                                "lofi lane \""+lane.id+"\" "/*sEmitCommentPrefix*/
+                                                );
             AppendIndentedLines(sInitFxn, modBuf, 3);
-            modIdx++;
+         }
+         else
+         {
+            foreach mod in lane.modules
+            {
+               modBuf.empty();
+               modBuf.append("// -------- lane \""+lane.id+"\" modIdx="+modIdx+" modString="+mod.getString()+"\n");
+               mod.emitFloatSequence(this, modBuf, "out");
+               AppendIndentedLines(sInitFxn, modBuf, 3);
+               modIdx++;
+            }
          }
 
          // Call shared LUT initializers
@@ -24309,19 +24437,48 @@ class CyScript : CyDefs {
          if(b_export_c)
             sInitFxn.append("   (void)out;\n");  // avoid compiler warning when prepare lane never reads out
 
+         if(b_export_c && b_plugin)
+         {
+            sInitFxn.append("   float tmp_f; (void)tmp_f;\n");
+            sInitFxn.append("   float tmp2_f; (void)tmp2_f;\n");
+
+            if(parent_patch.getEnableLoFi())
+            {
+               sInitFxn.append("   "+short_type+" tmp_i; (void)tmp_i;\n");
+               sInitFxn.append("   "+short_type+" tmp2_i; (void)tmp2_i;\n");
+            }
+         }
+
          modIdx = 0;
          if(STConfig.b_cycle_tree_debug)
          {
             trace "[trc] CyScript::emitFloat: lane.id="+lane.id+" tree=";
             lane.debugPrintTree(0/*level*/);
          }
-         foreach mod in lane.modules
+         // emitFloat: 'wt_init' / 'prepare' modules
+         if(parent_patch.getEnableLoFi())
          {
             modBuf.empty();
-            modBuf.append("// -------- lane \""+lane.id+"\" modIdx="+modIdx+" modString="+mod.getString()+"\n");
-            mod.emitFloatSequence(this, modBuf, "out");
+            modBuf.append("// -------- lane \""+lane.id+"\"\n");
+            CyModuleInt.EmitFloatModuleSeqAsInt(lane.modules,
+                                                this/*script*/,
+                                                modBuf/*out*/,
+                                                "out"/*sDstVar*/,
+                                                true/*bTruncateTo8Bit*/,
+                                                "lofi lane \""+lane.id+"\" "/*sEmitCommentPrefix*/
+                                                );
             AppendIndentedLines(sInitFxn, modBuf, 3);
-            modIdx++;
+         }
+         else
+         {
+            foreach mod in lane.modules
+            {
+               modBuf.empty();
+               modBuf.append("// -------- lane \""+lane.id+"\" modIdx="+modIdx+" modString="+mod.getString()+"\n");
+               mod.emitFloatSequence(this, modBuf, "out");
+               AppendIndentedLines(sInitFxn, modBuf, 3);
+               modIdx++;
+            }
          }
 
          // Call per-voice LUT initializers
@@ -24443,6 +24600,12 @@ class CyScript : CyDefs {
                      {
                         sOut.append("      float tmp_f; (void)tmp_f;\n");
                         sOut.append("      float tmp2_f; (void)tmp2_f;\n");
+
+                        if(parent_patch.getEnableLoFi())
+                        {
+                           sOut.append("      "+short_type+" tmp_i; (void)tmp_i;\n");
+                           sOut.append("      "+short_type+" tmp2_i; (void)tmp2_i;\n");
+                        }
                      }
 
                      _out.append("$(TMPVARDECL)");
@@ -24512,15 +24675,33 @@ class CyScript : CyDefs {
                }
                if(bIndivOut)
                   sOut.append("      float out"+audioLaneNr+" = 0.0f;\n");
-               foreach mod in lane.modules
+               if(parent_patch.getEnableLoFi())
                {
                   modBuf.empty();
                   modBuf.append("\n// ========\n");
-                  modBuf.append("// ======== lane \""+lane.id+"\" modIdx="+modIdx+" modString="+mod.getString()+"\n");
+                  modBuf.append("// ======== lane \""+lane.id+"\"");
                   modBuf.append("// ========\n");
-                  mod.emitFloatSequence(this, modBuf, bIndivOut ? ("out"+audioLaneNr) : "out");
+                  CyModuleInt.EmitFloatModuleSeqAsInt(lane.modules,
+                                                      this/*script*/,
+                                                      modBuf/*out*/,
+                                                      (bIndivOut ? ("out"+audioLaneNr) : "out")/*sDstVar*/,
+                                                      true/*bTruncateTo8Bit*/,
+                                                      "lofi lane \""+lane.id+"\" "/*sEmitCommentPrefix*/
+                                                      );
                   AppendIndentedLines(sOut, modBuf, 6);
-                  modIdx++;
+               }
+               else
+               {
+                  foreach mod in lane.modules
+                  {
+                     modBuf.empty();
+                     modBuf.append("\n// ========\n");
+                     modBuf.append("// ======== lane \""+lane.id+"\" modIdx="+modIdx+" modString="+mod.getString()+"\n");
+                     modBuf.append("// ========\n");
+                     mod.emitFloatSequence(this, modBuf, bIndivOut ? ("out"+audioLaneNr) : "out");
+                     AppendIndentedLines(sOut, modBuf, 6);
+                     modIdx++;
+                  }
                }
 
                // sum all lanes
@@ -25537,7 +25718,7 @@ class CyScript : CyDefs {
       local String sWtInitGlobalReset;
       local String sHeaderCurves;
 
-      // Tmp var
+      // Tmp var (in emitInt())
       if(bFirstPatch)
       {
          if(b_export_c)
@@ -26024,12 +26205,16 @@ class CyScript : CyDefs {
             sLutCalc.replace("$(CYCLE_RESET)", s_cycle_reset);
             s_cycle_reset.empty();
 
-            // Call shared LUT initializer
+            // Call shared LUT initializer (in emitInt)
             String sLUTSharedIndent <= "   ";
+            // // if(b_export_c)
+            // //    sCallLUTShared.append(sLUTSharedIndent+"loc_calc_lut_"+lutId+export_c_prefix+"(loc_lut_"+lutId+");\n");
+            // // else
+            // //    sCallLUTShared.append(sLUTSharedIndent+"loc_calc_lut_"+lutId+"(lut_"+lutId+");\n");
             if(b_export_c)
-               sCallLUTShared.append(sLUTSharedIndent+"loc_calc_lut_"+lutId+export_c_prefix+"(loc_lut_"+lutId+");\n");
+               sCallLUTShared.append(sLUTSharedIndent+sLutInitFxnName+export_c_prefix+"(loc_lut_"+lutId+");\n");
             else
-               sCallLUTShared.append(sLUTSharedIndent+"loc_calc_lut_"+lutId+"(lut_"+lutId+");\n");
+               sCallLUTShared.append(sLUTSharedIndent+sLutInitFxnName+"(lut_"+lutId+");\n");
 
             bFirstLutLane = false;
 

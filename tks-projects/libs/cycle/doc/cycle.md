@@ -1,6 +1,6 @@
 % Cycle Sample Generator / Soft Synth
 % bsp
-% 12-Dec-2026
+% 14-Dec-2026
 >>>
 11Oct2020, 13Oct2020, 14Oct2020, 31Jul2021, 12Aug2021, 24Aug2021, 16Jan2022,
 06Jan2023, 07Jan2023, 28Mar2023, 07Apr2023, 19Apr2023, 04May2023, 05May2023,
@@ -15,7 +15,7 @@
 10Nov2024, 30Nov2024, 04Dec2024, 06Dec2024, 13Dec2024, 15Dec2024, 17Dec2024,
 18Dec2024, 19Dec2024, 20Dec2024, 21Dec2024, 22Dec2024, 23Dec2024, 08Jan2025,
 09Jan2025, 13Jan2025, 14Jan2025, 15Jan2025, 29Jan2025, 29May2025, 31May2025,
-01Jun2025, 12Jun2025, 25Apr2026, 15May2026, 11Dec2026, 12Dec2026
+01Jun2025, 12Jun2025, 25Apr2026, 15May2026, 11Dec2026, 12Dec2026, 14Dec2026
 <<<
 $(var:header)
 
@@ -52,7 +52,7 @@ note: 8 is usually a good factor when targeting ~16kHz samples (=128kHz internal
 <<<
 
 >>>caution_os
-caution: Oversampling is ignored when exporting to lo-fi 8bit "C" sample generator source
+caution: Oversampling is ignored when exporting to lo-fi 8bit "C" sample generator source (except when exporting an STFX voice plugin)
 <<<
 
 >>>note_wtfreq
