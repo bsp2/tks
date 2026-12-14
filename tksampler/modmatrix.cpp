@@ -38,7 +38,7 @@
 // ----          19Sep2023, 18Nov2023, 08Jan2024, 10Jan2024, 15Jan2024, 16Jan2024, 26Apr2024
 // ----          30Sep2024, 02Oct2024, 03Jan2025, 04Jan2025, 28May2025, 16Jan2026, 09Apr2026
 // ----          10Apr2026, 23Apr2026, 24Apr2026, 24May2026, 27May2026, 07Sep2026, 08Sep2026
-// ----          11Sep2026, 04Dec2026
+// ----          11Sep2026, 04Dec2026, 11Dec2026
 // ----
 // ----
 // ----
@@ -734,7 +734,7 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                break;
 
             case STSAMPLE_MM_SRC_GATE:
-               srcVal = b_release ? 0.0f : 1.0f;//////queued_noteon._vel;
+               srcVal = b_release ? 0.0f : 1.0f; // (note) NOT queued_noteon._vel;
                break;
 
             case STSAMPLE_MM_SRC_TRIG_PULSE:
