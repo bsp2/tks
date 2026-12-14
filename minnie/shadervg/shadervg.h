@@ -645,7 +645,7 @@ The offset is applied after the line pattern scaling factor.
 */
 YF void YAC_CALL sdvg_SetLinePatternOffset (sF32 _offset);
 
-/* @function sdvg_SetMiterLimit,float miterLimit
+/* @function sdvg_SetLineMiterLimit,float miterLimit
 Set line miter limit.
 
 This is the maximum distance of the center control point v2 (between three adjacent vertices v1,v2,v3) and the intersection of the outer, extruded edges.
@@ -2156,7 +2156,7 @@ VBO vertex format (20 bytes per vertex):<br>
 */
 YF void YAC_CALL sdvg_DrawTrianglesTexUVGouraudVBO32Alpha (sUI _vboId, sUI _byteOffset, sUI _numVerts);
 
-/* @function sdvg_DrawTrianglesTexUVGouraudVBO32Alpha,int vboId,int byteOffset,int numVerts
+/* @function sdvg_DrawTrianglesTexUVGouraudVBO14_2Alpha,int vboId,int byteOffset,int numVerts
 Draw previously prepared vertex buffer as alpha-texture mapped, gouraud shaded triangles (32bit float format)
 
 <pre>

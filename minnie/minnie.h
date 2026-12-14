@@ -7089,7 +7089,8 @@ struct MinnieSetup {
       }
    }
 
-   sBool beginDrawListOpTri(void) {
+   sBool beginDrawListOpTriFlat(void) {
+      // (note) used for rendering fill and stroke areas (swap colors as required)
       sUI op = 0u;
       lazyUnbindLinePattern();
       sBool bSwapFillStroke = YAC_FALSE;
@@ -7166,16 +7167,24 @@ struct MinnieSetup {
 #endif // MINNIE_EXPORT_TRIS_EDGEAA
 
    sBool beginDrawListOpTriTex(sUI _op) {
-      // (todo) continue
+      // called by minTriangleTexUVFlat()
+      //           minTriangleTexUVFlatDecal()
+      //           minRectTexUVFlat()
+      //           minRectTexUVFlatDecal()
       lazyUnbindLinePattern();
       lazyBeginDrawListOpDecalAlpha();
+      if(canContinueDrawListOpTri(_op))
+         return YAC_TRUE;
       return beginDrawListOp(_op);
    }
 
    sBool beginDrawListOpTriGouraud(sUI _op) {
-      // (todo) continue
+      // called by minTriangleTexUVGouraud()
+      //           minTriangleTexUVGouraudDecal()
       lazyUnbindLinePattern();
       lazyBeginDrawListOpDecalAlpha();
+      if(canContinueDrawListOpTri(_op))
+         return YAC_TRUE;
       return beginDrawListOp(_op);
    }
 
@@ -10594,7 +10603,7 @@ struct MinnieSetup {
 #endif // MINNIE_EXPORT_TRIS_EDGEAA
             {
                // MSAA / noAA
-               (void)beginDrawListOpTri();
+               (void)beginDrawListOpTriFlat();
             }
          }
 
@@ -16159,7 +16168,7 @@ Dmin_fxn_impl(void, minPaintPatternDecal,
    }
 }
 
-/* @function minPaintPatternDecal,float startX,float startY,float dirX,float dirY,float sizeX,float sizeY
+/* @function minPaintPatternDecalAlpha,float startX,float startY,float dirX,float dirY,float sizeX,float sizeY
 Set active paint to alpha decal pattern
 
 The currently bound texture (n x 1) is used as pattern.
