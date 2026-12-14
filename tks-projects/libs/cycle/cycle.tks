@@ -7301,7 +7301,7 @@ class CyModuleInt : CyModule {
                                                CyScript _script,
                                          local String   _out,
                                          local String   _sDstVar,
-                                         local boolean  _bTruncateTo8Bit,
+                                         local boolean  _bTruncateTo8Or12Bit,  // true=8bit, maybe=12bit
                                          local String   _sEmitCommentPrefix
                                          ) {
       _script.b_use_int_module = true;  // add mulsw etc
@@ -7332,10 +7332,11 @@ class CyModuleInt : CyModule {
          }
       }
       _out.append("}\n");
-      if(_bTruncateTo8Bit)
+      if(true == _bTruncateTo8Or12Bit)
       {
-         int iShift = FX_SHR - 7; // = 11 - 7 = 4   (signed 7bit / 8bit)
-         _out.append(sVarOutI+" = ("+sVarOutI+" >> "+iShift+") << "+iShift+";\n");
+         // 8bit
+         int iShift8 = FX_SHR - 7; // = 11 - 7 = 4   (signed 7bit / 8bit)
+         _out.append(sVarOutI+" = ("+sVarOutI+" >> "+iShift8+") << "+iShift8+";\n");
       }
       _out.append(_sDstVar+" = "+sVarOutI+" * "+(1.0f / FX_ONE)+";\n");  // convert back to float
       _script.freeTmpVarInt(sVarOutI);
@@ -7347,7 +7348,7 @@ class CyModuleInt : CyModule {
                               _script,
                               _out,
                               _sDstVar,
-                              false/*bTruncateTo8Bit*/,
+                              false/*bTruncateTo8Or12Bit*/,
                               ""/*sEmitCommentPrefix*/
                               );
    }
@@ -22469,7 +22470,7 @@ class CyScript : CyDefs {
       }
       else
       {
-         _tmpVar = allocTmpVar(_out, "addsr_"+_in.id);
+         _tmpVar = allocTmpVarInt(_out, "addsr_"+_in.id);
          _in.emitInt(this, _out, _tmpVar);
 
          if(oversample_factor > 1)
@@ -24194,7 +24195,7 @@ class CyScript : CyDefs {
                                                    this/*script*/,
                                                    modBuf/*out*/,
                                                    "out"/*sDstVar*/,
-                                                   true/*bTruncateTo8Bit*/,
+                                                   parent_patch.getEnableLoFi()/*bTruncateTo8Or12Bit*/,
                                                    "lofi lane \""+lutLane.id+"\" "/*sEmitCommentPrefix*/
                                                    );
                AppendIndentedLines(sLutCalc, modBuf, 6);
@@ -24325,7 +24326,7 @@ class CyScript : CyDefs {
                                                 this/*script*/,
                                                 modBuf/*out*/,
                                                 "out"/*sDstVar*/,
-                                                true/*bTruncateTo8Bit*/,
+                                                parent_patch.getEnableLoFi()/*bTruncateTo8Or12Bit*/,
                                                 "lofi lane \""+lane.id+"\" "/*sEmitCommentPrefix*/
                                                 );
             AppendIndentedLines(sInitFxn, modBuf, 3);
@@ -24464,7 +24465,7 @@ class CyScript : CyDefs {
                                                 this/*script*/,
                                                 modBuf/*out*/,
                                                 "out"/*sDstVar*/,
-                                                true/*bTruncateTo8Bit*/,
+                                                parent_patch.getEnableLoFi()/*bTruncateTo8Or12Bit*/,
                                                 "lofi lane \""+lane.id+"\" "/*sEmitCommentPrefix*/
                                                 );
             AppendIndentedLines(sInitFxn, modBuf, 3);
@@ -24685,7 +24686,7 @@ class CyScript : CyDefs {
                                                       this/*script*/,
                                                       modBuf/*out*/,
                                                       (bIndivOut ? ("out"+audioLaneNr) : "out")/*sDstVar*/,
-                                                      true/*bTruncateTo8Bit*/,
+                                                      parent_patch.getEnableLoFi()/*bTruncateTo8Or12Bit*/,
                                                       "lofi lane \""+lane.id+"\" "/*sEmitCommentPrefix*/
                                                       );
                   AppendIndentedLines(sOut, modBuf, 6);
@@ -26586,16 +26587,20 @@ class CyScript : CyDefs {
          {
             _out.append("      if(smpIdx++ >= "+int(num_skip_frames * oversample_factor)+")\n");
             if(b_export_c)
-               _out.append("         _d[outIdx++] = (char)(out >> ("+FX_SHR+"-7));\n");
+               _out.append("         _d[outIdx++] = (char)(out >> ("+FX_SHR+"-7));\n");  // truncate to 8bit
+            else if(maybe == parent_patch.getEnableLoFi())
+               _out.append("         _d[outIdx++] = out * (1.0f / 2048.0f);\n");  // 12 bit
             else
-               _out.append("         _d[outIdx++] = (out >> ("+FX_SHR+"-7)) * (1.0f / 128.0f);\n");
+               _out.append("         _d[outIdx++] = (out >> ("+FX_SHR+"-7)) * (1.0f / 128.0f);\n"); // truncate to 8bit
          }
          else
          {
             if(b_export_c)
-               _out.append("      _d[outIdx++] = (char)(out >> ("+FX_SHR+"-7));\n");
+               _out.append("      _d[outIdx++] = (char)(out >> ("+FX_SHR+"-7));\n"); // truncate to 8bit
+            else if(maybe == parent_patch.getEnableLoFi())
+               _out.append("      _d[outIdx++] = out * (1.0f / 2048.0f);\n"); // 12 bit
             else
-               _out.append("      _d[outIdx++] = (out >> ("+FX_SHR+"-7)) * (1.0f / 128.0f);\n");
+               _out.append("      _d[outIdx++] = (out >> ("+FX_SHR+"-7)) * (1.0f / 128.0f);\n"); // truncate to 8bit
          }
          _out.append("   } /* end loop frames */\n");
 

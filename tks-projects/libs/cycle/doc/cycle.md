@@ -28,9 +28,9 @@ $(buf!toc)
 
 `Cycle` is a modular soft-synth which emits `TKS` or `C` sample generation code, or [STFX](https://github.com/bsp2/stfx/) voice plugins.
 
-It operates either in *hi-fi* (32bit float), or *lo-fi* (8bit signed integer) mode:
+It operates either in *hi-fi* (32bit float), or *lo-fi* (8 or 12 bit signed integer) mode:
 
-   - *hi-fi* uses 32bit floating point calculations while *lo-fi* uses 16bit fixed point calculations with signed 8bit sample output
+   - *hi-fi* uses 32bit floating point calculations while *lo-fi* uses 16bit fixed point calculations with signed 8 or 12 bit sample output
 
    - in *lo-fi* mode, `Cycle` can be used to calculate sample data for Amiga MOD or TSR (Tiny Synergy Replay) files.
    - lo-fi sub-trees can be embedded in hi-fi patches (see [#int][]).
