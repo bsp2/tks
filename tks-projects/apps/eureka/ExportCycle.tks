@@ -1,0 +1,276 @@
+// ----
+// ---- file   : ExportCycle.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2020-2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "syntracker" midi sequencer.
+// ----          split from Project.tks (15Dec2026)
+// ----
+// ---- changed: 21Aug2020, 23Aug2020, 28Aug2020, 29Aug2020, 31Aug2020, 01Sep2020, 02Sep2020
+// ----          08Sep2020, 11Sep2020, 12Sep2020, 10Oct2020, 11Oct2020, 13Oct2020, 15Oct2020
+// ----          17Oct2020, 18Oct2020, 29Nov2020, 31Jan2021, 03Feb2021, 08Feb2021, 07Apr2021
+// ----          03May2021, 17Jul2021, 20Jul2021, 31Jul2021, 26Aug2021, 31Aug2021, 27Dec2021
+// ----          05Feb2022, 06Feb2022, 11Feb2022, 13Feb2022, 13May2022, 14May2022, 01Jul2022
+// ----          08Jul2022, 16Jul2022, 17Jul2022, 22Jul2022, 04Aug2022, 10Aug2022, 11Aug2022
+// ----          12Aug2022, 13Aug2022, 18Dec2022, 01Jan2023, 19Feb2023, 07Mar2023, 10Apr2023
+// ----          12Apr2023, 13Apr2023, 14Apr2023, 16Apr2023, 20Apr2023, 21Apr2023, 22Apr2023
+// ----          14Jun2023, 08Jul2023, 29Jul2023, 16Aug2023, 02Oct2023, 03Oct2023, 05Nov2023
+// ----          08Nov2023, 16Nov2023, 18Nov2023, 23Nov2023, 02Dec2023, 03Dec2023, 06Jan2024
+// ----          18Jan2024, 19Jan2024, 10Feb2024, 14Feb2024, 24Feb2024, 18Apr2024, 19Apr2024
+// ----          20Apr2024, 28Apr2024, 03Jul2024, 05Jul2024, 07Aug2024, 12Aug2024, 19Sep2024
+// ----          23Sep2024, 08Nov2024, 15Nov2024, 22Nov2024, 30Dec2024, 07Jan2025, 14Jan2025
+// ----          04Apr2025, 06Apr2025, 12Jun2025, 13Jun2025, 09Dec2025, 13Dec2025, 18Dec2025
+// ----          19Dec2025, 20Dec2025, 03Jan2026, 08Jan2026, 14Apr2026, 18Apr2026, 10May2026
+// ----          17May2026, 18May2026, 19May2026, 20May2026, 22May2026, 23May2026, 04Aug2026
+// ----          05Aug2026, 10Sep2026, 11Sep2026, 29Oct2026, 30Oct2026, 31Oct2026, 06Nov2026
+// ----          07Nov2026, 08Nov2026, 12Dec2026, 13Dec2026, 15Dec2026
+// ----
+// ----
+// ----
+
+module MExportCycle;
+
+use tksdl;
+
+namespace st2;
+use namespace ui;
+
+
+// <class.png>
+class ExportCycle {
+   public String  export_all_c_buf_calc;
+   public String  export_all_c_buf_call;
+   public String  export_all_c_buf_static_init;
+   public int     export_all_c_wf_off;
+   public int     export_all_c_total_wf_sz_proc;
+   public int     export_all_c_total_wf_sz_static;
+   public boolean b_export_all_c;
+   public boolean b_export_all_c_float;
+   public boolean b_force_static_samples;
+
+
+   // <save.png>
+   public method exportCycleSampleSourceInt(String _pathName) : boolean {
+
+      export_all_c_buf_calc.empty();
+      export_all_c_buf_call.empty();
+      export_all_c_buf_static_init.empty();
+      b_export_all_c = true;
+      b_export_all_c_float = false;
+      // // b_export_all_c_calc_win_hse_done      = false;
+      // // b_export_all_c_calc_win_hse_1_36_done = false;
+      // // b_export_all_c_calc_win_hse_2_done    = false;
+      // // b_export_all_c_calc_win_hse_3_done    = false;
+      // // b_export_all_c_calc_win_hse_5_done    = false;
+      // // b_export_all_c_calc_win_hse_7_done    = false;
+      Sample *smp;
+      int smpIdx = 0;
+      StWaveform *wf;
+      export_all_c_buf_call.append("void tsr_calc_waveform_"+Utils.ConvertToVarName(current_project.project_name)+"(char *_wfAddrProc, const char *_wfAddrStatic) {\n");
+      export_all_c_buf_call.append("$(STATIC_INIT)");
+      // Calc word-aligned waveform start offsets (for zone ref relocations)
+      export_all_c_wf_off = 0;
+      int wfOffStatic = 0;
+      foreach smp in current_project.samples
+      {
+         if(smp.prg_id >= 0)
+         {
+            wf <= smp.waveform;
+            if(smp.b_procedural && !b_force_static_samples)
+            {
+               smp.export_all_c_wf_off = export_all_c_wf_off;
+               export_all_c_wf_off += wf.numFrames;
+               if(export_all_c_wf_off & 1)
+                  export_all_c_wf_off++;
+               trace "\n\nxxx smp=\""+smp.unique_name+"\" wf.numFrames="+wf.numFrames+" new export_all_c_wf_off="+export_all_c_wf_off;
+            }
+            else
+            {
+               // Static (non-procedural) sample
+               smp.export_all_c_wf_off = wfOffStatic;
+               wfOffStatic += wf.numFrames;
+               if(wfOffStatic & 1)
+                  wfOffStatic++;
+               trace "\n\nxxx smp=\""+smp.unique_name+"\" wf.numFrames="+wf.numFrames+" new wfOffStatic="+wfOffStatic;
+            }
+         }
+      }
+
+      export_all_c_total_wf_sz_proc   = export_all_c_wf_off;
+      export_all_c_total_wf_sz_static = wfOffStatic;
+
+      foreach smp in current_project.samples
+      {
+         if(smp.prg_id >= 0)
+         {
+            export_all_c_wf_off = smp.export_all_c_wf_off;
+            wf <= smp.waveform;
+            export_all_c_buf_call.append("   // smp: \""+smp.unique_name+"\" sz="+wf.numFrames+" ("+(int(100*wf.numFrames/1024.0)/100.0)+"k) bProc="+(smp.b_procedural && !b_force_static_samples)+"\n");
+            if(smp.b_procedural && !b_force_static_samples)
+            {
+               // Append to export_all_c_buf_*
+               if(-1 == smp.recalcCyclePatches())
+                  return false;
+            }
+
+            // StSampleBank sb <= smp.sample_bank;
+            // StSample s <= sb.firstSample;
+            // FloatArray smpDat <= smp.waveform.sampleData;
+            // int zoneIdx = 0;
+            // while(null != s)
+            // {
+            // }
+            smpIdx++;
+         }
+      }
+      export_all_c_buf_call.replace("$(STATIC_INIT)", export_all_c_buf_static_init);
+      export_all_c_buf_call.append("   // procedural sample size: "+export_all_c_total_wf_sz_proc+" ("+(int(100*export_all_c_total_wf_sz_proc/1024.0)/100.0)+"k)\n");
+      export_all_c_buf_call.append("   // static     sample size: "+export_all_c_total_wf_sz_static+" ("+(int(100*export_all_c_total_wf_sz_static/1024.0)/100.0)+"k)\n");
+      export_all_c_buf_call.append("   // total      sample size: "+(export_all_c_total_wf_sz_proc+export_all_c_total_wf_sz_static)+" ("+(int(100*(export_all_c_total_wf_sz_proc+export_all_c_total_wf_sz_static)/1024.0)/100.0)+"k)\n");
+      export_all_c_buf_call.append("}\n");
+      export_all_c_buf_calc.append("\n\n");
+      export_all_c_buf_calc.append(export_all_c_buf_call);
+      if(_pathName >= ".gnu.c")
+      {
+         export_all_c_buf_calc.insert(0, "// auto-generated on "+Utils.GetCurrentDateTimeStringNumeric()+"\n\n");
+         export_all_c_buf_calc.saveLocal(_pathName);
+      }
+
+      b_export_all_c = false;
+      return true;
+   }
+
+   // <save.png>
+   public method exportCycleSampleSourceFloat(String _pathName) : boolean {
+
+      export_all_c_buf_calc.empty();
+      export_all_c_buf_call.empty();
+      b_export_all_c = true;
+      b_export_all_c_float = true;
+      Sample *smp;
+      int smpIdx = 0;
+      StWaveform *wf;
+      MCycle.s_export_c_all_headers = "";
+      export_all_c_buf_call.append("extern void sr_handle_cycle_sample_calc_finished (unsigned int _sampleIdx);\n");
+      export_all_c_buf_call.append("#define HSCF(a)  sr_handle_cycle_sample_calc_finished(a)\n\n");
+      export_all_c_buf_call.append("void cycle_calc_waveform_"+Utils.ConvertToVarName(current_project.project_name)+"(float *_wfAddr) {\n");
+
+      // Calc waveform start offsets (for zone ref relocations)
+      export_all_c_wf_off = 0;
+      int wfSzProc = 0;
+      int wfSzStatic = 0;
+      foreach smp in current_project.samples
+      {
+         if(smp.prg_id >= 0)
+         {
+            wf <= smp.waveform;
+            smp.export_all_c_wf_off = export_all_c_wf_off;
+            int wfSz = wf.numFrames * wf.numChannels;
+            export_all_c_wf_off += wfSz;  // (note) procedural samples are always mono
+            trace "\n\nxxx smp=\""+smp.unique_name+"\" wf.numFrames="+wf.numFrames+" numCh="+wf.numChannels+" => new export_all_c_wf_off="+export_all_c_wf_off;
+
+            if(smp.b_procedural && !b_force_static_samples)
+            {
+               wfSzProc += wfSz;
+            }
+            else
+            {
+               // Static (non-procedural) sample
+               wfSzStatic += wfSz;
+            }
+         }
+      }
+
+      export_all_c_total_wf_sz_proc   = wfSzProc;
+      export_all_c_total_wf_sz_static = wfSzStatic;
+
+      foreach smp in current_project.samples
+      {
+         if(smp.prg_id >= 0)
+         {
+            export_all_c_wf_off = smp.export_all_c_wf_off;
+            wf <= smp.waveform;
+            export_all_c_buf_call.append("   // smp: \""+smp.unique_name+"\" sz="+wf.numFrames+" ("+(int(100*wf.numFrames/1024.0)/100.0)+"k) bProc="+(smp.b_procedural && !b_force_static_samples)+"\n");
+            if(smp.b_procedural && !b_force_static_samples)
+            {
+               // Append to export_all_c_buf_*
+               if(-1 == smp.recalcCyclePatches())
+                  return false;
+               export_all_c_buf_call.append("   HSCF("+smpIdx+");\n");
+
+               FloatArray smpDat <= wf.sampleData;
+               smpDat.fill(0.0f);
+            }
+
+            smpIdx++;
+         }
+      }
+      export_all_c_buf_call.append("   // procedural sample size: "+(export_all_c_total_wf_sz_proc*4)+" ("+(int(100*export_all_c_total_wf_sz_proc*4/1024.0)/100.0)+"k)\n");
+      export_all_c_buf_call.append("   // static     sample size: "+(export_all_c_total_wf_sz_static*4)+" ("+(int(100*export_all_c_total_wf_sz_static*4/1024.0)/100.0)+"k)\n");
+      export_all_c_buf_call.append("   // total      sample size: "+(export_all_c_total_wf_sz_proc*4+export_all_c_total_wf_sz_static*4)+" ("+(int(100*(export_all_c_total_wf_sz_proc*4+export_all_c_total_wf_sz_static*4)/1024.0)/100.0)+"k)\n");
+      export_all_c_buf_call.append("}\n");
+      export_all_c_buf_calc.append("\n\n");
+      export_all_c_buf_calc.append(export_all_c_buf_call);
+      // log4 "Project::exportCycleSampleSourceFloat: MCycle.s_export_c_all_headers=<<"+MCycle.s_export_c_all_headers+">>";
+      export_all_c_buf_calc.replace("$(HEADER)", MCycle.s_export_c_all_headers);
+
+      if(_pathName >= "_float.c")
+      {
+         export_all_c_buf_calc.insert(0, "// auto-generated on "+Utils.GetCurrentDateTimeStringNumeric()+"\n\n");
+         export_all_c_buf_calc.saveLocal(_pathName);
+      }
+
+      b_export_all_c = false;
+      return true;
+   }
+
+   // <save.png>
+   public method exportCycleStaticSamples8bit(String _pathName) : boolean {
+      // (note) exportCycleSampleSourceInt() must be called first
+      if(_pathName >= ".smp")
+      {
+         local File f;
+         local String pathNameLocal <= Utils.ToNativePathName(_pathName);
+         if(f.openLocal(pathNameLocal, IOS_OUT))
+         {
+            int wfOffStatic = 0;
+            Sample *smp;
+            foreach smp in current_project.samples
+            {
+               if(smp.prg_id >= 0)
+               {
+                  if(!smp.b_procedural || b_force_static_samples)
+                  {
+                     StWaveform wf <= smp.waveform;
+                     FloatArray smpDat <= wf.sampleData;
+                     int frIdx = 0;
+                     loop(wf.numFrames)
+                     {
+                        // 8bit signed
+                        f.i8 = mathClampi(smpDat.get(frIdx++) * 128, -128, 127);
+                     }
+                     wfOffStatic += wf.numFrames;
+                     if(wfOffStatic & 1)
+                     {
+                        // Amiga DMA-word alignment
+                        f.i8 = 0;
+                        wfOffStatic++;
+                     }
+                  }
+               }
+            }
+            f.close();
+
+            // Succeeded
+            return true;
+         }
+         else
+            trace "[~~~] exportCycleStaticSamples8bit: failed to open file \""+pathNameLocal+"\" for writing (skipping..)";
+      }
+
+      return false;
+   }
+
+}

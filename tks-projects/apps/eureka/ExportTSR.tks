@@ -1,0 +1,1011 @@
+// ----
+// ---- file   : ExportTSR.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2020-2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "syntracker" midi sequencer.
+// ----          split from Project.tks (15Dec2026)
+// ----
+// ---- changed: 21Aug2020, 23Aug2020, 28Aug2020, 29Aug2020, 31Aug2020, 01Sep2020, 02Sep2020
+// ----          08Sep2020, 11Sep2020, 12Sep2020, 10Oct2020, 11Oct2020, 13Oct2020, 15Oct2020
+// ----          17Oct2020, 18Oct2020, 29Nov2020, 31Jan2021, 03Feb2021, 08Feb2021, 07Apr2021
+// ----          03May2021, 17Jul2021, 20Jul2021, 31Jul2021, 26Aug2021, 31Aug2021, 27Dec2021
+// ----          05Feb2022, 06Feb2022, 11Feb2022, 13Feb2022, 13May2022, 14May2022, 01Jul2022
+// ----          08Jul2022, 16Jul2022, 17Jul2022, 22Jul2022, 04Aug2022, 10Aug2022, 11Aug2022
+// ----          12Aug2022, 13Aug2022, 18Dec2022, 01Jan2023, 19Feb2023, 07Mar2023, 10Apr2023
+// ----          12Apr2023, 13Apr2023, 14Apr2023, 16Apr2023, 20Apr2023, 21Apr2023, 22Apr2023
+// ----          14Jun2023, 08Jul2023, 29Jul2023, 16Aug2023, 02Oct2023, 03Oct2023, 05Nov2023
+// ----          08Nov2023, 16Nov2023, 18Nov2023, 23Nov2023, 02Dec2023, 03Dec2023, 06Jan2024
+// ----          18Jan2024, 19Jan2024, 10Feb2024, 14Feb2024, 24Feb2024, 18Apr2024, 19Apr2024
+// ----          20Apr2024, 28Apr2024, 03Jul2024, 05Jul2024, 07Aug2024, 12Aug2024, 19Sep2024
+// ----          23Sep2024, 08Nov2024, 15Nov2024, 22Nov2024, 30Dec2024, 07Jan2025, 14Jan2025
+// ----          04Apr2025, 06Apr2025, 12Jun2025, 13Jun2025, 09Dec2025, 13Dec2025, 18Dec2025
+// ----          19Dec2025, 20Dec2025, 03Jan2026, 08Jan2026, 14Apr2026, 18Apr2026, 10May2026
+// ----          17May2026, 18May2026, 19May2026, 20May2026, 22May2026, 23May2026, 04Aug2026
+// ----          05Aug2026, 10Sep2026, 11Sep2026, 29Oct2026, 30Oct2026, 31Oct2026, 06Nov2026
+// ----          07Nov2026, 08Nov2026, 12Dec2026, 13Dec2026, 15Dec2026
+// ----
+// ----
+// ----
+
+module MExportTSR;
+
+use tksdl;
+
+namespace st2;
+use namespace ui;
+
+
+// <class.png>
+class ExportTSRModSeq {
+   byte     len;
+   byte     flags;
+   byte     slew;
+   byte     spd;
+   IntArray data;
+
+   public method compare(ExportTSRModSeq _o) : boolean {
+      return
+         (_o.len   == len)   &&
+         (_o.flags == flags) &&
+         (_o.slew  == slew)  &&
+         (_o.spd   == spd)   &&
+         (_o.data  == data)  ;
+   }
+}
+
+
+// <class.png>
+class ExportTSR {
+
+
+   // <save.png>
+   public method exportAmigaPeriodTbl() {
+      // from C-2 to B-6  (extra low octave + C-1..B-3 in PT)
+      //   16 finetune steps between notes
+      // (note) min period = 124
+      // (note) sample_rate = noteFreq * cycle_len
+      // (note) period table is tuned for cycle_len=64
+      // float clock = 3578640.0 / 64.0;  // ntsc?
+      // (note) C-5 (60) = 261.626 Hz
+      //float clock = 3546895.0 / 63.0;  // PAL   smprate=56299.92063490000000000000 ==> one semitone too low !
+      // // float clock = 357954.647146 / 63.0; // from 1987 Amiga Intern (p.270)
+      float clock = 357954.647146 / (6.39); // from 1987 Amiga Intern (p.270) == 56017.9416504
+      float fStep = (1.0 / 16.0);
+      // (3546895.0 / 64.0) / 261.626 =
+      // (3546895.0 / 63.0) / 261.626 =
+      int noteNr = 0;///12*3;
+      local String buf;
+      // buf.append("const unsigned short tsr_period_tbl[576/*12*3*16*/] = {\n");
+      buf.append("const unsigned short tsr_period_tbl[1536/*12*8*16*/] = {\n");
+      loop(12*8)
+      {
+         float f = noteNr;
+         buf.append("   // "+(MIDI.midi_notes.get(noteNr))+" ("+noteNr+") ("+Audio.NoteToFreq(noteNr)+" Hz)\n   ");
+         loop(16)
+         {
+            float freq = Audio.NoteToFreq(f);
+            // log4 "freq="+freq;
+            float period = clock / freq;
+            if(period < 60)  // min=124, actually
+               period=60;
+            else if(period > 1722)
+               period=1722;  // c-0
+            buf.append(int(period + 0.5f));
+            buf.append(",");
+            f += fStep;
+         }
+         buf.append("\n");
+         noteNr++;
+      }
+      buf.append("};\n");
+      buf.saveLocal("tsr_period_tbl.c");
+   }
+
+   // <method.png>
+   protected method exportAmigaWTLFOTbl_Calc(String buf, int wtLen) {
+      float aStep = (0+(wtLen*2-2)) / 256.0;
+      float a = 0;
+      byte wtIdx;
+      buf.append("   // wtLen="+wtLen+"\n");
+      // 0 1 2 1 (4)
+      // 0 1 2 3 4 3 2 1 (8)
+      // 0 1 2 3 4 5 6 7 6 5 4 3 2 1 (14)
+      loop(256)
+      {
+         wtIdx = a;
+         if(wtIdx > (wtLen-1))
+            wtIdx = (wtLen*2-2) - wtIdx;
+         trace "a="+a+" wtIdx="+wtIdx;
+         wtIdx = mathClampi(wtIdx, 0, wtLen-1);
+         buf.append(wtIdx+",");
+         a += aStep;
+      }
+      buf.append("\n");
+   }
+
+   // <save.png>
+   public method exportAmigaWTLFOTbl() {
+      // Generate triangle LFO (don't repeat first element)
+      //  (note) table size: 23*256=5888 bytes
+      local String buf;
+      // (note) first index is wt width/height-1 (0..15), sub index is phase (0..255 => 0..359Â°)
+      buf.append("const unsigned char tsr_wt_lfo_tbl[23/*maxWtNum*/][256/*phase*/] = {\n");
+      // 1..16
+      int wtLen = 1;
+      loop(16/*maxWtNum*/)
+      {
+         exportAmigaWTLFOTbl_Calc(buf, wtLen);
+         wtLen++;
+      }
+      // (note) extended 1D wavetable sizes
+      exportAmigaWTLFOTbl_Calc(buf, 32);
+      exportAmigaWTLFOTbl_Calc(buf, 48);
+      exportAmigaWTLFOTbl_Calc(buf, 64);
+      exportAmigaWTLFOTbl_Calc(buf, 80);
+      exportAmigaWTLFOTbl_Calc(buf, 96);
+      exportAmigaWTLFOTbl_Calc(buf, 112);
+      exportAmigaWTLFOTbl_Calc(buf, 128);
+      buf.append("};\n");
+      buf.saveLocal("tsr_wt_lfo_tbl.c");
+   }
+
+   // <save.png>
+   public method exportAmiga16x16MulTbl() {
+      // for cycleidx y*w multiplication (0*1..15*16)
+      local String buf;
+      buf.append("const unsigned char tsr_wt_yw_tbl[16/*y*/ * 16/*maxW*/] = {\n");
+      int w = 1;
+      loop(16)
+      {
+         int y = 0;
+         buf.append("   ");
+         loop(16)
+         {
+            buf.append(String(y * w)+", ");
+            y++;
+         }
+         buf.append("\n");
+         w++;
+      }
+      buf.append("};\n");
+      buf.saveLocal("tsr_wt_yw_tbl.c");
+   }
+
+   // <save.png>
+   public method exportAmigaBPMTbl() {
+      // (note) octaspeed replay (bpm*8)
+      local String buf;
+
+      // PAL
+      float CIA_FREQ_TEMPO_BASE_PAL  = 3546895.0 / 2.0;  // => 1773447.5
+      buf.append("const unsigned short tsr_bpm_tbl_pal[256/*=>50..177.5*/] = {\n");
+      float bpm = 50.0;
+      loop(256)
+      {
+         buf.append(String(int(CIA_FREQ_TEMPO_BASE_PAL / (8.0 * bpm)))+", ");
+         bpm += 0.5;
+      }
+      buf.append("\n};\n");
+
+      // NTSC
+      float CIA_FREQ_TEMPO_BASE_NTSC = 3579545.0 / 2.0;  // => 1789772.5
+      buf.append("\nconst unsigned short tsr_bpm_tbl_ntsc[256/*=>50..177.5*/] = {\n");
+      bpm = 50.0;
+      loop(256)
+      {
+         buf.append(String(int(CIA_FREQ_TEMPO_BASE_NTSC / (8.0 * bpm)))+", ");
+         bpm += 0.5;
+      }
+      buf.append("\n};\n");
+      buf.saveLocal("tsr_bpm_tbl.c");
+   }
+
+   static FloatArray export_c_glide_speed_tbl = [  // "<" test
+      4,     //  <immediate>
+      10,    //    7.5ms
+      24,    //   15.0ms
+      44,    //   30.0ms
+      90     //   60.0ms
+      140,   //  120.0ms
+      200,   //  160.0ms
+      280,   //  240.0ms
+      340,   //  320.0ms
+      420,   //  360.0ms
+      720,   //  480.0ms
+      1440,  //  960.0ms
+      2240,  // 1920.0ms
+      3200,  // 2560.0ms
+      5760,  // 3840.0ms
+      10000, // 7680.0ms
+                                                   ];
+
+   // (note) tickSpd is calibrated to 125bpm ppq=192 (2.5ms / tick)
+   // (note) 1sec = 1000/2.5 = 400 ticks, scaled to 16384 in TSR
+   static FloatArray export_c_release_speed_tbl = [ // "<" test
+      /*  0 */ 50.0/10.0,  // 5sec infinite (speed=0)   ticks= <inf>  tickSpd = 0
+      /*  1 */ 50.0/20.0,  // 2.5sec                    ticks= 1000   tickSpd = 16384/1000 = 16.384
+      /*  2 */ 50.0/30.0,  // 1.66sec                   ticks=  666   tickSpd = 16384/666  = 24.6
+      /*  3 */ 50.0/40.0,  // 1.25sec                   ticks=  500   tickSpd = 16384/500  = 32.7
+      /*  4 */ 50.0/50.0,  // 1sec                      ticks=  400   tickSpd = 16384/400  = 40.96
+      /*  5 */ 50.0/75.0,  // 0.66sec                   ticks=  266   tickSpd = 16384/266  = 61.59
+      /*  6 */ 50.0/100.0, // 0.5sec                    ticks=  200   tickSpd = 16384/200  = 81.92
+      /*  7 */ 50.0/150.0, // 0.33sec                   ticks=  133   tickSpd = 16384/133  = 123.18
+      /*  8 */ 50.0/200.0, // 0.25sec                   ticks=  100   tickSpd = 16384/100  = 163.84
+      /*  9 */ 50.0/250.0, // 0.2sec                    ticks=   80   tickSpd = 16384/80   = 204.8
+      /* 10 */ 50.0/300.0, // 0.16sec                   ticks=   64   tickSpd = 16384/64   = 256
+      /* 11 */ 50.0/400.0, // 0.125sec                  ticks=   50   tickSpd = 16384/50   = 327.68
+      /* 12 */ 50.0/500.0, // 0.1sec                    ticks=   40   tickSpd = 16384/40   = 409.6
+      /* 13 */ 50.0/600.0, // 0.08sec                   ticks=   32   tickSpd = 16384/32   = 512
+      /* 14 */ 50.0/700.0, // 0.07sec                   ticks=   28   tickSpd = 16384/28   = 585
+      /* 15 */ 50.0/800.0, // 0.0625sec                 ticks=   16   tickSpd = 16384/16   = 1024
+      // ^^ immediate (speed=15)
+      50.0/1000.0,
+      0
+                                                    ];
+
+   // wavetable lfo speed (0..15)
+   // granularity: 10ms (four ticks)
+   // (exported speed 0..255 determines time until next wt cycle table idx {0..255})
+   // (note) 16 wavetable elements @50Hz = 1000/(16*20) = 3.125Hz
+   //      speed=0  => 0Hz
+   //   => speed=1  => 256*10ms = 2560ms for one LFO wave cycle (=0.39Hz)
+   //   => speed=2  => 128*10ms = 2560ms for one LFO wave cycle (=0.78125Hz)
+   //   => speed=3  =>  85*10ms =  850ms for one LFO wave cycle (=1.17647058824Hz)
+   //   => speed=4  =>  64*10ms =  320ms for one LFO wave cycle (=1.5625Hz)
+   //   => speed=5  =>  51*10ms =  512ms for one LFO wave cycle (=1.953125Hz)
+   //   => speed=6  =>  43*10ms =  425ms for one LFO wave cycle (=2.35294117647Hz)
+   //   => speed=7  =>  37*10ms =  365ms for one LFO wave cycle (=2.734375Hz)
+   //   => speed=8  =>  32*10ms =  320ms for one LFO wave cycle (=3.125Hz)
+   //   => speed=9  =>  28*10ms =  284ms for one LFO wave cycle (=3.515625Hz)
+   //   => speed=10 =>  26*10ms =  256ms for one LFO wave cycle (=3.90625Hz)
+   //   => speed=11 =>  23*10ms =  232ms for one LFO wave cycle (=4.296875Hz)
+   //   => speed=12 =>  21*10ms =  213ms for one LFO wave cycle (=4.6875Hz)
+   //   => speed=13 =>  20*10ms =  196ms for one LFO wave cycle (=5.078125Hz)
+   //   => speed=14 =>  18*10ms =  182ms for one LFO wave cycle (=5.46875Hz)
+   //   => speed=15 =>  17*10ms =  171ms for one LFO wave cycle (=5.85937499999Hz)
+   //   => speed=16 =>  16*10ms =  160ms for one LFO wave cycle (=6.25Hz)
+
+   // <method.png>
+   public method exportAmigaTables() {
+      // utility tables (compiled into replay)
+      if(0)
+         exportAmigaPeriodTbl();
+
+      if(0)
+         exportAmigaWTLFOTbl();
+
+      if(0)
+         exportAmiga16x16MulTbl();
+
+      if(0)
+         exportAmigaBPMTbl();
+   }
+
+   // <save.png>
+   protected method writeTSRModSeqs(Stream ofs, PointerArray _seqs) {
+
+      ExportTSRModSeq *exportModSeq;
+      IntArray *exportModSeqStepData;
+
+      foreach exportModSeq in _seqs
+      {
+         log2 "write modSeq len="+exportModSeq.len+" flags="+exportModSeq.flags+" slew="+exportModSeq.slew+" spd="+exportModSeq.spd;
+         ofs.i8 = exportModSeq.len;
+         ofs.i8 = exportModSeq.flags;
+         ofs.i8 = exportModSeq.slew;
+         ofs.i8 = exportModSeq.spd;
+         exportModSeqStepData <= exportModSeq.data;
+         int mseqStepIdx = 0;
+         loop(exportModSeqStepData.numElements)
+            ofs.i8 = exportModSeqStepData.get(mseqStepIdx++);
+      }
+
+      ofs.i8 = 0; // end marker (len=0)
+   }
+
+   // <save.png>
+   public method exportTSRSampleInfo(String _pathNamePrefix) {
+
+      local File f;
+      local String pathName <= _pathNamePrefix+"_smp.dat";  // => "c:/temp/eureka_tsr_smp.dat"
+      local String pathNameLocal <= Utils.ToNativePathName(pathName);
+      if(f.openLocal(pathNameLocal, IOS_OUT))
+      {
+         // Total Procedural waveform size
+         f.i32 = export_cycle.export_all_c_total_wf_sz_proc;
+
+         // Total Static waveform size
+         f.i32 = export_cycle.export_all_c_total_wf_sz_static;
+
+         // Number of samples
+         f.i8 = current_project.findNumSamplesAssignedToAnyMIDIPrg();
+
+         int totalNumSamples = 0;  // debug/log
+
+         Sample *smp;
+         foreach smp in current_project.samples
+         {
+            if(smp.prg_id >= 0)
+            {
+               StSampleBank sb <= smp.sample_bank;
+
+               // Waveform offset (calc'd by exportCycleSampleSource())
+               f.i32 = smp.export_all_c_wf_off | ((smp.b_procedural && !export_cycle.b_force_static_samples) ? 0x80000000 : 0);
+
+               // MIDI Program Nr (as used in sequencer)
+               f.i8 = smp.prg_id;  // -1=unassigned
+               log2 "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ write smp.prg_id="+smp.prg_id+" name=\""+smp.unique_name+"\"";
+               if(-1 == smp.prg_id)
+                  trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" MIDI PrgNr is unassigned !!";
+
+               // Number of zones
+               f.i8 = smp.getNumZonesWithValidKeyAndVelocityRanges();
+
+               float smpBaseTranspose = smp.transpose_oct*12.0 + smp.transpose_semi + smp.transpose_cents/100.0;
+
+               local ExportTSRMSeq *[] volModSeqs;
+               local ExportTSRMSeq *[] freqFineModSeqs;
+               local ExportTSRMSeq *[] freqCoarseModSeqs;
+               local ExportTSRMSeq *[] loopModSeqs;
+               StSample s <= sb.firstSample;
+               StRange *range;
+               IntArray *loops;
+               StModSeq *mseq;
+               StLFO *lfo;
+               int mseqStepIdx;
+               int exportModSeqIdx;
+               ExportTSRModSeq *exportModSeq;
+               ExportTSRModSeq *exportModSeqO;
+               IntArray *exportModSeqStepData;
+               float stepVal;
+               float slewAmt;
+               int zoneNr = 1;
+               float wtLFOSpeedScl = 1.0f;
+
+               boolean b192PPQ = true;  // must be true
+
+               float mseqSpeedScl;
+               if(b192PPQ)
+               {
+                  mseqSpeedScl = 0.5f;  // **seq=192ppq, env_replay=96ppq**   0.5 for tsr_tick_mod, 1.0 for full octaspeed
+               }
+               else
+               {
+                  mseqSpeedScl = 1.0f;  // **seq=24ppq, env_replay=24ppq**
+               }
+               while(null != s)
+               {
+                  log2 ".............................................  write smp.prg_id="+smp.prg_id+" name=\""+smp.unique_name+"\" zone="+zoneNr;
+                  int smpFlags = 0;
+
+                  // Note Range
+                  range <= s.getKeyRange();
+                  int krLo = range.lo;
+                  int krHi = range.hi;
+
+                  // Velocity Range (zone selection)
+                  range <= s.getVelRange();
+                  int vrLo = mathClampi(range.lo * 127, 0, 127);
+                  int vrHi = mathClampi(range.hi * 127, 0, 127);
+
+                  if( (krLo > 0 || krHi > 0) && (vrLo > 0 || vrHi > 0) )
+                  {
+                     // Write key/note range
+                     f.i8 = krLo;
+                     f.i8 = krHi;
+
+                     // Write velocity range
+                     f.i8 = vrLo;
+                     f.i8 = vrHi;
+
+                     // Mod Range (zone selection)
+                     range <= s.getModRange();
+                     f.i8 = mathClampi(range.lo * 127, 0, 127);
+                     f.i8 = mathClampi(range.hi * 127, 0, 127);
+
+                     // Transpose
+                     float transpose = smpBaseTranspose + s.transpose;
+                     int transposeFine = (transpose - int(transpose)) * 16.0;
+                     if(transposeFine < 0)
+                     {
+                        log2 "1 smp.unique_name=\""+smp.unique_name+"\" transpose="+transpose+" transposeFine="+transposeFine;
+                        transpose -= 1.0;
+                        transposeFine += 16.0-1.0;
+                        // e.g. -0.37 => transpose=-1 transposeFine=10/16  => effTranspose= -1 + 0.625 = -0.375
+                     }
+                     log2 "2 smp.unique_name=\""+smp.unique_name+"\" transpose="+transpose+" transposeFine="+transposeFine;
+                     f.i8 = int(transpose);  // note
+                     f.i8 = mathClampi(transposeFine, 0, 15);  // fine
+
+                     // Volume shift (0..6)
+                     //  (note) not used (anymore) by replay (sample volume reset was removed in favour of channel volume)
+                     int vol = mathClampi(64.0 * s.volume * sb.volume, 0, 64);
+                     vol = log(vol) / log(2);
+                     vol = 6-vol;
+                     f.i8 = vol;
+
+                     // Volume velocity amount (0..1)
+                     f.f32 = s.volumeVelocityAmount;
+
+                     // Sample offset velocity modulation
+                     int smpOffShift = 0;
+                     int maxVelOffset = 0;
+                     int maxRndOffset = 0;
+                     if(s.sampleOffsetVelocityAmount > 0.0)
+                     {
+                        maxVelOffset = s.sampleOffsetVelocityAmount * s.firstLoopLen;
+                     }
+                     if(s.sampleOffsetRandAmount > 0.0)
+                     {
+                        maxRndOffset = s.sampleOffsetRandAmount * s.firstLoopLen;
+                     }
+                     int maxOffset = mathMini(s.firstLoopLen, maxVelOffset + maxRndOffset);
+                     if(maxOffset > 0)
+                     {
+                        smpOffShift = 1 + 1/*dmaWords*/;
+                        for(;;)
+                        {
+                           if((maxOffset >> smpOffShift) <= 255)
+                              break;
+                           smpOffShift++;
+                        }
+                        f.i8  = smpOffShift - 1/*dmaWords*/;
+                        f.i16 = maxVelOffset;
+                        f.i16 = maxRndOffset;
+                     }
+                     else
+                     {
+                        f.i8  = 0; // smpOffShift
+                        f.i16 = 0; // maxVelOffset
+                        f.i16 = 0; // maxRndOffset
+                     }
+                     f.i32 = maxOffset;
+
+                     // Play-from-start flag (last loop offset)
+                     if(/*maybe == */s.enableFromStart)  // (note) should be set to 'false' or 'maybe'
+                     {
+                        smpFlags |= (1 << 6)/*TSR_SMP_FLAG_PLAY_FROM_START*/;
+                     }
+
+                     // Glide speed
+                     log2 "s.glideType="+s.glideType;
+                     if(STSAMPLE_GLIDE_NONE != s.glideType)
+                     {
+                        smpFlags |= (1 << 4)/*TSR_SMP_FLAG_EXPORT_ALLOW_GLIDE*/;
+
+                        int glideByte = export_c_glide_speed_tbl.findIdxBefore(s.glideSpeedTimeDown*mseqSpeedScl) + 1;
+                        glideByte |= (export_c_glide_speed_tbl.findIdxBefore(s.glideSpeedTimeUp*mseqSpeedScl) + 1) << 4;
+                        f.i8 = glideByte;
+                     }
+                     else
+                     {
+                        f.i8 = 0x00;  // glidespeed = immediate (not used)
+                     }
+
+                     // Release speed (lower 4 bits)
+                     StADSR adsrVol <= s.getVolADSR();
+                     StEnvelope envRel <= adsrVol.getEnvRelease();
+                     float secRel = (adsrVol.timescaleMillisec*mseqSpeedScl/1000.0f) / envRel.timescale;
+                     log2 "adsrVol.timescale="+(adsrVol.timescaleMillisec/1000.0f)+" envRel.timescale="+envRel.timescale+" secRel="+secRel;
+                     // float ticks = msRel / 2.5f;
+                     int relSpeedIdx = 0;
+                     for(;;)
+                     {
+                        if(export_c_release_speed_tbl[relSpeedIdx] <= secRel)
+                           break;
+                        relSpeedIdx++;
+                     }
+                     relSpeedIdx = mathClampi(relSpeedIdx, 0, 15);
+                     log2 "relSpeedIdx="+relSpeedIdx;
+                     // // float transpCents = s.uiTransposeCents + transpose_cents;
+                     f.i8 = relSpeedIdx;
+
+                     // Sample loops
+                     loops <= s.getSampleLoops();
+                     if((null != loops) && (loops.numElements > 0))
+                     {
+                        // #loops
+                        f.i8 = loops.numElements / 3;
+                        log2 "write #loops="+(loops.numElements/3)+" firstOff="+s.firstOffset+" firstLen="+s.firstLen;
+                        int loopOff = 0;
+                        loop(loops.numElements / 3)
+                        {
+                           f.i16 = loops[loopOff + 0] >> 1;   // start (DMA words)
+                           f.i16 = loops[loopOff + 1] >> 1;   // len (DMA words)
+                           f.i16 = loops[loopOff + 2];        // #millisec (0=inf)
+                           loopOff += 3;
+                        }
+                     }
+                     else
+                     {
+                        trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+" has no loops !!";
+                        // #loops
+                        f.i8 = 0;
+                     }
+
+                     // Wavetable info
+                     boolean bWTDone = false;
+                     if(s.enableTimestretch && s.enableStaticCyclelen)/// && s.enableAbsoluteTimestretch)
+                     {
+                        // WT Cyclelen (8..1024)
+                        int wtCycleLen = s.timestretchGranularity;
+                        if(8 <= wtCycleLen <= 1024)
+                        {
+                           int wtCycleLenBits = int((log(wtCycleLen) / log(2))+0.5);
+                           if( (1 << wtCycleLenBits) == wtCycleLen )
+                           {
+                              int wtW = s.timestretch2DWidth;
+                              if(1 <= wtW <= 128)
+                              {
+                                 int wtH = s.timestretch2DHeight;
+                                 if(1 <= wtH <= 16)
+                                 {
+                                    if(wtH > 1)
+                                    {
+                                       if(wtW > 16)
+                                       {
+                                          trace "[~~~] wtH>1 && wtW>16: clipping wtW to 16";
+                                          wtW = 16;
+                                       }
+                                       // // else
+                                       // // {
+                                       // //    // Quantize to a multiple of 16
+                                       // //    wtW = (wtW >> 4) << 4;
+                                       // // }
+                                    }
+
+                                    // (note) pan LFO: wt_x
+                                    // (note) aux LFO: wt_y
+                                    // (note) lfo base speed is 4 ticks (4*2.5ms @125BPM/ppq=192)
+                                    f.i8 = wtCycleLenBits;  // => 3..10 = 8..1024 frames
+                                    f.i8 = wtW;
+                                    f.i8 = wtH;
+
+                                    // wt_x start phase and speed
+                                    lfo <= s.getOrCreatePanLFO();
+                                    f.i8 = lfo.enableOneShot;
+                                    if(lfo.enableGlobal && !lfo.enableReset)
+                                       f.i8 = 15;  // no phase reset
+                                    else
+                                       f.i8 = mathClampi((lfo.phase * 16.0), 0, 14);
+                                    if(lfo.freq == 0 || !s.getMMEnable(15-1/*LFO pan to 2d wavetable xrel*/))
+                                       f.i8 = 0;
+                                    else
+                                    {
+                                       if(b192PPQ)
+                                          f.i8 = mathClampi( (256.0 / ((wtLFOSpeedScl*1000.0/lfo.freq)/(4*2.5)))+0.5, 1, 15); // 48 ppq
+                                       else
+                                          f.i8 = mathClampi( (256.0 / ((wtLFOSpeedScl*1000.0/lfo.freq)/(8*2.5)))+0.5, 1, 15); // 24 ppq
+                                    }
+
+                                    // wt_y start phase and speed
+                                    lfo <= s.getOrCreateAuxLFO();
+                                    f.i8 = lfo.enableOneShot;
+                                    if(lfo.enableGlobal && !lfo.enableReset)
+                                       f.i8 = 15;  // no phase reset
+                                    else
+                                       f.i8 = mathClampi((lfo.phase * 16.0), 0, 14);
+                                    if(lfo.freq == 0 || !s.getMMEnable(16-1/*LFO aux to 2d wavetable yrel*/))
+                                       f.i8 = 0;
+                                    else
+                                    {
+                                       if(b192PPQ)
+                                          f.i8 = mathClampi( (256.0 / ((wtLFOSpeedScl*1000.0/lfo.freq)/(4*2.5)))+0.5, 1, 15); // 48 ppq
+                                       else
+                                          f.i8 = mathClampi( (256.0 / ((wtLFOSpeedScl*1000.0/lfo.freq)/(8*2.5)))+0.5, 1, 15); // 24 ppq
+                                    }
+
+                                    bWTDone = true;
+                                 }
+                                 else
+                                    trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+" wtH="+wtH+" is out of range (1..16)";
+                              }
+                              else
+                                 trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+" wtW="+wtW+" is out of range (1..128)";
+                           }
+                           else
+                              trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+" wtCycleLen="+wtCycleLen+" is not a power of two !!";
+                        }
+                        else
+                        {
+                           trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+" wtCycleLen="+wtCycleLen+" is out of range (<8 or >1024) !!";
+                        }
+                     }
+
+                     if(!bWTDone)
+                        f.i8 = 0;  // cyclen=0 (no wt)
+
+                     int numModSeqPatches;
+                     int mseqPatchIdx;
+                     int mseqPatchIdxDef;
+                     int exportModSeqIdxDef;
+
+                     // Volume ModSeq (#1)
+                     // // if(s.getMMEnable(0))
+                     numModSeqPatches = s.findLastUsedModSeqPatch(0) + 1;
+                     f.i8 = numModSeqPatches;
+                     mseqPatchIdxDef = s.getDefaultModSeqPatch(0);
+                     mseqPatchIdx = 0;
+                     log2 "smp \""+smp.unique_name+"\" zone "+zoneNr+" vol numModSeqPatches="+numModSeqPatches+" def="+mseqPatchIdxDef;
+                     loop(numModSeqPatches)
+                     {
+                        mseq <= s.getModSeqByIndexAndPatch(0, mseqPatchIdx);
+                        if(null != mseq)
+                        {
+                           log2 "vol mseqPatchIdx="+mseqPatchIdx+" mseq="+#(mseq);
+                           if(mseqPatchIdxDef == mseqPatchIdx)
+                           {
+                              if((mseq.stepMode < STMODSEQ_STEPMODE_START_MOD_NZ) && s.getMMEnable(1))
+                                 smpFlags |= (1 << 0)/*TSR_SMP_FLAG_VOL_SEQ_RESTART*/;
+                           }
+                           exportModSeq <= new ExportTSRModSeq;
+                           exportModSeq.len   = mseq.numSteps;
+                           exportModSeq.flags  = mseq.enableOneShot ? 0 : (1 << 0);  // TSR_SEQ_FLAG_LOOP
+                           exportModSeq.flags |= (STMODSEQ_STEPMODE_NOTEON == mseq.stepMode) ? 2 : 0; // TSR_SEQ_FLAG_NOTE_STEP
+                           slewAmt = 1.0 - mseq.slewAmt;
+                           slewAmt = mathPowerf(slewAmt, 3.5);  // should be 4.0 but 3.5 sounds closer on A500
+                           // // slewAmt *= slewAmt;
+                           // // slewAmt *= slewAmt;
+                           exportModSeq.slew  = slewAmt * 255;
+                           exportModSeq.spd   = mathClampi(mseq.speed*mseqSpeedScl, 1, 255);
+                           exportModSeqStepData <= exportModSeq.data;
+                           mseqStepIdx = 0;
+                           loop(mseq.numSteps)
+                           {
+                              stepVal = mseq.getStepValue(mseqStepIdx++)*mseq.valueScl*s.volume*64.0;
+                              stepVal = mathLerpf(64.0, stepVal, s.getMMAmt(1));
+                              exportModSeqStepData.add(mathClampi(stepVal, 0, 64));
+                           }
+                           // log2 "volModSeqData="+#(exportModSeqStepData);
+                           // Find unique stepseq
+                           exportModSeqIdx = 0;
+                           foreach exportModSeqO in volModSeqs
+                           {
+                              if(exportModSeqO.compare(exportModSeq))
+                                 break;
+                              exportModSeqIdx++;
+                           }
+                           if(exportModSeqIdx == volModSeqs.numElements)
+                           {
+                              volModSeqs.add(#(deref exportModSeq));
+                           }
+                           if(exportModSeqIdx > 255)
+                              trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+": maximum number of volume envelopes exceeded (>255) !!";
+                        }
+                        else
+                        {
+                           // non-allocated mseq
+                           exportModSeqIdx = 0;
+                        }
+
+                        // Vol ModSeq Index
+                        log2 "smp \""+smp.unique_name+"\" zone "+zoneNr+" vol mseqPatch="+(mseqPatchIdx+1)+"/"+numModSeqPatches+" modSeqIdx="+exportModSeqIdx;
+                        f.i8 = exportModSeqIdx;
+
+                        if(mseqPatchIdxDef == mseqPatchIdx)
+                           exportModSeqIdxDef = exportModSeqIdx;
+
+                        // Next modseq patch
+                        mseqPatchIdx++;
+                     }
+                     log2 "write modseq_vol mseqPatchIdxDef="+mseqPatchIdxDef+" => exportModSeqIdxDef="+exportModSeqIdxDef;
+                     f.i8 = exportModSeqIdxDef;
+
+
+                     // Freq Fine ModSeq (#2)
+                     numModSeqPatches = s.findLastUsedModSeqPatch(1) + 1;
+                     f.i8 = numModSeqPatches;
+                     mseqPatchIdxDef = s.getDefaultModSeqPatch(1);
+                     mseqPatchIdx = 0;
+                     log2 "smp \""+smp.unique_name+"\" zone "+zoneNr+" freq_fine numModSeqPatches="+numModSeqPatches+" def="+mseqPatchIdxDef;
+                     loop(numModSeqPatches)
+                     {
+                        mseq <= s.getModSeqByIndexAndPatch(1, mseqPatchIdx);
+
+                        if(null != mseq)
+                        {
+                           if(mseqPatchIdxDef == mseqPatchIdx)
+                           {
+                              // // if(mseq.enableReset)
+                              if((mseq.stepMode < STMODSEQ_STEPMODE_START_MOD_NZ) && s.getMMEnable(5))
+                                 smpFlags |= (1 << 1)/*TSR_SMP_FLAG_FREQ_FINE_SEQ_RESTART*/;
+                           }
+
+                           exportModSeq <= new ExportTSRModSeq;
+                           exportModSeq.len   = mseq.numSteps;
+                           exportModSeq.flags = mseq.enableOneShot ? 0 : (1 << 0);  // TSR_SEQ_FLAG_LOOP
+                           exportModSeq.flags |= (STMODSEQ_STEPMODE_NOTEON == mseq.stepMode) ? 2 : 0; // TSR_SEQ_FLAG_NOTE_STEP
+                           slewAmt = 1.0 - mseq.slewAmt;
+                           slewAmt = mathPowerf(slewAmt, 3.5);  // should be 4.0 but 3.5 sounds closer on A500
+                           // slewAmt *= slewAmt;
+                           // slewAmt *= slewAmt;
+                           exportModSeq.slew  = slewAmt * 255;
+                           exportModSeq.spd   = mathClampi(mseq.speed*mseqSpeedScl, 1, 255);
+                           exportModSeqStepData <= exportModSeq.data;
+                           mseqStepIdx = 0;
+                           loop(mseq.numSteps)
+                           {
+                              // range -8..8 semitones (256/16=16 finetune steps between semitones)
+                              stepVal = mseq.getStepValue(mseqStepIdx++)*mseq.valueScl+mseq.valueOff;
+                              stepVal *= 16.0;
+                              stepVal *= s.getMMAmt(5);
+                              exportModSeqStepData.add(mathClampi(stepVal, -128, 127));
+                           }
+                           // Find unique stepseq
+                           exportModSeqIdx = 0;
+                           foreach exportModSeqO in freqFineModSeqs
+                           {
+                              if(exportModSeqO.compare(exportModSeq))
+                                 break;
+                              exportModSeqIdx++;
+                           }
+                           if(exportModSeqIdx == freqFineModSeqs.numElements)
+                           {
+                              freqFineModSeqs.add(#(deref exportModSeq));
+                           }
+                           if(exportModSeqIdx > 255)
+                              trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+": maximum number of freq_fine envelopes exceeded (>255) !!";
+                        }
+                        else
+                        {
+                           // non-allocated mseq
+                           exportModSeqIdx = 0;
+                        }
+
+                        // FreqFine ModSeq Index
+                        log2 "smp \""+smp.unique_name+"\" zone "+zoneNr+" freq_fine mseqPatch="+(mseqPatchIdx+1)+"/"+numModSeqPatches+" modSeqIdx="+exportModSeqIdx;
+                        f.i8 = exportModSeqIdx;
+
+                        if(mseqPatchIdxDef == mseqPatchIdx)
+                           exportModSeqIdxDef = exportModSeqIdx;
+
+                        // Next modseq patch
+                        mseqPatchIdx++;
+                     }
+                     log2 "write modseq_freq_fine mseqPatchIdxDef="+mseqPatchIdxDef+" => exportModSeqIdxDef="+exportModSeqIdxDef;
+                     f.i8 = exportModSeqIdxDef;
+
+
+                     // Freq Coarse ModSeq (#3)
+                     numModSeqPatches = s.findLastUsedModSeqPatch(2) + 1;
+                     f.i8 = numModSeqPatches;
+                     mseqPatchIdxDef = s.getDefaultModSeqPatch(2);
+                     mseqPatchIdx = 0;
+                     log2 "smp \""+smp.unique_name+"\" zone "+zoneNr+" freq_coarse numModSeqPatches="+numModSeqPatches+" def="+mseqPatchIdxDef;
+                     loop(numModSeqPatches)
+                     {
+                        mseq <= s.getModSeqByIndexAndPatch(2, mseqPatchIdx);
+
+                        if(null != mseq)
+                        {
+                           if(mseqPatchIdxDef == mseqPatchIdx)
+                           {
+                              if((mseq.stepMode < STMODSEQ_STEPMODE_START_MOD_NZ) && s.getMMEnable(9))
+                                 // // if(mseq.enableReset)
+                                 smpFlags |= (1 << 2)/*TSR_SMP_FLAG_FREQ_COARSE_SEQ_RESTART*/;
+                           }
+
+                           exportModSeq <= new ExportTSRModSeq;
+                           exportModSeq.len   = mseq.numSteps;
+                           exportModSeq.flags = mseq.enableOneShot ? 0 : (1 << 0);  // TSR_SEQ_FLAG_LOOP
+                           exportModSeq.flags |= (STMODSEQ_STEPMODE_NOTEON == mseq.stepMode) ? 2 : 0; // TSR_SEQ_FLAG_NOTE_STEP
+                           slewAmt = 1.0 - mseq.slewAmt;
+                           slewAmt = mathPowerf(slewAmt, 3.5);  // should be 4.0 but 3.5 sounds closer on A500
+                           // slewAmt *= slewAmt;
+                           // slewAmt *= slewAmt;
+                           exportModSeq.slew  = slewAmt * 255;
+                           exportModSeq.spd   = mathClampi(mseq.speed*mseqSpeedScl, 1, 255);
+                           exportModSeqStepData <= exportModSeq.data;
+                           mseqStepIdx = 0;
+                           loop(mseq.numSteps)
+                           {
+                              // range: -12..12 semitones (8 steps between semitones)
+                              stepVal = mseq.getStepValue(mseqStepIdx++)*mseq.valueScl+mseq.valueOff;
+                              stepVal *= s.getMMAmt(9) * 12.0;
+                              stepVal *= 8.0;
+                              exportModSeqStepData.add(mathClampi(stepVal, -96, 96));
+                           }
+                           // Find unique stepseq
+                           exportModSeqIdx = 0;
+                           foreach exportModSeqO in freqCoarseModSeqs
+                           {
+                              if(exportModSeqO.compare(exportModSeq))
+                                 break;
+                              exportModSeqIdx++;
+                           }
+                           if(exportModSeqIdx == freqCoarseModSeqs.numElements)
+                           {
+                              freqCoarseModSeqs.add(#(deref exportModSeq));
+                           }
+                           if(exportModSeqIdx > 255)
+                              trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+": maximum number of freq_coarse envelopes exceeded (>255) !!";
+                        }
+                        else
+                        {
+                           // non-allocated mseq
+                           exportModSeqIdx = 0;
+                        }
+
+                        // FreqCoarse ModSeq Index
+                        log2 "smp \""+smp.unique_name+"\" zone "+zoneNr+" freq_coarse mseqPatch="+(mseqPatchIdx+1)+"/"+numModSeqPatches+" modSeqIdx="+exportModSeqIdx;
+                        f.i8 = exportModSeqIdx;
+
+                        if(mseqPatchIdxDef == mseqPatchIdx)
+                           exportModSeqIdxDef = exportModSeqIdx;
+
+                        // Next modseq patch
+                        mseqPatchIdx++;
+                     }
+                     log2 "write modseq_freq_coarse mseqPatchIdxDef="+mseqPatchIdxDef+" => exportModSeqIdxDef="+exportModSeqIdxDef;
+                     f.i8 = exportModSeqIdxDef;
+
+
+                     // Loop ModSeq (#4)
+                     numModSeqPatches = s.findLastUsedModSeqPatch(3) + 1;
+                     f.i8 = numModSeqPatches;
+                     mseqPatchIdxDef = s.getDefaultModSeqPatch(3);
+                     mseqPatchIdx = 0;
+                     log2 "smp \""+smp.unique_name+"\" zone "+zoneNr+" loop numModSeqPatches="+numModSeqPatches+" def="+mseqPatchIdxDef;
+                     loop(numModSeqPatches)
+                     {
+                        mseq <= s.getModSeqByIndexAndPatch(3, mseqPatchIdx);
+
+                        if(null != mseq)
+                        {
+                           if(mseqPatchIdxDef == mseqPatchIdx)
+                           {
+                              // // if(mseq.enableReset)
+                              if((mseq.stepMode < STMODSEQ_STEPMODE_START_MOD_NZ) && s.getMMEnable(13))
+                                 smpFlags |= (1 << 3)/*TSR_SMP_FLAG_LOOP_SEQ_RESTART*/;
+                           }
+
+                           exportModSeq <= new ExportTSRModSeq;
+                           exportModSeq.len   = mseq.numSteps;
+                           exportModSeq.flags = mseq.enableOneShot ? 0 : (1 << 0);  // TSR_SEQ_FLAG_LOOP
+                           exportModSeq.flags |= (STMODSEQ_STEPMODE_NOTEON == mseq.stepMode) ? 2 : 0; // TSR_SEQ_FLAG_NOTE_STEP
+                           slewAmt = 1.0 - mseq.slewAmt;
+                           slewAmt = mathPowerf(slewAmt, 3.5);  // should be 4.0 but 3.5 sounds closer on A500
+                           // // slewAmt *= slewAmt;
+                           // // slewAmt *= slewAmt;
+                           exportModSeq.slew  = slewAmt * 255;
+                           exportModSeq.spd   = mathClampi(mseq.speed, 1, 255);
+                           exportModSeqStepData <= exportModSeq.data;
+                           mseqStepIdx = 0;
+                           loop(mseq.numSteps)
+                           {
+                              int loopStepVal = mathClampi((mseq.getStepValue(mseqStepIdx++)*mseq.valueScl+mseq.valueOff), 0, s.numSampleLoops - 1);
+                              exportModSeqStepData.add(loopStepVal);
+                           }
+                           // Find unique stepseq
+                           exportModSeqIdx = 0;
+                           foreach exportModSeqO in loopModSeqs
+                           {
+                              if(exportModSeqO.compare(exportModSeq))
+                                 break;
+                              exportModSeqIdx++;
+                           }
+                           if(exportModSeqIdx == loopModSeqs.numElements)
+                           {
+                              loopModSeqs.add(#(deref exportModSeq));
+                           }
+                           if(exportModSeqIdx > 255)
+                              trace "[~~~] exportTSRSampleInfo: smp \""+smp.unique_name+"\" zone "+zoneNr+": maximum number of loop envelopes exceeded (>255) !!";
+                        }
+                        else
+                        {
+                           // non-allocated mseq
+                           exportModSeqIdx = 0;
+                        }
+
+                        // Loop ModSeq Index
+                        log2 "smp \""+smp.unique_name+"\" zone "+zoneNr+" loop mseqPatch="+(mseqPatchIdx+1)+"/"+numModSeqPatches+" modSeqIdx="+exportModSeqIdx;
+                        f.i8 = exportModSeqIdx;
+
+                        if(mseqPatchIdxDef == mseqPatchIdx)
+                           exportModSeqIdxDef = exportModSeqIdx;
+
+                        // Next modseq patch
+                        mseqPatchIdx++;
+                     }
+                     log2 "write modseq_loop mseqPatchIdxDef="+mseqPatchIdxDef+" => exportModSeqIdxDef="+exportModSeqIdxDef;
+                     f.i8 = exportModSeqIdxDef;
+
+                     // JumpToLoop-immediately flag
+                     f.i8 = s.enableJumpToLoopImmediately;
+
+                     // Volume Ramp (soft attack)
+                     if(s.getVolumeRampStepsMillisecIn() >= 16.0)
+                        smpFlags |= (1 << 7);  // TSR_SMP_FLAG_VOL_RAMP
+
+                     // Sample flags
+                     f.i8 = smpFlags;
+
+                     totalNumSamples++;
+
+                  } // if valid key and velocity ranges
+
+                  // Next sample zone
+                  s <= s.next;
+                  zoneNr++;
+
+               } // while s
+            } // if smp.prg_id >= 0
+         } // foreach smp
+
+         f.close();
+         log1 "exportTSRSampleInfo: wrote \""+pathNameLocal+"\"";
+
+         // Write mod sequencers
+         pathName <= _pathNamePrefix+"_mseq.dat";  // => "c:/temp/eureka_tsr_vol.dat"
+         local String pathNameLocalMSEQ <= Utils.ToNativePathName(pathName);
+         if(f.openLocal(pathNameLocalMSEQ, IOS_OUT))
+         {
+            int offSz = 0;
+            f.i16 = 0;  // sz_vol_seq
+            f.i16 = 0;  // sz_freq_fine_seq
+            f.i16 = 0;  // sz_freq_coarse_seq
+            f.i16 = 0;  // sz_loop_seq
+            int prevOff = f.offset;
+            int curOff;
+
+            // Volume
+            writeTSRModSeqs(f, volModSeqs);
+            curOff = f.offset;
+            f.seek(offSz, SEEK_SET);
+            f.i16 = curOff - prevOff;
+            log2 "sz_vol_seq="+(curOff - prevOff)+" bytes";
+            f.seek(curOff, SEEK_SET);
+            prevOff = curOff;
+            offSz += 2;
+
+            // Freq Fine
+            writeTSRModSeqs(f, freqFineModSeqs);
+            curOff = f.offset;
+            f.seek(offSz, SEEK_SET);
+            f.i16 = curOff - prevOff;
+            log2 "sz_freq_fine_seq="+(curOff - prevOff)+" bytes";
+            f.seek(curOff, SEEK_SET);
+            prevOff = curOff;
+            offSz += 2;
+
+            // Freq Coarse
+            writeTSRModSeqs(f, freqCoarseModSeqs);
+            curOff = f.offset;
+            f.seek(offSz, SEEK_SET);
+            f.i16 = curOff - prevOff;
+            log2 "sz_freq_coarse_seq="+(curOff - prevOff)+" bytes";
+            f.seek(curOff, SEEK_SET);
+            prevOff = curOff;
+            offSz += 2;
+
+            // Loop
+            writeTSRModSeqs(f, loopModSeqs);
+            curOff = f.offset;
+            f.seek(offSz, SEEK_SET);
+            f.i16 = curOff - prevOff;
+            log2 "sz_loop_seq="+(curOff - prevOff)+" bytes";
+            f.seek(curOff, SEEK_SET);
+            prevOff = curOff;
+            offSz += 2;
+
+            log1 "exportTSRSampleInfo: wrote \""+pathName+"\"";
+            f.close();
+         }
+         else
+         {
+            trace "[---] failed to open \""+pathNameLocalMSEQ+"\" for writing";
+         }
+
+         log1 "exportTSRSampleInfo: "+totalNumSamples+" samples, wfSizeProc="+(export_cycle.export_all_c_total_wf_sz_proc/1024)+"k wfSizeStatic="+(export_cycle.export_all_c_total_wf_sz_static/1024)+"k wfSizeTotal="+((export_cycle.export_all_c_total_wf_sz_proc + export_cycle.export_all_c_total_wf_sz_static)/1024)+"k";
+
+      }
+      else
+      {
+         trace "[---] failed to open \""+pathNameLocal+"\" for writing";
+      }
+   }
+
+}
