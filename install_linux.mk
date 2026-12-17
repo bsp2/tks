@@ -228,8 +228,9 @@ CXXFLAGS+= $(ARCHFLAGS)
 
 #
 # Target machine flags
+#  (note) -ffast-math enables flush-to-zero / disables denormals
 #
-MFLAGS=
+MFLAGS= -ffast-math
 
 ifeq ($(CROSS_TARGET),OMAP3)
   MFLAGS += -pipe -mlittle-endian -march=armv7-a -mcpu=cortex-a8 -mfpu=neon

@@ -17,8 +17,8 @@ class TKS_PluginCallback;
 extern TKS_ScriptEngine *tkscript;
 
 // Version information
-#define TKS_VERSION_STR_BASE "0.9.94.10"
-#define TKS_VERSION 0x00095E0A
+#define TKS_VERSION_STR_BASE "0.9.94.12"
+#define TKS_VERSION 0x00095E0C
 #ifdef DX_X64
 #define TKS_VERSION_STR TKS_VERSION_STR_BASE " (x64)"
 #elif defined(DX_X86)

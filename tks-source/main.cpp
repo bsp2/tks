@@ -27,6 +27,10 @@
 #include <SDL/SDL.h>
 #endif
 
+#ifdef YAC_MACOS
+#include <fenv.h>  // fesetenv
+#endif // YAC_MACOS
+
 #include "YAC_ValueObject.h"
 #include "YAC_Event.h"
 #include "YAC_IntArray.h"
@@ -1452,6 +1456,10 @@ int scan_ac(int _argc, char **_argv) {
 
 #ifndef TKS_LIB
 int tks_main(int _argc, char **_argv) {
+
+#ifdef YAC_MACOS
+     fesetenv(FE_DFL_DISABLE_DENORMS_ENV);
+#endif // YAC_MACOS
 
    //::printf("[...] initial (static) Object::object_counter=%i (should be %i)\n", YAC_Object::object_counter, TKS_NUM_STATIC_OBJECTS);
 
