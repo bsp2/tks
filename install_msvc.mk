@@ -328,7 +328,7 @@ endif # DEBUG
 CFLAGS += -D_USING_V110_SDK71_
 
 #-MP4
-#-fp:fast
+CFLAGS += -fp:fast
 ####CFLAGS= -nologo -W3 -Zp8 -GR- -EHs-c- -D_CRT_SECURE_NO_DEPRECATE -DWIN32 -MT -MP4
 ####CFLAGS= -nologo -W3 -Zp8 -GR- -D_CRT_SECURE_NO_DEPRECATE -DWIN32 -MD -MP4
 
