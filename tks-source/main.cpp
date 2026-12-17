@@ -17,6 +17,7 @@
 
 #ifdef YAC_WIN32
 #include <windows.h>
+#include <float.h>
 #endif // YAC_WIN32
 
 #ifdef YAC_POSIX
@@ -1456,6 +1457,10 @@ int scan_ac(int _argc, char **_argv) {
 
 #ifndef TKS_LIB
 int tks_main(int _argc, char **_argv) {
+
+#if defined(TKS_FLUSH_DENORMALIZED_TO_ZERO) && defined(YAC_WIN32)
+   _controlfp(_DN_FLUSH, _MCW_DN);
+#endif // TKS_FLUSH_DENORMALIZED_TO_ZERO && YAC_WIN32
 
 #ifdef YAC_MACOS
      fesetenv(FE_DFL_DISABLE_DENORMS_ENV);

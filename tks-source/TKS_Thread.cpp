@@ -96,6 +96,8 @@ pthread_t TKS_Thread::main_pthread_id;
 
 #ifdef YAC_WIN32
 
+#include <float.h>
+
 DWORD TKS_Thread::main_dwThreadId;
 
 typedef BOOL (*SetThreadSelectedCpuSets_fxn_t) (
@@ -158,6 +160,9 @@ __stdcall
 win32_yac_threadentry_fxn(LPVOID _ud) {
    // (note) win32 API uses DWORD (32bit) return type, yac_threadentry_fxn_t (and pthreads) uses 64bit void*
    const win32_yac_threadentry_userdata_t *ud = (win32_yac_threadentry_userdata_t*)_ud;
+#ifdef TKS_FLUSH_DENORMALIZED_TO_ZERO
+   _controlfp(_DN_FLUSH, _MCW_DN);
+#endif // TKS_FLUSH_DENORMALIZED_TO_ZERO
    const void *r = ud->fxn(ud->userdata);
    return (DWORD)size_t(r);  // truncate to 32bit
 }
