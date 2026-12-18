@@ -161,6 +161,7 @@ win32_yac_threadentry_fxn(LPVOID _ud) {
    // (note) win32 API uses DWORD (32bit) return type, yac_threadentry_fxn_t (and pthreads) uses 64bit void*
    const win32_yac_threadentry_userdata_t *ud = (win32_yac_threadentry_userdata_t*)_ud;
 #ifdef TKS_FLUSH_DENORMALIZED_TO_ZERO
+   // (todo) remove / do NOT enable
    _controlfp(_DN_FLUSH, _MCW_DN);
 #endif // TKS_FLUSH_DENORMALIZED_TO_ZERO
    const void *r = ud->fxn(ud->userdata);

@@ -1459,6 +1459,7 @@ int scan_ac(int _argc, char **_argv) {
 int tks_main(int _argc, char **_argv) {
 
 #if defined(TKS_FLUSH_DENORMALIZED_TO_ZERO) && defined(YAC_WIN32)
+   // (todo) remove / do NOT enable
    _controlfp(_DN_FLUSH, _MCW_DN);
 #endif // TKS_FLUSH_DENORMALIZED_TO_ZERO && YAC_WIN32
 
