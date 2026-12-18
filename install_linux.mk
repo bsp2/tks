@@ -228,9 +228,13 @@ CXXFLAGS+= $(ARCHFLAGS)
 
 #
 # Target machine flags
-#  (note) -ffast-math enables flush-to-zero / disables denormals
 #
-MFLAGS= -ffast-math
+MFLAGS=
+
+# (note) -ffast-math enables flush-to-zero / disables denormals
+# (note) !!! but breaks Chipmunk physics engine
+#  => now done in tksampler:StSamplePlayer::renderInt() (-DTKSAMPLER_FLUSH_DENORMALIZED_TO_ZERO) (in x86_64 builds)
+#MFLAGS+= -ffast-math
 
 ifeq ($(CROSS_TARGET),OMAP3)
   MFLAGS += -pipe -mlittle-endian -march=armv7-a -mcpu=cortex-a8 -mfpu=neon

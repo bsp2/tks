@@ -327,8 +327,10 @@ endif # DEBUG
 # workaround for windows sdk sal_supp.h __useHeader/__on_failure macro redefinitions
 CFLAGS += -D_USING_V110_SDK71_
 
-#-MP4
+# see also: tksampler:StSamplePlayer::renderInt() (-DTKSAMPLER_FLUSH_DENORMALIZED_TO_ZERO) (in GCC x86_64 builds)
 CFLAGS += -fp:fast
+
+#-MP4
 ####CFLAGS= -nologo -W3 -Zp8 -GR- -EHs-c- -D_CRT_SECURE_NO_DEPRECATE -DWIN32 -MT -MP4
 ####CFLAGS= -nologo -W3 -Zp8 -GR- -D_CRT_SECURE_NO_DEPRECATE -DWIN32 -MD -MP4
 

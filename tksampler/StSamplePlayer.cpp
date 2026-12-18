@@ -34,13 +34,23 @@
 // ----          21Jan2024, 20Sep2024, 28Sep2024, 01Oct2024, 31Oct2024, 15Nov2024, 11Dec2024
 // ----          14Jan2025, 28May2025, 30May2025, 13Jun2025, 16Jan2026, 09Apr2026, 10Apr2026
 // ----          19May2026, 24May2026, 27May2026, 11Jul2026, 08Sep2026, 10Sep2026, 11Sep2026
-// ----          12Sep2026, 04Dec2026
+// ----          12Sep2026, 04Dec2026, 17Dec2026
 // ----
 // ----
 // ----
 #include <stdio.h>
 
 #include "tksampler.h"
+
+// #if defined(YAC_GCC) && defined(__x86_64__)
+#if defined(__x86_64__) || defined(_M_X64)
+#include <xmmintrin.h>  // FTZ _MM_SET_FLUSH_ZERO_MODE
+#include <pmmintrin.h>  // DAZ _MM_SET_DENORMALS_ZERO_MODE
+#endif
+
+// #ifdef YAC_VC
+// #include <float.h>  // _controlfp_s
+// #endif // YAC_VC
 
 #include "StWaveform.h"
 #include "StADSR.h"
@@ -2274,6 +2284,19 @@ void StSamplePlayer::renderInt(YAC_FloatArray *buf, const sF32*const*_inputsOrNu
    sUI bufNumFrames = (buf->num_elements >> 1);
    if(bufNumFrames <= STSAMPLEVOICE_MAX_VOICE_BUS_FRAMES)
    {
+
+#ifdef TKSAMPLER_FLUSH_DENORMALIZED_TO_ZERO
+// #ifdef YAC_VC
+//       unsigned int savedCW = 0u, currentCW = 0u;
+//       _controlfp_s(&savedCW, 0, 0);
+//       _controlfp_s(&currentCW, _DN_FLUSH, _MCW_DN);
+// #elif defined(YAC_GCC) && defined(__x86_64__)
+#if defined(__x86_64__) || defined(_M_X64)
+      _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+      _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
+#endif
+#endif // TKS_FLUSH_DENORMALIZED_TO_ZERO
+
       // (note) render() should be called with rather small output buffers for global LFOs/ModSeq to work correctly
       sUI numFrames = buf->yacArrayGetNumElements() / 2; // div by 2 because of stereo
       float_block_off += sF32(numFrames);
@@ -2367,6 +2390,17 @@ void StSamplePlayer::renderInt(YAC_FloatArray *buf, const sF32*const*_inputsOrNu
          }
          printf("\n~~~~\n");
       }
+
+#ifdef TKSAMPLER_FLUSH_DENORMALIZED_TO_ZERO
+// #ifdef YAC_VC
+//       _controlfp_s(&currentCW, savedCW, _MCW_DN);
+// #elif defined(YAC_GCC) && defined(__x86_64__)
+#if defined(__x86_64__) || defined(_M_X64)
+      _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_OFF);  // FTZ
+      _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_OFF);  // DAZ
+#endif
+#endif // TKS_FLUSH_DENORMALIZED_TO_ZERO
+
    }
    else
    {
