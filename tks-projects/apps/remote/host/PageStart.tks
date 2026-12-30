@@ -1,0 +1,1712 @@
+// ----
+// ---- file   : PageStart.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 09Aug2026
+// ---- changed: 10Aug2026, 11Aug2026, 12Aug2026, 13Aug2026, 14Aug2026, 15Aug2026, 16Aug2026
+// ----          22Aug2026, 03Sep2026, 27Sep2026
+// ----
+// ----
+// ----
+
+module MPageStart;
+
+use namespace ui;
+use namespace remote;
+
+
+// <class.png>
+class PageStart : Page, KeyboardFocusListener {
+
+   define float UI_SPRING_SPD_SCL = 10000.0f;
+
+   protected TextField *tf_project_name;
+   protected Button    *bt_launch_client;
+
+   protected Panel      *p_anim;
+   protected Button     *bt_fp16;
+   protected Button     *bt_animate;
+   // // protected FloatParam *fp_anim_offset;
+   protected FloatParam *fp_anim_speed;
+   protected CheckBox   *cb_slow_motion;
+   protected int         ms_slow_motion_toggle;  // last lctrl-SPACE keypress
+   define int SLOW_MOTION_OFF_TIMEOUT = 200;
+   protected CheckBox   *cb_springs;
+
+   protected Button *bt_load;
+   protected Button *bt_save;
+   protected Button *bt_export;
+
+   protected boolean b_first_frame = true;
+
+   // protected ExportDialog *dlg_export;
+
+   ParamsForm f_params;
+
+   protected SplitPane *spl_params;
+
+   protected TableView   *tv_snapshots;
+   protected SnapshotsTM *tm_snapshots;
+
+   protected Button     *bt_snapshot_add;
+   protected PopupMenu  *pm_snapshot_add;
+   protected Button     *bt_snapshot_remove;
+   protected Button     *bt_snapshot_moveup;
+   protected Button     *bt_snapshot_movedown;
+
+   protected Panel      *p_snapshot;
+   protected TextField  *tf_filter;
+   protected Button     *bt_end;
+   protected Button     *bt_enable_end;
+   protected Button     *bt_param;
+   protected Button     *bt_enable_param;
+   protected CheckBox   *cb_show_all_params;
+
+   protected ComboBox   *cm_ipol_start;
+   protected FloatParam *fp_ipol_start;
+   protected ComboBox   *cm_curve_start;
+   protected CheckBox   *cb_curve_start_post;
+   protected ComboBox   *cm_spring_start;
+   protected FloatParam *fp_spring_start_spd;
+   protected FloatParam *fp_spring_start_dcy;
+
+   protected ComboBox   *cm_ipol_end;
+   protected FloatParam *fp_ipol_end;
+   protected ComboBox   *cm_curve_end;
+   protected CheckBox   *cb_curve_end_post;
+   protected ComboBox   *cm_spring_end;
+   protected FloatParam *fp_spring_end_spd;
+   protected FloatParam *fp_spring_end_dcy;
+
+
+   FxTimeline *fx_timeline;
+   FxTimelineForm *f_fxtimeline;
+
+   static String new_snapshot_object_path_name;
+   static TextInputDialog *dlg_new_snapshot_name;
+
+   static Dialog_DeleteSnapshot dialog_delete_snapshot;
+
+
+   // <init.png>
+   public method init() : boolean {
+
+      if(!initPakFile("PageStart.xfm"))
+         return false;
+
+      autoResolveIds(this);
+
+      f_params.initParamsForm();
+
+      tm_snapshots <= new SnapshotsTM;
+      tm_snapshots.initTableModel();
+      tv_snapshots.setTableModel(tm_snapshots);
+      tv_snapshots.tableModelChanged();
+
+      f_fxtimeline.initFxTimelineForm();
+
+      cm_ipol_start.setOptions(Snapshot.interpol_short_names);
+      cm_ipol_start.setOptionsLong(Snapshot.interpol_long_names);
+
+      cm_curve_start.setOptions(Snapshot.curve_short_names);
+      cm_curve_start.setOptionsLong(Snapshot.curve_long_names);
+
+      cm_spring_start.setOptions(Snapshot.spring_preset_names);
+
+      cm_ipol_end.setOptions(Snapshot.interpol_short_names);
+      cm_ipol_end.setOptionsLong(Snapshot.interpol_long_names);
+
+      cm_curve_end.setOptions(Snapshot.curve_short_names);
+      cm_curve_end.setOptionsLong(Snapshot.curve_long_names);
+
+      cm_spring_end.setOptions(Snapshot.spring_preset_names);
+
+      recursiveSetEnableCursorKeyTabCycling(false);
+
+      initTimers();
+
+      return true;
+   }
+
+   // <ui_timer.png>
+   public method initTimers() {
+   }
+
+   // <ui_page.png>
+   public virtual pageEnter() {
+      log1 "PageStart::pageEnter";
+
+      f_fxtimeline.addOverlays();
+
+      pageUpdate();
+
+      UI.SetKeyboardFocusListener(this);
+
+      FxTimelineEditor fxTimelineEditor <= f_fxtimeline.fx_timeline_editor;
+      fxTimelineEditor.handleEditClip(false/*bShift*/);
+
+      // current_project.queueUpdate();
+   }
+
+   // <ui_page.png>
+   public virtual pageUpdate() {
+      log2 "PageStart::pageUpdate()";
+
+      updateProjectName();
+
+      fx_timeline <= current_project.fx_timeline;
+      f_fxtimeline.showTimeline(fx_timeline);
+
+      tf_filter.setText("");
+      updateSnapshotsTable(null/*reselectSnapshot*/);
+      tv_snapshots.centerRow();
+      tv_snapshots.autoScrollAhead(2/*numRows*/);
+
+      // // f_params.setRequiredSize2f(400, 200);
+      selectSnapshot(null);
+
+      bt_fp16.setSelected(RemoteConfig.b_fp16);
+      bt_fp16.setCaption(RemoteConfig.b_fp16 ? "fp16" : "fp32");
+      cb_springs.setSelected(RemoteConfig.b_springs);
+      updateAnimWidgets();
+
+      // // // current_project.queueUpdate();
+   }
+
+   // <ui_page.png>
+   public virtual pageLeave() {
+      f_fxtimeline.removeOverlays();
+      UI.SetKeyboardFocusListener(null);
+   }
+
+   // <ui.png>
+   public virtual pageFocusDefault() {
+      // UI.SetKeyboardFocus(tv_objects);
+      // tv_objects.redraw();
+      f_fxtimeline.refocusDefault();
+   }
+
+   // <ui_kbd.png>
+   public virtual pageForceKbdFocusSelMode() {
+      return true;
+   }
+
+   // <ui_kbd.png>
+   public virtual addTabCycleOverrides(PointerArray _retLayers) {
+      _retLayers = [
+                    tf_project_name,
+
+                    bt_fp16,
+                    bt_animate,
+                    // // fp_anim_offset,
+                    fp_anim_speed,
+                    cb_slow_motion,
+                    cb_springs,
+
+                    bt_load,
+                    bt_save,
+                    bt_export,
+
+                    // below snapshots table
+                    tf_filter,
+                    bt_end,
+                    bt_enable_end,
+                    bt_param,
+                    bt_enable_param,
+                    cb_show_all_params,
+
+                    cm_ipol_start,
+                    fp_ipol_start,
+                    cm_curve_start,
+                    cb_curve_start_post,
+                    cm_spring_start,
+                    fp_spring_start_spd,
+                    fp_spring_start_dcy,
+
+                    cm_ipol_end,
+                    fp_ipol_end,
+                    cm_curve_end,
+                    cb_curve_end_post,
+                    cm_spring_end,
+                    fp_spring_end_spd,
+                    fp_spring_end_dcy,
+                    ];
+      // sw_params.addTabCycleOverrides(_retLayers);
+   }
+
+   // <ui_update.png>
+   public method updateSnapshotsTable(Snapshot _reselectSnapshotOrNull) {
+      // log2 "updateSnapshotsTable: reselectSnapshotOrNull="+#(_reselectSnapshotOrNull);
+      int oldRowIdx = tm_snapshots.getCursorIndex();
+      tm_snapshots.rebuildEntries(tf_filter.getText());
+      tv_snapshots.tableModelChanged();
+
+      if(null != _reselectSnapshotOrNull)
+         tm_snapshots.moveCursorToSnapshotNoAction(_reselectSnapshotOrNull);
+      else
+         tv_snapshots.moveCursorToRowNoAction(oldRowIdx);
+
+      tv_snapshots.makeCursorRowVisible();
+      tv_snapshots.autoScrollAhead(2/*numRows*/);
+   }
+
+   // <ui_update.png>
+   protected method updateAnimWidgets() {
+      // // fp_anim_offset.setValue(current_project.anim_offset);
+      fp_anim_speed.setValue(current_project.anim_speed);
+      cb_slow_motion.setSelected(current_project.b_slow_motion);
+   }
+
+   // <ui_handle.png>
+   public method renameCurrentSnapshotInTable() {
+      // called when F2 is pressed while snapshots table has focus
+      int rowIdx = tm_snapshots.getCursorIndex();
+      if(-1 != rowIdx)
+      {
+         // Show TableCellEditorString
+         tm_snapshots.editColumn(SnapshotsTM.COL_NAME, rowIdx);
+      }
+   }
+
+   // <method.png>
+   public method seekAbs(float _sec) {
+      current_project.anim_offset = mathMaxf(0.0f, _sec);
+      // // fp_anim_offset.setValue(current_project.anim_offset);
+
+      float bpm = fx_timeline.getCurrentReplayBPM();
+      float numFramesPerBeat = 48000.0f * (60.0f / bpm);
+      int numUnitsPerBeat =
+         (null != fx_timeline.replay_model)
+         ? fx_timeline.replay_model.num_units_per_beat
+         : FxTimelineModel.DEFAULT_NUM_UNITS_PER_BEAT
+         ;
+      float numFramesPerUnit = numFramesPerBeat / numUnitsPerBeat;
+      // float numUnitsPerMS = 48000.0f / (1000.0f * numFramesPerUnit);
+      float numMSPerUnit = (1000.0f * numFramesPerUnit) / 48000.0f;
+
+      // log2 "seekAbs("+_sec+")";
+
+      fx_timeline.play_pos = (_sec * 1000.0f) / numMSPerUnit;
+      fx_timeline.process(0.0f/*deltaTimeMS*/, true/*bSeek*/);
+   }
+
+   // <method.png>
+   public method seekRel(float _secDelta, float _gran) {
+      float f = mathMaxf(0.0f, current_project.anim_offset + _secDelta);
+      f = int(f/_gran + 0.5) * _gran;
+      seekAbs(f);
+   }
+
+   // <ui_update.png>
+   public method updateAnimate() {
+      FxTimeline fxTimeline <= current_project.fx_timeline;
+      bt_animate.setSelected(fxTimeline.b_playing);
+      bt_animate.setIcon(UI.GetIcon(fxTimeline.b_playing ? "stop_mono" : "transport_play_mono"));
+      bt_animate.redraw();
+   }
+
+   // <method.png>
+   public method toggleAnimation() {
+      bt_animate.toggleSelectionAction();
+   }
+
+   // <method.png>
+   public method toggleSlowMotion(boolean _bForceCycle) {
+      // lctrl-SPACE, lctrl-NUMPAD enter
+      int t = milliSeconds();
+      if(_bForceCycle)
+      {
+         cb_slow_motion.toggleSelectionAction();
+      }
+      else
+      {
+         if((t - ms_slow_motion_toggle) < SLOW_MOTION_OFF_TIMEOUT)
+            cb_slow_motion.toggleSelectionActionTrueOrFalse();
+         else
+            cb_slow_motion.toggleSelectionActionTrueOrMaybe();
+      }
+      ms_slow_motion_toggle = t;
+   }
+
+   // <ui_handle.png>
+   public method handleFP16Changed() {
+      RemoteConfig.b_fp16 = bt_fp16.isSelected();
+      loginfo "Parameter mode is "+(RemoteConfig.b_fp16?"Float16":"Float32");
+      bt_fp16.setCaption(RemoteConfig.b_fp16 ? "fp16" : "fp32");
+      p_anim.relayout();  // workaround "fp16" yshift issue
+   }
+
+   // <ui_handle.png>
+   public method handleSpringsChanged() {
+      RemoteConfig.b_springs = cb_springs.isSelected();
+      loginfo "Parameter feathering is "+Utils.GetEnableString(RemoteConfig.b_springs);
+   }
+
+   // <ui_handle.png>
+   public method handleAnimateChanged(boolean _bToggleReplay) {
+      // see FxTimeline::toggleReplay()
+      boolean bAnimate = bt_animate.isSelected();
+      if(bAnimate)
+      {
+         current_project.startAnimation();
+         // preview.redraw();
+      }
+      if(bAnimate ^ fx_timeline.b_playing)
+         f_fxtimeline.handleToggleReplay(true/*bCursor*/);
+
+      loginfo "Animation is "+Utils.GetEnableString(bAnimate);
+   }
+
+   // // // <ui_handle.png>
+   // // protected method handleAnimOffsetChanged() {
+   // //    current_project.anim_offset = fp_anim_offset.getFloatValue();
+   // //    // preview.redraw();
+   // //    loginfo "Animation Offset is "+current_project.anim_offset+" sec";
+   // // }
+
+   // <ui_handle.png>
+   protected method handleAnimSpeedChanged() {
+      float newSpd = fp_anim_speed.getFloatValue();
+      current_project.handleAnimSpeedChange(current_project.calcEffectiveAnimSpeed(newSpd,
+                                                                                   current_project.b_slow_motion
+                                                                                   ),
+                                            current_project.calcEffectiveAnimSpeed(current_project.anim_speed,
+                                                                                   current_project.b_slow_motion
+                                                                                   )
+                                            );
+      current_project.anim_speed = newSpd;
+      // preview.redraw();
+      local Float fo = current_project.anim_speed * 100;
+      loginfo "Anim speed is "+fo.printf("%3.3f")+"%";
+   }
+
+   // <method.png>
+   public method scaleAnimSpeed(float _scl) {
+      // NP +/-
+      fp_anim_speed.setValue( mathClampf(current_project.anim_speed * _scl, 0.0125, 4.0) );
+      handleAnimSpeedChanged();
+   }
+
+   // <ui_handle.png>
+   protected method handleSlowMotionChanged() {
+      boolean bSlowMotion = cb_slow_motion.isSelected();
+      current_project.handleAnimSpeedChange(current_project.calcEffectiveAnimSpeed(current_project.anim_speed,
+                                                                                   bSlowMotion
+                                                                                   ),
+                                            current_project.calcEffectiveAnimSpeed(current_project.anim_speed,
+                                                                                   current_project.b_slow_motion
+                                                                                   )
+                                            );
+      current_project.b_slow_motion = bSlowMotion;
+      // preview.redraw();
+      if(maybe == current_project.b_slow_motion)
+         loginfo "Slow-Motion";
+      else if(true == current_project.b_slow_motion)
+         loginfo "Pause animation";
+      else
+         loginfo "Resume animation";
+   }
+
+   // <ui_update.png>
+   protected method updateProjectName() {
+      tf_project_name.setText(current_project.project_name);
+      Global.UpdateWindowTitle(current_project.project_name);
+   }
+
+   // <ui_handle.png>
+   protected method handleProjectNameChanged() {
+      current_project.setProjectName(tf_project_name.getText());
+      tf_project_name.setText(current_project.project_name);
+      loginfo "Project name is \""+current_project.project_name+"\"";
+
+      RemoteConfig.autoload_filename = "$(PROJECT_DIR)/"+current_project.project_name+"/"+current_project.project_name+Global.PROJECT_FILE_SUFFIX;
+      log1 "RemoteConfig.autoload_filename=\""+RemoteConfig.autoload_filename+"\"";
+   }
+
+   // <ui_handle.png>
+   protected method handleLaunchClient() {
+      current_project.launchClient();
+   }
+
+   // <ui_handle.png>
+   protected method handleLoadDialog() {
+      local String *suggestedFile;
+      if(Utils.CanFileBeRead(Utils.ToNativePathName(RemoteConfig.autoload_filename)))  // (note) win32 dialog does not open if file does not exist
+         suggestedFile <= Utils.ToNativePathName(RemoteConfig.autoload_filename);
+      log1 "SourceForm::handleBrowse: TKUI_OpenFileDialog suggestedFile=\""+suggestedFile+"\"";
+      suggestedFile <= null;
+
+      String file <= TKUI_OpenFileDialog(current_project.getProjectRootPath(),
+                                         suggestedFile,
+                                         "Select project file",
+                                         ["Remote Control Projects (*.rpj)", "All Files"],
+                                         ["*.rpj", "*"],
+                                         false/*bMultipleSelection*/,
+                                         false/*bDirectoriesOnly*/
+                                         );
+      if(null != file)
+      {
+         handleLoad(file);
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleLoad(String _pathName) {
+
+      current_project.loadFromFile(_pathName);
+
+      RemoteConfig.autoload_filename = _pathName;
+
+      pageUpdate();
+   }
+
+   // <ui_handle.png>
+   protected method handleSave(String _pathName) {
+      // (todo) show file dialog
+      f_fxtimeline.storeEditorState();
+      current_project.saveToFile(_pathName);
+   }
+
+   // <ui_handle.png>
+   public method handleExport(boolean _bTiny) {
+      log1 "handleExport(): BEGIN  bTiny="+_bTiny;
+      // if(null == dlg_export)
+      // {
+      //    dlg_export <= new ExportDialog();
+      //    dlg_export.initExportDialog();
+      // }
+      // dlg_export.showExportDialog();
+
+      local String sPathname;
+
+      sPathname = "$(PROJECT)/export.tks";
+      current_project.exportParamEnumToFile_TKS(sPathname);
+
+      sPathname = "$(PROJECT)/export.h";
+      current_project.exportParamEnumToFile_C(sPathname);
+
+      sPathname = "$(PROJECT)/export.dat";
+      current_project.exportToFile(sPathname, _bTiny, RemoteConfig.b_fp16);
+
+      log2 "handleExport(): END";
+   }
+
+   // <method_get.png>
+   public method getSelectedSnapshot() : Snapshot {
+      int idx = tm_snapshots.getCursorIndex();
+      if(-1 != idx)
+      {
+         SnapshotsTMEntry en <= tm_snapshots.entries.get(idx);
+         return en.snapshot;
+      }
+      return null;
+   }
+
+   // <method_get.png>
+   protected method getSelectedSnapshotIdx() : int {
+      Snapshot snapshot <= getSelectedSnapshot();
+      return current_project.getSnapshotIdx(snapshot);
+   }
+
+   // <ui_update.png>
+   public method setLeadSelectionBySnapshot(Snapshot _snapshot) {
+      int rowIdx = tm_snapshots.getRowIdxBySnapshot(_snapshot);
+      // log2 "setLeadSelectionBySnapshot(rowIdx="+rowIdx+")";
+      tv_snapshots.setLeadSelection(rowIdx);
+   }
+
+   // <ui_update.png>
+   public method editSnapshot(Snapshot _snapshot) {
+      int rowIdx = tm_snapshots.getRowIdxBySnapshot(_snapshot);
+      if(null != _snapshot)
+         log1 "PageStart::editSnapshot: unique_name=\""+_snapshot.unique_name+"\" rowIdx="+rowIdx;
+      tv_snapshots.moveCursorToRow(rowIdx);
+      tv_snapshots.autoScrollAhead(2/*numRows*/);
+   }
+
+   // <ui_update.png>
+   protected method showSnapshotParams(Snapshot _snapshot) {
+      if(bt_end.isSelected() && null != _snapshot && null != _snapshot.snapshot_end)
+      {
+         f_params.showSnapshot(_snapshot.snapshot_end, cb_show_all_params.isSelected(), true/*bEnd*/);
+      }
+      else
+      {
+         bt_end.setSelected(false);
+         bt_end.setCaption(" Start ");
+         f_params.showSnapshot(_snapshot, cb_show_all_params.isSelected(), false/*bEnd*/);
+      }
+      spl_params.relayout();
+   }
+
+   // <method_get.png>
+   public method isEndVisible() : boolean {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot && null != snapshot.snapshot_end)
+         return bt_end.isSelected();
+      return false;
+   }
+
+   // <method_get.png>
+   public method isParamCurveVisible() : boolean {
+      // log2 "isParamCurveVisible() => "+bt_param.isSelected();
+      return bt_param.isSelected();
+   }
+
+   // <ui_update.png>
+   protected method updateSnapshotWidgets() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         boolean bEndVisible = bt_end.isSelected();
+
+         bt_enable_end.setSelectedAndEnable(snapshot.getEnableSnapshotEnd());
+
+         cm_ipol_start      .setSelectedOptionAndEnable(snapshot.interpolation_mode);
+         fp_ipol_start      .setValueAndEnable(snapshot.interpolation_arg);
+         cm_curve_start     .setSelectedOptionAndEnable(snapshot.curve_mode);
+         cb_curve_start_post.setSelectedAndEnable(snapshot.b_curve_post);
+         cm_spring_start    .setSelectedOptionAndEnable(snapshot.getSpringPreset());
+         fp_spring_start_spd.setValueAndEnable(snapshot.spring_spd * UI_SPRING_SPD_SCL);
+         fp_spring_start_dcy.setValueAndEnable(snapshot.spring_dcy);
+
+         if(null != snapshot.snapshot_end)
+         {
+            Snapshot snapshotEnd <= snapshot.snapshot_end;
+
+            cm_ipol_end      .setSelectedOptionAndEnable(snapshotEnd.interpolation_mode);
+            fp_ipol_end      .setValueAndEnable(snapshotEnd.interpolation_arg);
+            cm_curve_end     .setSelectedOptionAndEnable(snapshotEnd.curve_mode);
+            cb_curve_end_post.setSelectedAndEnable(snapshotEnd.b_curve_post);
+            cm_spring_end    .setSelectedOptionAndEnable(snapshotEnd.getSpringPreset());
+            fp_spring_end_spd.setValueAndEnable(snapshotEnd.spring_spd * UI_SPRING_SPD_SCL);
+            fp_spring_end_dcy.setValueAndEnable(snapshotEnd.spring_dcy);
+
+            if(bEndVisible)
+            {
+               f_fxtimeline.updateSnapshotCurve(snapshotEnd);  // (note) calls isParamCurveVisible()
+               bt_enable_param.setSelectedAndEnable(snapshotEnd.getEnableParamCurve());
+            }
+            else
+            {
+               f_fxtimeline.updateSnapshotCurve(snapshot);  // (note) calls isParamCurveVisible()
+               bt_enable_param.setSelectedAndEnable(snapshot.getEnableParamCurve());
+            }
+         }
+         else
+         {
+            if(bEndVisible)
+               bt_enable_param.setSelectedAndDisable(false);
+            else
+               bt_enable_param.setSelectedAndEnable(snapshot.getEnableParamCurve());
+
+            cm_ipol_end      .setSelectedOptionAndDisable(-1);
+            fp_ipol_end      .setValueAndDisable(0);
+            cm_curve_end     .setSelectedOptionAndDisable(-1);
+            cb_curve_end_post.setSelectedAndEnable(false);
+            cm_spring_end    .setSelectedOptionAndDisable(-1);
+            fp_spring_end_spd.setValueAndDisable(0);
+            fp_spring_end_dcy.setValueAndDisable(0);
+
+            f_fxtimeline.updateSnapshotCurve(snapshot);  // (note) calls isParamCurveVisible()
+         }
+      }
+      else
+      {
+         bt_enable_end.setSelectedAndDisable(false);
+         bt_enable_param.setSelectedAndDisable(false);
+
+         cm_ipol_start      .setSelectedOptionAndDisable(-1);
+         fp_ipol_start      .setValueAndDisable(0);
+         cm_curve_start     .setSelectedOptionAndDisable(-1);
+         cb_curve_start_post.setSelectedAndEnable(false);
+         cm_spring_start    .setSelectedOptionAndDisable(-1);
+         fp_spring_start_spd.setValueAndDisable(0);
+         fp_spring_start_dcy.setValueAndDisable(0);
+
+         cm_ipol_end      .setSelectedOptionAndDisable(0);
+         fp_ipol_end      .setValueAndDisable(0);
+         cm_curve_end     .setSelectedOptionAndDisable(0);
+         cb_curve_end_post.setSelectedAndEnable(false);
+         cm_spring_end    .setSelectedOptionAndDisable(0);
+         fp_spring_end_spd.setValueAndDisable(0);
+         fp_spring_end_dcy.setValueAndDisable(0);
+
+         f_fxtimeline.updateSnapshotCurve(null/*snapshot*/);
+      }
+   }
+
+   // <ui_update.png>
+   public method selectSnapshot(Snapshot _snapshot) {
+      showSnapshotParams(_snapshot);
+      // // // UI.LayoutRootLayer();
+
+      int rowIdx = tm_snapshots.getRowIdxBySnapshot(_snapshot);
+      if(null != _snapshot)
+         log1 "PageStart::selectSnapshot: unique_name=\""+_snapshot.unique_name+"\" rowIdx="+rowIdx;
+      tv_snapshots.moveCursorToRowNoAction(rowIdx);
+      tv_snapshots.centerRow();
+      tv_snapshots.autoScrollAhead(2/*numRows*/);
+
+      updateSnapshotWidgets();
+   }
+
+   // <ui_handle.png>
+   public method handleSelectSnapshot() {
+      // called by this, SnapshotsTM::handleCellEdited()
+      log1 "PageStart::handleSelectSnapshot";
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         bt_end.setEditable(true);
+         bt_enable_end.setSelectedAndEnable(snapshot.getEnableSnapshotEnd());
+         bt_enable_param.setSelectedAndEnable(snapshot.getEnableParamCurve());
+
+         Global.PrintFast("Select snapshot \""+snapshot.unique_name+"\" path=\""+snapshot.object_path+"\" #paramValues="+snapshot.getNumParameterValues());
+      }
+      else
+      {
+         bt_end.setEditable(true);
+         bt_enable_end.setSelectedAndDisable(false);
+         bt_enable_param.setSelectedAndDisable(false);
+      }
+
+      showSnapshotParams(snapshot);
+      spl_params.relayout();
+
+      updateSnapshotWidgets();
+   }
+
+   // <ui_show.png>
+   protected method showAddSnapshotMenu(boolean _bFocusFirst) {
+
+      pm_snapshot_add <= PopupMenu.New(this);
+      PopupMenu pm <= pm_snapshot_add;
+      PopupMenuButton *pmb;
+
+      local StringArray aObjectPaths;
+      RSObject root <= rsd.root;
+      root.findSubObjectPathsArray("", aObjectPaths);
+
+      String *sPath;
+      foreach sPath in aObjectPaths
+      {
+         pmb <= pm.addDefaultButton(sPath, "<snapshot_add>_"+sPath);
+      }
+
+      pm.resizeToMinimum();
+      pm.showNearLayerOffset(bt_snapshot_add, -80, 0);
+      if(_bFocusFirst)
+         pm.focusNextMenuItem();
+
+      loginfo "Show Add Snapshot menu.";
+   }
+
+   // <ui_show.png>
+   protected method createSnapshotDialog(String _objectPathName) {
+      new_snapshot_object_path_name  = _objectPathName;
+      local String defName <= Utils.GetCurrentDateTimeStringNumeric();
+
+      dlg_new_snapshot_name <= TextInputDialog.NewHold("Enter snapshot name",
+                                                       " Enter new snapshot name",
+                                                       "Create", "Cancel",
+                                                       defName, 30, 16, this
+                                                       );
+
+      dlg_new_snapshot_name.setButtonFontByName("big5");
+      dlg_new_snapshot_name.setMessageFontByName("big7");
+      dlg_new_snapshot_name.setTextFontByName("big6");
+      dlg_new_snapshot_name.setButtonIcons(UI.GetIcon("add"), UI.GetIcon("cancel"));
+      dlg_new_snapshot_name.invalidateSizeCaches();
+      dlg_new_snapshot_name.resizeToMinimum();
+      dlg_new_snapshot_name.showCentered();
+   }
+
+   // <method_get.png>
+   protected method getNewSnapshotPrefIdx() : int {
+      Snapshot snapshotSel <= getSelectedSnapshot();
+      if(null != snapshotSel)
+         return current_project.getSnapshotIdx(snapshotSel) + 1;
+      return -1; // after last snapshot
+   }
+
+   // <method.png>
+   protected method createSnapshot(String _nameOrNull, int _prefIdx) : Snapshot {
+      // called when name dialog is closed
+      log1 "createSnapshot: name=\""+_nameOrNull+"\" prefIdx="+_prefIdx;
+      // (note) prefIdx=-1: add snapshot to end of snapshot list
+      Snapshot snapshot <= current_project.newSnapshot(_nameOrNull/*null=default*/, _prefIdx);
+      snapshot.b_persistent = true;
+      snapshot.setObjectPath(new_snapshot_object_path_name);
+      // updateSnapshotNameToolTip(snapshot);
+      tf_filter.setText("");
+      updateSnapshotsTable(snapshot);
+      handleSelectSnapshot();
+      loginfo "Create snapshot \""+snapshot.unique_name+"\"";
+      return snapshot;
+   }
+
+   // <ui_handle.png>
+   protected method cloneSnapshot() {
+      Snapshot snapshotSel <= getSelectedSnapshot();
+      if(null != snapshotSel)
+      {
+         Snapshot snapshot <= current_project.newSnapshot(snapshotSel.unique_name,
+                                                          getNewSnapshotPrefIdx()
+                                                          );
+         snapshot.copyFrom(snapshotSel);
+         tf_filter.setText("");
+         updateSnapshotsTable(snapshot);
+         handleSelectSnapshot();
+
+         loginfo "Clone snapshot \""+snapshot.unique_name+"\"";
+      }
+   }
+
+   // <method.png>
+   public method moveSelectedSnapshotUp() {
+      log1 "moveSelectedSnapshotUp";
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         int rowIdx = tm_snapshots.getRowIdxBySnapshot(snapshot);
+         if(rowIdx > 0)
+         {
+            int snapshotIdx = current_project.getSnapshotIdx(snapshot);
+            Snapshot snapshotPrev <= tm_snapshots.getSnapshotByRowIdx(rowIdx - 1);
+            int snapshotPrevIdx = current_project.getSnapshotIdx(snapshotPrev);
+            current_project.swapSnapshots(snapshotPrevIdx, snapshotIdx);
+            tf_filter.setText("");
+            updateSnapshotsTable(null/*reselectSnapshot*/);
+            tv_snapshots.moveCursorToPreviousRow();
+            loginfo "Move snapshot up";
+         }
+      }
+   }
+
+   // <method.png>
+   public method moveSelectedSnapshotDown() {
+      log1 "moveSelectedSnapshotDown";
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         int rowIdx = tm_snapshots.getRowIdxBySnapshot(snapshot);
+         if( (rowIdx+1) < tm_snapshots.getNumRows() )
+         {
+            int snapshotIdx = current_project.getSnapshotIdx(snapshot);
+            Snapshot snapshotNext <= tm_snapshots.getSnapshotByRowIdx(rowIdx + 1);
+            int snapshotNextIdx = current_project.getSnapshotIdx(snapshotNext);
+            current_project.swapSnapshots(snapshotIdx, snapshotNextIdx);
+            tf_filter.setText("");
+            updateSnapshotsTable(null/*reselectSnapshot*/);
+            tv_snapshots.moveCursorToNextRow();
+            loginfo "Move snapshot down";
+         }
+      }
+   }
+
+   // <method.png>
+   public method deleteSelectedSnapshot() {
+      log1 "deleteSelectedSnapshot";
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         loginfo "Delete snapshot \""+snapshot.unique_name+"\"";
+         current_project.deleteSnapshot(snapshot);
+         tf_filter.setText("");
+         updateSnapshotsTable(null/*reselectSnapshot*/);
+         handleSelectSnapshot();
+      }
+   }
+
+   // <method.png>
+   public method deleteSelectedSnapshotConfirm() {
+      log1 "deleteSelectedSnapshotConfirm";
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+         dialog_delete_snapshot.run(snapshot.unique_name);
+   }
+
+   // <ui_handle.png>
+   public method handleFilterChanged() {
+      updateSnapshotsTable(getSelectedSnapshot());  // tries to maintain current selection
+      tv_snapshots.moveCursorToFirstRowIfNoneSelected();
+      tv_snapshots.autoScrollAhead(2/*numRows*/);
+
+      handleSelectSnapshot();
+
+      loginfo "Snapshot name filter is \""+tf_filter.getText()+"\"";
+   }
+
+   // <ui_handle.png>
+   protected method handleToggleEnd() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         if(bt_end.isSelected())
+         {
+            Snapshot snapshotEnd <= snapshot.getOrCreateSnapshotEnd();
+            f_params.showSnapshot(snapshotEnd, cb_show_all_params.isSelected(), true/*bEnd*/);
+            if(!fx_timeline.b_playing)
+               snapshotEnd.sendParameterValues();
+            bt_end.setCaption(" End ");
+            if(null != snapshotEnd)
+               bt_enable_param.setSelectedAndEnable(snapshotEnd.getEnableParamCurve());
+            else
+               bt_enable_param.setSelectedAndDisable(false);
+         }
+         else
+         {
+            f_params.showSnapshot(snapshot, cb_show_all_params.isSelected(), false/*bEnd*/);
+            if(!fx_timeline.b_playing)
+               snapshot.sendParameterValues();
+            bt_end.setCaption(" Start ");
+            bt_enable_param.setSelectedAndEnable(snapshot.getEnableParamCurve());
+         }
+         p_snapshot.relayout();  // workaround toggle-button yshift issue
+         spl_params.relayout();
+      }
+      updateSnapshotWidgets();
+   }
+
+   // <ui_handle.png>
+   protected method handleToggleEnableEnd() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         snapshot.setEnableSnapshotEnd(bt_enable_end.isSelected());////isEndVisible());
+         loginfo "Snapshot-End is "+Utils.GetEnableString(snapshot.getEnableSnapshotEnd());
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleToggleParamCurve() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         bt_param.setCaption(bt_param.isSelected() ? " P " : " T ");
+         f_fxtimeline.updateSnapshotCurve(snapshot);
+         p_snapshot.relayout();  // workaround toggle-button yshift issue
+
+         showSnapshotParams(snapshot);  // update BezierEdit markers
+         spl_params.relayout();
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleToggleEnableParamCurve() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         boolean bEndVisible = bt_end.isSelected();
+         if(bEndVisible)
+         {
+            Snapshot snapshotEnd <= snapshot.snapshot_end;
+            if(null != snapshotEnd)
+            {
+               snapshotEnd.setEnableParamCurve(bt_enable_param.isSelected());
+               loginfo "END Param-Curve is "+Utils.GetEnableString(snapshotEnd.getEnableParamCurve());
+            }
+            else
+            {
+               // should not be reachable
+               logfatal "PageStart::handleToggleEnableParamCurve: snapshotEnd is null";
+            }
+         }
+         else
+         {
+            snapshot.setEnableParamCurve(bt_enable_param.isSelected());
+            loginfo "Param-Curve is "+Utils.GetEnableString(snapshot.getEnableParamCurve());
+         }
+      }
+      else
+      {
+         // should not be reachable
+         logfatal "PageStart::handleToggleEnableParamCurve: snapshot is null";
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleIPolStartChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         snapshot.setInterpolationMode(cm_ipol_start.getSelectedOption());
+         loginfo "Previous / Next clip interpolation mode is \""+cm_ipol_start.getSelectedOptionName()+"\"";
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleIPolStartArgChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         snapshot.setInterpolationArg(fp_ipol_start.getFloatValue());
+         loginfo "Previous / Next clip interpolation arg is "+fp_ipol_start.getFloatValue();
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleCurveStartChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         snapshot.setCurveMode(cm_curve_start.getSelectedOption());
+         loginfo "Previous / Next clip curve mode is \""+cm_curve_start.getSelectedOptionName()+"\"";
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleCurveStartPostChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         snapshot.setEnableCurvePost(cb_curve_start_post.isSelected());
+         loginfo "Previous / Next clip curve-post is "+Utils.GetEnableString(snapshot.getEnableCurvePost());
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleSpringStartChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         snapshot.selectSpringPreset(cm_spring_start.getSelectedOption());
+         fp_spring_start_spd.setValue(snapshot.spring_spd * UI_SPRING_SPD_SCL);
+         fp_spring_start_dcy.setValue(snapshot.spring_dcy);
+         loginfo "Previous / Next clip feather mode is \""+cm_spring_start.getSelectedOptionName()+"\"";
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleSpringStartSpdChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         snapshot.setSpringSpeed(fp_spring_start_spd.getFloatValue()/UI_SPRING_SPD_SCL);
+         if(0)
+            snapshot.updateSpringPreset();
+         else
+            cm_spring_start.setSelectedOption(snapshot.tryFindSpringPresetBySpdAndDcy());
+         loginfo "spd is "+snapshot.getSpringSpeed();
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleSpringStartDcyChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         snapshot.setSpringDecay(fp_spring_start_dcy.getFloatValue());
+         if(0)
+            snapshot.updateSpringPreset();
+         else
+            cm_spring_start.setSelectedOption(snapshot.tryFindSpringPresetBySpdAndDcy());
+         loginfo "dcy is "+snapshot.getSpringDecay();
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleIPolEndChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         Snapshot snapshotEnd <= snapshot.snapshot_end;
+         if(null != snapshotEnd)
+         {
+            snapshotEnd.setInterpolationMode(cm_ipol_end.getSelectedOption());
+            loginfo "Start-end interpolation mode is \""+cm_ipol_end.getSelectedOptionName()+"\"";
+         }
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleIPolEndArgChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         Snapshot snapshotEnd <= snapshot.snapshot_end;
+         if(null != snapshotEnd)
+         {
+            snapshotEnd.setInterpolationArg(fp_ipol_end.getFloatValue());
+            loginfo "Start-End interpolation arg is "+fp_ipol_end.getFloatValue();
+         }
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleCurveEndChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         Snapshot snapshotEnd <= snapshot.snapshot_end;
+         if(null != snapshotEnd)
+         {
+            snapshotEnd.setCurveMode(cm_curve_end.getSelectedOption());
+            loginfo "Start-End curve mode is \""+cm_curve_end.getSelectedOptionName()+"\"";
+         }
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleCurveEndPostChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         Snapshot snapshotEnd <= snapshot.snapshot_end;
+         if(null != snapshotEnd)
+         {
+            snapshotEnd.setEnableCurvePost(cb_curve_end_post.isSelected());
+            loginfo "Start-End curve-post is "+Utils.GetEnableString(snapshotEnd.getEnableCurvePost());
+         }
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleSpringEndChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         Snapshot snapshotEnd <= snapshot.snapshot_end;
+         if(null != snapshotEnd)
+         {
+            snapshotEnd.selectSpringPreset(cm_spring_end.getSelectedOption());
+            fp_spring_end_spd.setValue(snapshotEnd.spring_spd * UI_SPRING_SPD_SCL);
+            fp_spring_end_dcy.setValue(snapshotEnd.spring_dcy);
+            loginfo "Start-End feather mode is \""+cm_spring_end.getSelectedOptionName()+"\"";
+         }
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleSpringEndSpdChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         Snapshot snapshotEnd <= snapshot.snapshot_end;
+         if(null != snapshotEnd)
+         {
+            snapshotEnd.setSpringSpeed(fp_spring_end_spd.getFloatValue()/UI_SPRING_SPD_SCL);
+            if(0)
+               snapshotEnd.updateSpringPreset();
+            else
+               cm_spring_end.setSelectedOption(snapshotEnd.tryFindSpringPresetBySpdAndDcy());
+            loginfo "spd is "+snapshotEnd.getSpringSpeed();
+         }
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleSpringEndDcyChanged() {
+      Snapshot snapshot <= getSelectedSnapshot();
+      if(null != snapshot)
+      {
+         Snapshot snapshotEnd <= snapshot.snapshot_end;
+         if(null != snapshotEnd)
+         {
+            snapshotEnd.setSpringDecay(fp_spring_end_dcy.getFloatValue());
+            if(0)
+               snapshotEnd.updateSpringPreset();
+            else
+               cm_spring_end.setSelectedOption(snapshotEnd.tryFindSpringPresetBySpdAndDcy());
+            loginfo "dcy is "+snapshotEnd.getSpringDecay();
+         }
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleShowAllParamsChanged() {
+      boolean bAll = cb_show_all_params.isSelected();
+      loginfo "Show-all-params is "+Utils.GetEnableString(bAll);
+      selectSnapshot(getSelectedSnapshot());
+      // // f_params.showObject(rsd.root, bAll);
+      // // relayout();
+      // // UI.LayoutRootLayer();
+   }
+
+   // <ui_cmd.png>
+   public virtual cmdGetAvailableCommands() : StringArray {
+      return ["hello\t<to>",
+              "add\t<arg1> <arg2>",
+              "name\t<name>"
+              ];
+   }
+
+   // <ui_cmd.png>
+   public virtual cmdFindArgAutoCompletions(String _cmd, int _argIdx, String _prefix) : StringArray {
+      local StringArray r;
+      switch(_cmd)
+      {
+         case "hello":
+            break;
+
+         case "add":
+            break;
+
+         case "name":
+            boolean bBlank = _prefix.isBlank();
+            if bBlank || (current_project.project_name <= _prefix)
+               r.add(current_project.project_name);
+            if bBlank || (current_project.author_name <= _prefix)
+               r.add(current_project.author_name);
+            return deref r;
+      }
+      return null;
+   }
+
+   // <ui_cmd.png>
+   public virtual cmdGetAvailableArgs(String _cmd, int _argIdx) : StringArray {
+      switch(_cmd)
+      {
+         case "hello":
+            switch(_argIdx)
+            {
+               case 0:
+                  return ["world", "there"];
+            }
+            break;
+
+         case "add":
+         case "name":
+            break;
+      }
+      return null;
+   }
+
+   // <ui_cmd.png>
+   public virtual cmdExec(StringArray _argv) : boolean {
+      switch(_argv.get(0))
+      {
+         case "hello":
+            if(2 == _argv.numElements)
+            {
+               log2 "PageStart::pageCmdExec: \"hello, "+_argv.get(1)+"!\"";
+               return true;
+            }
+            break;
+
+         case "add":
+            if(3 == _argv.numElements)
+            {
+               log2 "cmd add: \""+_argv.get(1)+"\" + \""+_argv.get(2)+"\" = "+(float(_argv.get(1)) + float(_argv.get(2)));
+               return true;
+            }
+            break;
+      }
+      return false;
+   }
+
+   // <ui_kbd.png>
+   public virtual handleKeyboardFocusChanged(Layer _oldKeyboardLayer,
+                                             Layer _newKeyboardLayer
+                                             ) {
+      // KeyboardFocusListener
+      // // log2 "PageStart: new KeybardFocus="+#(_newKeyboardLayer);
+      // if(_newKeyboardLayer instanceof TableViewData)
+      // {
+      //    TableViewData tvData <= _newKeyboardLayer;
+      //    TableView tv <= tvData.getTableView();
+      //    if(@(tv) == @(tv_objects) || @(tv) == @(tv_inputs))
+      //       last_focused_io_table_view <= tv;
+      // }
+   }
+
+   // <ui_kbd.png>
+   public virtual onKey(Key _k) : boolean {
+      // log3 "PageStart: key="+_k.name+" pressed="+_k.pressed+" mod="+_k.mod+" unicode="+_k.unicode;
+
+      switch(_k.pressed)
+      {
+         case VKEY_ESCAPE:
+            break;
+
+         case VKEY_TAB:
+            if(_k.modCtrl())
+            {
+               if(_k.modShift())
+               {
+                  bt_param.toggleSelectionAction();
+               }
+               else
+               {
+                  bt_end.toggleSelectionAction();
+               }
+               return true;
+            }
+            break;
+
+         case 'c':
+            if(_k.modCtrl())
+            {
+               // handleCopy();
+               return true;
+            }
+            break;
+
+         case 'v':
+            if(_k.modCtrl())
+            {
+            }
+            return true;
+
+         case 'l':
+            if(_k.modCtrl())
+            {
+               // handleObjectCopyPath();
+               return true;
+            }
+            break;
+
+         // case '1':
+         // case '2':
+         // case '3':
+         // case '4':
+         // case '5':
+         // case '6':
+         // case '7':
+         // case '8':
+         // case '9':
+         //    handleBookmark(_k.pressed - '1', _k.modCtrl()/*bSet*/);
+         //    return true;
+
+         case 'e':
+            if(_k.modNone())
+            {
+               // toggleLastUsedEditCam();
+               return true;
+            }
+            break;
+
+         case 'd':
+            // handleBookmark(9, _k.modCtrl()/*bSet*/);
+            return true;
+
+         case 'g':
+            if(_k.modNone())
+            {
+            }
+            break;
+
+         case 'h':
+            if(_k.modCtrl())
+            {
+               // foldAllVisible();
+            }
+            return true;
+
+         case VKEY_F2:
+            if(tv_snapshots.hasKeyboardFocus())
+            {
+               renameCurrentSnapshotInTable();
+            }
+            return true;
+
+         case VKEY_INSERT:
+            if(tv_snapshots.hierarchyHasKeyboardFocus())
+            {
+               if(_k.modShift())
+                  cloneSnapshot();
+               else
+                  showAddSnapshotMenu(true/*bFocusFirst*/);
+            }
+            return true;
+
+         case VKEY_DELETE:
+            if(tv_snapshots.hierarchyHasKeyboardFocus())
+            {
+               if(VMOD_LCTRL == UI.GetKeyMod())
+                  deleteSelectedSnapshot();
+               else
+                  deleteSelectedSnapshotConfirm();
+            }
+            return true;
+
+         case VKEY_RIGHT:
+            return false;
+
+         case VKEY_LEFT:
+            return false;
+
+         case 'q':
+            break;
+
+         case 'n':
+         case 'a':
+            break;
+
+         case 'f':
+            if(_k.modCtrl())
+            {
+               // toggleObjectListWindow(null/*fltTypeOrNull*/);
+            }
+            // else if(tv_objects.hasKeyboardFocus())
+            // {
+            //    tv_objects.deselectMultiple();
+            //    showObjectFindDialog();
+            // }
+            return true;
+
+         case VKEY_UP:
+            break;
+
+         case VKEY_DOWN:
+            break;
+
+         case 'o':
+            if(_k.modCtrl())
+            {
+               // toggleObjectListWindow(GModel);
+               // return true;
+            }
+            break;
+
+         case 'p':
+            if(_k.modCtrl())
+            {
+               // toggleObjectListWindow(GProgram);
+               // return true;
+            }
+            break;
+
+         case 'r':
+            if(_k.modCtrl())
+            {
+               // toggleObjectListWindow(GRenderPass);
+            }
+            else
+            {
+               // tv_objects.deselectMultiple();
+               // if(tv_inputs.hasKeyboardFocus())
+               // {
+               //    dlg_radar.setInputFilter(getSelectedInput());
+               // }
+               // else
+               // {
+               //    dlg_radar.setInputFilter(null);
+               // }
+               // dlg_radar.setOutputFilter(null); // (todo)
+               // toggleRadarDialog(maybe);
+            }
+            return true;
+
+         case 't':
+            if(_k.modNone())
+            {
+               // toggleShowTriCount();
+               return true;
+            }
+            break;
+
+         case 'u':
+            if(_k.modNone())
+            {
+               // toggleShowUnconnected();
+               return true;
+            }
+            break;
+
+      }
+
+      if(root_form.tryHandleTransportKey(_k))
+         return true;
+
+      return false;
+   }
+
+   // <ui_render.png>
+   public virtual onDraw() {
+      if(b_first_frame)
+      {
+         b_first_frame = false;
+         relayout(); // workaround for SplitPane pixel issue
+      }
+   }
+
+   // <ui_consume.png>
+   public virtual consumeAction(Action _ac) : boolean {
+
+      local String acName <= _ac.getActionName();
+      local ActionProvider ap <= _ac.getActionProvider();
+      StringAction *sac;
+
+      // log2 "PageStart::consumeAction: acName=\""+acName+"\" ap="+#(ap);
+
+      if(@(ap) == @(dlg_new_snapshot_name))
+      {
+         if(TextInputDialog.ACTION_TEXTINPUTDIALOGCLOSED == acName)
+         {
+            log2 "PageStart::createSnapshotDialog: _action="+#(_ac);
+            sac <= _ac;
+            String newSnapshotName <= sac.getStringValue();
+            if(!newSnapshotName.trim().isBlank())
+            {
+               createSnapshot(deref newSnapshotName, getNewSnapshotPrefIdx());
+            }
+            else
+            {
+               Global.Error("Invalid snapshot name");
+            }
+         }
+         else // if(TextInputDialog.ACTION_TEXTINPUTDIALOGCANCELED == acName)
+         {
+            dlg_new_snapshot_name <= null;
+         }
+         pageFocusDefault();
+         return true;
+      }
+
+      switch(@(ap))
+      {
+         // case @(bt_pipemap):
+         //    root_form.showPage(RootForm.PAGE_PIPEMAP, true);
+         //    return true;
+
+         case @(tf_project_name):
+            handleProjectNameChanged();
+            if(TextField.ACTION_TEXTENTERED == acName)
+               pageFocusDefault();
+            return true;
+
+         case @(bt_launch_client):
+            handleLaunchClient();
+            return true;
+
+         case @(bt_fp16):
+            handleFP16Changed();
+            return true;
+
+         case @(bt_animate):
+            handleAnimateChanged(true/*bToggleReplay*/);
+            return true;
+
+         // // case @(fp_anim_offset):
+         // //    handleAnimOffsetChanged();
+         // //    if(FloatParam.ACTION_VALUECHANGED == acName)
+         // //       pageFocusDefault();
+         // //    return true;
+
+         case @(fp_anim_speed):
+            handleAnimSpeedChanged();
+            if(FloatParam.ACTION_VALUECHANGED == acName)
+               pageFocusDefault();
+            return true;
+
+         case @(cb_slow_motion):
+            handleSlowMotionChanged();
+            return true;
+
+         case @(cb_springs):
+            handleSpringsChanged();
+            return true;
+
+         case @(bt_load):
+            // // handleLoad(RemoteConfig.autoload_filename);
+            handleLoadDialog();
+            return true;
+
+         case @(bt_save):
+            handleSave(RemoteConfig.autoload_filename);
+            return true;
+
+         case @(bt_export):
+            handleExport((Button.ACTION_HOLD_CLICK != acName)/*bTiny*/);
+            return true;
+
+         case @(tv_snapshots):
+            if(TableView.ACTION_ROWCLICKED == acName)
+            {
+               handleSelectSnapshot();
+            }
+            else if(TableView.ACTION_ROWSELECTED == acName)
+            {
+               handleSelectSnapshot();
+            }
+            else if(TableView.ACTION_SHOWCONTEXTMENU == acName)
+            {
+               // showObjectsMenu();
+            }
+            else if(TableView.ACTION_KBDFOCUS == acName)
+            {
+               // showParams(getSelectedObject());
+            }
+            return true;
+
+         // case @(pm_objects):
+         //    log1 "pm_objects acName="+acName;
+         //    switch(acName)
+         //    {
+         //       case PopupMenu.ACTION_CANCEL:
+         //       case "":
+         //          loginfo "Close objects context menu.";
+         //          pageFocusDefault();
+         //          return true;
+
+         //       case "objects_defaultaction":
+         //          execObjectDefaultAction();
+         //          return true;
+
+         //       case "objects_select":
+         //          selectTableObjects();
+         //          return true;
+
+         //       case "objects_movehere":
+         //          handleObjectsMove();
+         //          return true;
+
+         //    }
+         //    return true;
+
+
+         case @(bt_snapshot_add):
+            if(Button.ACTION_HOLD_CLICK == acName)
+            {
+               cloneSnapshot();
+            }
+            else
+            {
+               showAddSnapshotMenu(false/*bFocusFirst*/);
+            }
+            return true;
+
+         case @(pm_snapshot_add):
+            log1 "pm_snapshot_add acName="+acName;
+
+            if(acName <= "<snapshot_add>_")
+            {
+               pageFocusDefault();
+               createSnapshotDialog(acName.replace("<snapshot_add>_","")/*objectPathName*/);
+               return true;
+            }
+
+            switch(acName)
+            {
+               case PopupMenu.ACTION_CANCEL:
+               case "":
+                  loginfo "Close Add Snapshot menu.";
+                  pageFocusDefault();
+                  return true;
+            }
+            return true;
+
+         case @(bt_snapshot_remove):
+            if(Button.ACTION_HOLD_CLICK == acName)
+            {
+               deleteSelectedSnapshot();
+            }
+            else
+            {
+               deleteSelectedSnapshotConfirm();
+            }
+            return true;
+
+         case @(bt_snapshot_moveup):
+            moveSelectedSnapshotUp();
+            return true;
+
+         case @(bt_snapshot_movedown):
+            moveSelectedSnapshotDown();
+            return true;
+
+         case @(tf_filter):
+            if(TextField.ACTION_TEXTENTERED == acName)
+            {
+               if(-1 == tm_snapshots.getCursorIndex())
+               {
+                  tv_snapshots.moveCursorToFirstRow();
+                  tv_snapshots.autoScrollAhead(2/*numRows*/);
+               }
+               pageFocusDefault();
+               tv_snapshots.redraw();
+            }
+            else
+            {
+               handleFilterChanged();
+            }
+            return true;
+
+         case @(bt_end):
+            handleToggleEnd();
+            return true;
+
+         case @(bt_enable_end):
+            handleToggleEnableEnd();
+            return true;
+
+         case @(bt_param):
+            handleToggleParamCurve();
+            return true;
+
+         case @(bt_enable_param):
+            handleToggleEnableParamCurve();
+            return true;
+
+         case @(cb_show_all_params):
+            handleShowAllParamsChanged();
+            return true;
+
+         case @(cm_ipol_start):
+            handleIPolStartChanged();
+            return true;
+
+         case @(fp_ipol_start):
+            handleIPolStartArgChanged();
+            return true;
+
+         case @(cm_curve_start):
+            handleCurveStartChanged();
+            return true;
+
+         case @(cb_curve_start_post):
+            handleCurveStartPostChanged();
+            return true;
+
+         case @(cm_spring_start):
+            handleSpringStartChanged();
+            return true;
+
+         case @(fp_spring_start_spd):
+            handleSpringStartSpdChanged();
+            return true;
+
+         case @(fp_spring_start_dcy):
+            handleSpringStartDcyChanged();
+            return true;
+
+         case @(cm_ipol_end):
+            handleIPolEndChanged();
+            return true;
+
+         case @(fp_ipol_end):
+            handleIPolEndArgChanged();
+            return true;
+
+         case @(cm_curve_end):
+            handleCurveEndChanged();
+            return true;
+
+         case @(cb_curve_end_post):
+            handleCurveEndPostChanged();
+            return true;
+
+         case @(cm_spring_end):
+            handleSpringEndChanged();
+            return true;
+
+         case @(fp_spring_end_spd):
+            handleSpringEndSpdChanged();
+            return true;
+
+         case @(fp_spring_end_dcy):
+            handleSpringEndDcyChanged();
+            return true;
+      }
+
+      return Page::consumeAction(_ac);
+   }
+
+}

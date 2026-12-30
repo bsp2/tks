@@ -1,0 +1,1179 @@
+// ----
+// ---- file   : Project.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 09Aug2026
+// ---- changed: 10Aug2026, 11Aug2026, 15Aug2026, 16Aug2026, 20Aug2026, 21Aug2026, 22Aug2026
+// ----          23Aug2026, 28Aug2026, 31Aug2026, 03Sep2026, 04Sep2026, 05Sep2026, 03Dec2026
+// ----
+// ----
+// ----
+module MProject;
+
+use namespace ui;
+use namespace remote;
+
+
+// <class.png>
+class Project {
+
+   define float SLOW_MOTION_SPEED_SCL = 0.1f;
+   define float FREEZE_SPD_THRESHOLD  = 0.01f;
+
+   define int MODIFIED_GRACE_PERIOD_AFTER_LOAD = 500;
+   int last_load_ms;
+   protected boolean b_modified;
+
+   String project_name;
+   String author_name;
+
+   Snapshot *[] snapshots;
+
+   FxTimeline fx_timeline;
+
+   public float bpm;
+   public int   ppq;
+
+   // // boolean b_animate;
+   float   anim_offset;
+   float   anim_speed;   // time factor
+   boolean b_slow_motion;
+
+   float   last_anim_t;         // last animation time (updated each frame when effective spd > 0)
+   Double  last_frame_time_ms;  // updated each frame when effective spd > 0
+   float   last_effective_spd;  // updated in PreviewWidget::onDraw() (when effective spd > 0)
+
+   Double anim_start_ms;
+   int num_frames_rendered;
+
+   // WatchFileList source_file_watch_list;
+
+   // String last_object_path_global;
+   // String last_object_path_nsp;
+
+   // String bookmarks[NUM_BOOKMARKS];
+
+   short project_file_version;  // valid during loadStream()
+
+   Snapshot            *[] tmp_export_snapshots;
+   ExportInterpolation *[] tmp_export_interpolations;
+   BezierEditState     *[] tmp_export_curves;
+   int tmp_export_total_num_curve_ctl_points;
+   int tmp_export_total_num_parameter_values;
+   int tmp_export_total_num_clips;
+
+   define exception ExportException : Error;
+
+
+   // <method_init.png>
+   public method init() {
+      project_name = "test";
+
+      anim_speed = 1.0;
+
+      setTempo(120.0f/*bpm*/, 192/*ppq*/);
+
+      fx_timeline.initFxTimeline();
+   }
+
+   // <method_exit.png>
+   public method exit() {
+   }
+
+   // <method_set.png>
+   public =replay= method setTempo(float _bpm, int _ppq) {
+      log3 "Project::setTempo(bpm="+_bpm+" ppq="+_ppq+")";
+
+      if(1 <= _bpm <= 500)
+      {
+         if(bpm != _bpm)
+            markAsModified();
+
+         bpm = _bpm;
+         ppq = _ppq;
+
+         // // Update other (non-VST) mods (e.g. sampler instances)
+         // Audio.SetTempo(bpm, ppq);  // temp_sp
+
+         // Track *track;
+         // foreach track in tracks
+         //    track.setTempo(bpm, ppq);
+
+         // SampleView.SetBPM(_bpm);
+      }
+   }
+
+   // <method_set.png>
+   public method setProjectName(String _s) {
+      project_name = Utils.ConvertToFileName(_s.trim());
+   }
+
+   // <method_set.png>
+   public method markAsModified() {
+      if( (milliSeconds() - last_load_ms) > MODIFIED_GRACE_PERIOD_AFTER_LOAD)
+         b_modified = true;
+   }
+
+
+   // <method_get.png>
+   public method getNumSnapshots() : int {
+      return snapshots.numElements;
+   }
+
+   // <method_get.png>
+   public method getSnapshotIdx(local Snapshot _snapshot) : int {
+      return snapshots.indexOfPointer(_snapshot, 0);
+   }
+
+   // <method_get.png>
+   public method getSnapshotByIdx(local int _idx) : Snapshot {
+      return snapshots.get(_idx);
+   }
+
+   // // <method.png>
+   // public method allocUniqueSnapshotId() : int {
+   //    Snapshot *smp;
+   //    local IntArray ids; ids.allocAndFill(Snapshot.MAX_UNIQUE_ID, false);
+   //    foreach smp in snapshots
+   //    {
+   //       if(-1 != smp.unique_id)
+   //          ids[smp.unique_id] = true;
+   //    }
+   //    int newId = ids.indexOf(false, 0);
+   //    log1 "Project::allocUniqueSampleId: newUniqueId="+newId;
+   //    return newId;
+   // }
+
+   // <method_find.png>
+   public method findSnapshotByUniqueName(String _name) : Snapshot {
+      Snapshot *snapshot;
+      foreach snapshot in snapshots
+      {
+         if(snapshot.unique_name == _name)
+            return snapshot;
+      }
+      return null;
+   }
+
+   // <method_new.png>
+   public =replay= method newSnapshot(String _nameOrNull, int _idxHint) : Snapshot {
+      // // log2 "newSnapshot(name=\""+_nameOrNull+"\")";
+
+      Snapshot snapshot <= new Snapshot;
+      snapshot.init();
+
+      if(null == _nameOrNull)
+         snapshot.assignDefaultName();
+      else
+         snapshot.assignUniqueName(_nameOrNull);
+
+      // snapshot.unique_id = allocUniqueSnapshotId();
+
+      if(-1 == _idxHint)
+      {
+         snapshots.add(#(deref snapshot));
+      }
+      else
+      {
+         handleShiftSnapshotIds(_idxHint, 1);
+         snapshots.insert(_idxHint, #(deref snapshot));
+      }
+
+      // snapshot.suggested_pathname = "/" + STConfig.snapshot_userpath + "/";
+      // log1 "Project::newSnapshot: snapshot.suggested_pathname=\""+snapshot.suggested_pathname+"\"";
+
+      markAsModified();
+
+      return snapshot;
+   }
+
+   // <method_new.png>
+   public =replay= method cloneSnapshot(Snapshot _snapshot) : Snapshot {
+      Snapshot *snapshotNew;
+      if(null != _snapshot)
+      {
+         snapshotNew <= newSnapshot(_snapshot.unique_name, getSnapshotIdx(_snapshot)+1);
+         snapshotNew.copyFrom(_snapshot);
+      }
+      else
+      {
+         snapshotNew <= null;
+      }
+      return deref snapshotNew;
+   }
+
+   // <method_delete.png>
+   public =replay= method deleteSnapshot(Snapshot _snapshot) {
+      int snapshotIdx = getSnapshotIdx(_snapshot);
+      if(-1 != snapshotIdx)
+      {
+         handleShiftSnapshotIds(snapshotIdx, -1);
+
+         // // unset last_started_snapshotbank hint
+         // Track *track;
+         // foreach track in tracks
+         //    track.unsetLastStartedSampleBankHint(_snapshot);
+
+         // PageStart pgStart <= root_form.pg_start;
+         // FxTimelineForm f <= pgStart.f_fxtimeline;
+         // if(@(timelineForm.current_snapshot) == @(_snapshot))
+         //    timelineForm.unsetCurrentSnapshot();
+
+         _snapshot.exit();
+         snapshots.delete(snapshotIdx);
+
+         markAsModified();
+      }
+   }
+
+   // <method_find.png>
+   public method findNumSnapshotRefsBySnapshotIdx(int _snapshotIdx) : int {
+      if(_snapshotIdx < 0)
+         return 0;
+
+      int numRefs = 0;
+
+      Snapshot snapshot <= getSnapshotByIdx(_snapshotIdx);
+      if(null != snapshot)
+      {
+         if(snapshot.b_persistent)
+            numRefs++;
+      }
+
+      numRefs += fx_timeline.findNumSnapshotRefsBySnapshotIdx(_snapshotIdx);
+
+      return numRefs;
+   }
+
+   // <method.png>
+   public =replay= method swapSnapshots(int _smpIdxA, int _smpIdxB) {
+      snapshots.swap(_smpIdxA, _smpIdxB);
+
+      // Track *track;
+      // foreach track in tracks
+      //    track.swapSnapshots(_smpIdxA, _smpIdxB);
+
+      markAsModified();
+   }
+
+   // <method.png>
+   public =replay= method handleShiftSnapshotIds(int _idxStart, int _shift) {
+      fx_timeline.handleShiftSnapshotIds(_idxStart, _shift);
+   }
+
+   // <method.png>
+   public method startAnimation() {
+      // called by PageStart::handleAnimateChanged() / toggleAnimation()
+
+      num_frames_rendered = 0;
+      milliSecondsDouble(current_project.anim_start_ms);
+      last_frame_time_ms = 0;
+      last_anim_t = 0.0f;
+   }
+
+   // <method.png>
+   namespace method handleAnimSpeedChange(float _newEffectiveSpeed, float _oldEffectiveSpeed) {
+      if(fx_timeline.b_playing)////b_animate)
+      {
+         // Shift replay start time so anim continues at current position
+         // log2 "handleAnimSpeedChange: new="+_newEffectiveSpeed+" old="+_oldEffectiveSpeed;
+         if(_newEffectiveSpeed < FREEZE_SPD_THRESHOLD)
+            _newEffectiveSpeed = last_effective_spd;
+
+         if(_oldEffectiveSpeed < FREEZE_SPD_THRESHOLD)
+            _oldEffectiveSpeed = last_effective_spd;
+
+         Double scl = _newEffectiveSpeed;
+         scl /= _oldEffectiveSpeed;
+         Double frameTimeMS;
+         milliSecondsDouble(frameTimeMS);
+         Double deltaTimeMS = frameTimeMS - current_project.anim_start_ms;
+         current_project.anim_start_ms = frameTimeMS - deltaTimeMS / scl;
+         // log2 "   => current_project.anim_start_ms="+current_project.anim_start_ms;
+      }
+   }
+
+   // <method_get.png>
+   public method calcEffectiveAnimSpeed(float _speed, boolean _bSlowMotion) : float {
+      float r = _speed;
+      if(maybe == _bSlowMotion)
+         r *= SLOW_MOTION_SPEED_SCL;
+      else if(true == _bSlowMotion)
+         r = 0.0f;
+      return r;
+   }
+
+   // <method_get.png>
+   public method calcCurrentAnimTime(float _tSec) : float {
+      float animSpeed = calcEffectiveAnimSpeed(anim_speed, b_slow_motion);
+      if(animSpeed >= FREEZE_SPD_THRESHOLD)
+         last_anim_t = _tSec * animSpeed;
+      return last_anim_t + anim_offset;
+   }
+
+   // <method.png>
+   public method getSCPCmdLine() : String {
+      local String scpCmd = RemoteConfig.scp_cmdline;
+      if!(RemoteConfig.scp_pwd.isBlank())
+      {
+         scpCmd = RemoteConfig.sshpass_cmdline+" "+scpCmd;
+      }
+      scpCmd.replace("$(USER)", RemoteConfig.scp_user);
+      scpCmd.replace("$(PWD)",  RemoteConfig.scp_pwd);
+      scpCmd.replace("$(HOST)", RemoteConfig.scp_host);
+      scpCmd.replace("$(PATH)", RemoteConfig.scp_path);
+      return deref scpCmd;
+   }
+
+   // <method.png>
+   protected method execSCP(String _cmd) {
+      log2 "execSCP: scpCmd=\""+_cmd+"\"";
+      // // local String cwd <= tkfileutils_getcwd();
+      tkfileutils_setcwd(getExportDir());
+      system(_cmd);
+      tkfileutils_setcwd(remote::program_directory);
+   }
+
+   // // <method_add.png>
+   // public method addSourceFileToWatchList(String _pathName) {
+   //    if((null != _pathName) && !_pathName.isBlank())
+   //       source_file_watch_list.addToWatchList(_pathName);
+   // }
+
+   // // <method_remove.png>
+   // public method removeSourceFileFromWatchList(String _pathName) {
+   //    if((null != _pathName) && !_pathName.isBlank())
+   //       source_file_watch_list.removeFromWatchList(_pathName);
+   // }
+
+   // // <method_add.png>
+   // public method addImageFileToWatchList(String _pathName) {
+   //    // image_file_watch_list.addToWatchList(_pathName);
+   //    // (todo)
+   // }
+
+   // // <method_add.png>
+   // public method removeImageFileFromWatchList(String _pathName) {
+   //    // image_file_watch_list.removeFromWatchList(_pathName);
+   //    // (todo)
+   // }
+
+   // <method_get.png>
+   public method getProjectRootPath() : String {
+      return Utils.FixFileName(Utils.SubstitutePathVarsNoProject(RemoteConfig.project_rootpath));
+   }
+
+   // <method_get.png>
+   public method getProjectPath() : String {
+      return Utils.FixFileName(Utils.SubstitutePathVarsNoProject(RemoteConfig.project_rootpath)+"/"+project_name);
+   }
+
+   // // <method_get.png>
+   // public method getColorPresetDirectory() : String {
+   //    return Utils.FixFileName(Utils.ToNativePathName(RemoteConfig.rootpath)+"/presets/colors/");
+   // }
+
+   // // <method_get.png>
+   // public method getSuggestedSourceDirectory() : String {
+   //    return Utils.FixFileName(getProjectPath()+"/sources/");
+   // }
+
+   // // <method_get.png>
+   // public method getSuggestedTextureDirectory() : String {
+   //    return getProjectPath()+"/textures/";
+   // }
+
+   // <method_get.png>
+   public method getExportDir() : String {
+      return getProjectPath()+"/export/";
+   }
+
+   // // <method_get.png>
+   // public method getExportZipPathName() : String {
+   //    return getExportDir()+project_name+".zip";
+   // }
+
+   // <method.png>
+   public method createProjectDirs() {
+      local String projectDir <= getProjectPath();
+      log1 "Project::createProjectDirs: mkdir \""+projectDir+"\"";
+      tkfileutils_mkdir(projectDir);
+   }
+
+   // // <method.png>
+   // public method queueUpdate() {
+   //    root_form.pg_start.preview.queueUpdate();
+   // }
+
+   // // <method.png>
+   // public method queueRedraw() {
+   //    root_form.pg_start.preview.queueRedraw();
+   // }
+
+   // <method.png>
+   public method reprocessTimeline() {
+      // e.g. during bezier editing
+      if(!fx_timeline.b_playing)
+         fx_timeline.process(0/*deltaTimeMS*/, true/*bSeek*/);
+   }
+
+   // <save.png>
+   public method saveStream(local Stream ofs) {
+      // Version
+      ofs.i16 = 1;
+
+      // Project name
+      Utils.WriteString(ofs, project_name);
+
+      // Author
+      Utils.WriteString(ofs, author_name);
+
+      // // Last selected object path (v2)
+      // Utils.WriteString(ofs, last_object_path_nsp);
+
+      // // Last selected global object path (v6)
+      // Utils.WriteString(ofs, last_object_path_global);
+
+      // Anim offset and speed
+      ofs.f32 = anim_offset;
+      ofs.f32 = anim_speed;
+      ofs.i8  = b_slow_motion;
+
+      // // Bookmarks
+      // ofs.i8 = bookmarks.numElements;
+      // String *bm;
+      // foreach bm in bookmarks
+      // {
+      //    Utils.WriteString(ofs, bm);
+      // }
+
+      // Snapshots
+      ofs.i32 = snapshots.numElements;
+      Snapshot *snapshot;
+      foreach snapshot in snapshots
+      {
+         snapshot.saveState(ofs);
+      }
+
+      // Timeline
+      fx_timeline.saveState(ofs);
+   }
+
+   // <save.png>
+   public method saveToFile(String _pathName) {
+      log1 "Project::saveToFile: pathName=\""+_pathName+"\"";
+
+      local File f;
+      local String nativePathName <= Utils.ToNativePathName(_pathName);
+      if(nativePathName >= Global.PROJECT_FILE_SUFFIX)
+      {
+         // Create project dir
+         createProjectDirs();
+
+         if(f.openLocal(nativePathName, IOS_OUT))
+         {
+            saveStream(f);
+            f.close();
+
+            Global.Success("Project saved to \""+nativePathName+"\"");
+         }
+         else
+         {
+            Global.Error("Failed to open project file \""+nativePathName+"\" for writing");
+         }
+      }
+      else if(!_pathName.isBlank())
+      {
+         Global.Error("save: project file name must have "+Global.PROJECT_FILE_SUFFIX+" suffix");
+      }
+   }
+
+   // <load.png>
+   public method loadStream(local Stream ifs) : boolean {
+
+      // source_file_watch_list.unwatchAll();
+
+      // last_object_path_global.empty();
+      // last_object_path_nsp.empty();
+
+      // // log2 "Project::loadStream: namespaces="+#(namespaces);
+
+      // Version
+      short ver = ifs.u16;
+
+      project_file_version = ver;
+
+      if(1 <= ver <= 1)
+      {
+         // Project name
+         Utils.ReadString(ifs, project_name);
+
+         // Author
+         Utils.ReadString(ifs, author_name);
+
+         // (note) requires project_name for resolving $(PROJECT) var
+         local String rsdNativePathname <= Utils.ToNativePathName(RemoteConfig.rsd_pathname);
+         if(!host.init(rsdNativePathname))
+         {
+            Global.Error("host.init(\""+rsdNativePathname+"\") failed");
+            return false;
+         }
+
+         // // Last selected object path (v2)
+         // if(ver >= 2)
+         // {
+         //    Utils.ReadString(ifs, last_object_path_nsp);
+         // }
+
+         // // Last selected global object path (v6)
+         // if(ver >= 6)
+         // {
+         //    Utils.ReadString(ifs, last_object_path_global);
+         // }
+
+         // // Last select namespace, scene, model (v4+)
+         // if(ver >= 4)
+         // {
+         //    Utils.ReadString(ifs, last_nsp_proj);
+         //    Utils.ReadString(ifs, last_nsp_scene);
+         //    Utils.ReadString(ifs, last_nsp_model);
+         // }
+
+         // Anim offset and speed
+         anim_offset = ifs.f32;
+         anim_speed  = ifs.f32;
+         b_slow_motion = ifs.s8; // v8+
+
+         // // Bookmarks
+         // if(ver >= 5)
+         // {
+         //    int numBookmarks = ifs.u8;
+         //    int bookmarkIdx = 0;
+         //    loop(numBookmarks)
+         //    {
+         //       bookmarks[bookmarkIdx] = "";
+         //       Utils.ReadString(ifs, bookmarks[bookmarkIdx++]);
+         //    }
+         // }
+
+         // Snapshots
+         int numSnapshots = ifs.i32;
+         snapshots.free();
+         int snapshotNr = 1;
+         loop(numSnapshots)
+         {
+            Snapshot snapshot <= new Snapshot;
+            snapshot.init();
+            // log2 "load snapshotNr="+snapshotNr;
+            if(!snapshot.loadState(ifs))
+            {
+               logerror "Project::loadStream: failed to load snapshot "+snapshotNr+"/"+numSnapshots;
+               return false;
+            }
+            snapshots.add(#(deref snapshot));
+            snapshotNr++;
+         }
+
+         // Timeline
+         if(!fx_timeline.loadState(ifs))
+         {
+            logerror "Project::loadStream: failed to load timeline";
+            return false;
+         }
+
+         // Succeeded
+         return true;
+      }
+      else
+      {
+         logerror "Project::loadStream: invalid version "+ver;
+         return false;
+      }
+   }
+
+   // <load.png>
+   public method loadFromFile(String _pathName) : boolean {
+      local File f;
+      local String nativePathName <= Utils.ToNativePathName(_pathName);
+      log1 "Project::loadFromFile: nativePathName=\""+nativePathName+"\"";
+      return = false;
+      if(nativePathName >= Global.PROJECT_FILE_SUFFIX)
+      {
+         if(f.openLocal(nativePathName, IOS_IN))
+         {
+            if(loadStream(f))
+            {
+               Global.Success("Project loaded from \""+nativePathName+"\"");
+               return = true;
+            }
+            else
+            {
+               Global.Error("Failed to load project from \""+nativePathName+"\"");
+            }
+
+            f.close();
+         }
+         else
+         {
+            Global.Error("Failed to open project file \""+nativePathName+"\" for reading");
+         }
+      }
+      else if(!_pathName.isBlank())
+      {
+         Global.Error("load: project file name must have "+Global.PROJECT_FILE_SUFFIX+" suffix");
+      }
+      return;
+   }
+
+   // <method_find.png>
+   public method exportFindOrCreateCurveIdx(BezierEditState _envState) : int {
+      BezierEditState *beState;
+      int beIdx = 0;
+      foreach beState in tmp_export_curves
+      {
+         if(_envState.isEqual(beState))
+         {
+            return beIdx;
+         }
+         beIdx++;
+      }
+
+      // Add new curve
+      beState <= new BezierEditState;
+      beState = _envState;
+      beIdx = tmp_export_curves.numElements;
+      tmp_export_curves.add(#(deref beState));
+      return beIdx;
+   }
+
+   // <method.png>
+   protected method exportAddSnapshot(Snapshot _snapshot) : int {
+      _snapshot.tmp_export_snapshot_idx = tmp_export_snapshots.numElements;
+      tmp_export_snapshots.add(_snapshot);
+
+      _snapshot.exportFindOrCreateInterpolationIdx();
+      _snapshot.exportFindOrCreateCurveIdx();
+      _snapshot.exportFindOrCreateParamCurveIdx();
+
+      return _snapshot.tmp_export_snapshot_idx;
+   }
+
+   // <method.png>
+   protected method exportBezierEditToStream(NibbleStream ofs, BezierEditState _beState, boolean _bTiny) {
+      FloatArray a <= _beState.segments;
+      int numSeg = a.numElements / 6;
+      float outExp = _beState.out_exponent;
+      int segIdx = 0;
+      int i = 0;
+      short x;
+      short y;
+
+      // (note) first and last segments skip 'p1x' (always 0 / 1)
+      // (note) last segment stores 'p1y' only
+      // (note) other segments store start, c1, c2
+      if(_bTiny)
+      {
+         ofs.i8 = numSeg;
+         ofs.i8 = mathClampi(int(outExp * (256/16)), 0, 255);  // 0..16 => 0..255
+         loop(numSeg)
+         {
+            // p1x (0..1) => 0..255
+            if(segIdx > 0 && (segIdx + 1) < numSeg)
+            {
+               // ofs.i12 = mathClampi(int(a.get(i++) * 4096), 0, 4095); // clip to 0.999755859375
+               ofs.i8 = mathClampi(int(a.get(i++) * 255), 0, 255); // clip to 0.99609375
+            }
+            else
+            {
+               i++;
+            }
+
+            // // p1y (-4..4) => -2048..2047
+            // // ofs.i12 = mathClampi(int(a.get(i++) * (2048/4)), -2048, 2047); // clip to -4..3.998046875
+
+            // p1y (-2..2) => -128..127
+            ofs.i8 = mathClampi(int(a.get(i++) * (128/2)), -128, 127); // clip to -2..1.984375
+
+            if(++segIdx < numSeg)
+            {
+               // // // c1x (-4..4) => -2048..2047
+               // // ofs.i12 = mathClampi(int(a.get(i++) * (2048/4)), -2048, 2047); // clip to -4..3.998046875
+
+               // c1x (0..1) => 0..255
+               ofs.i8 = mathClampi(int(a.get(i++) * 256), 0, 255); // clip to 0..0.99609375
+               // c1y (-2..2) => -128..127
+               ofs.i8 = mathClampi(int(a.get(i++) * (128/2)), -128, 127); // clip to -2..1.984375
+
+               // // // c2x (-4..4) => -2048..2047
+               // // ofs.i12 = mathClampi(int(a.get(i++) * (2048/4)), -2048, 2047); // clip to -4..3.998046875
+               // // // c2y (-4..4) => -2048..2047
+               // // ofs.i12 = mathClampi(int(a.get(i++) * (2048/4)), -2048, 2047); // clip to -4..3.998046875
+
+               // c2x (0..1) => 0..255
+               ofs.i8 = mathClampi(int(a.get(i++) * 256), 0, 255); // clip to 0..0.99609375
+               // c2y (-2..2) => -128..127
+               ofs.i8 = mathClampi(int(a.get(i++) * (128/2)), -128, 127); // clip to -2..1.984375
+            }
+         }
+
+         // // // 0..16 => 0..4096
+         // // ofs.i12 = mathClampi(int(outExp * (4096/16)), 0, 4095);
+      }
+      else
+      {
+         ofs.i16 = numSeg;
+         ofs.i16 = mathClampi(int(outExp * (65536/16)), 0, 65535);  // 0..16 => 0..65536
+         loop(numSeg)
+         {
+            // p1x (0..1) => 0..65536
+            if(segIdx > 0 && (segIdx + 1) < numSeg)
+               ofs.i16 = mathClampi(int(a.get(i++) * 65536), 0, 65535); // clip to 0.999984741211
+            else
+               i++;
+            // p1y (-4..4) => -32768..32767
+            ofs.i16 = mathClampi(int(a.get(i++) * (32768/4)), -32768, 32767); // clip to -4..3.99987792969
+            if(++segIdx < numSeg)
+            {
+               // c1x (-4..4) => -32768..32767
+               ofs.i16 = mathClampi(int(a.get(i++) * (32768/4)), -32768, 32767); // clip to -4..3.99987792969
+               // c1y (-4..4) => -32768..32767
+               ofs.i16 = mathClampi(int(a.get(i++) * (32768/4)), -32768, 32767); // clip to -4..3.99987792969
+
+               // c2x (-4..4) => -32768..32767
+               ofs.i16 = mathClampi(int(a.get(i++) * (32768/4)), -32768, 32767); // clip to -4..3.99987792969
+               // c2y (-4..4) => -32768..32767
+               ofs.i16 = mathClampi(int(a.get(i++) * (32768/4)), -32768, 32767); // clip to -4..3.99987792969
+            }
+         }
+      }
+      tmp_export_total_num_curve_ctl_points += (numSeg-1)*3 + 1;
+   }
+
+   // <method.png>
+   public method exportMapSnapshotIdx(int _snapshotIdx) : int {
+      Snapshot snapshot <= snapshots.get(_snapshotIdx);
+      Snapshot *exportSnapshot;
+      return tmp_export_snapshots.indexOfPointer(snapshot, 0);
+   }
+
+   // <method.png>
+   protected method exportDefaultValues(NibbleStream ofs, boolean _bTiny, boolean _bFP16) {
+      int totalNumParams = rsd.getTotalNumParameters();
+      int paramIdx = 0;
+      loop(totalNumParams)
+      {
+         RSParam param <= rsd.getParameterByIndex(paramIdx++);
+         Value v <= param.value_def;
+         if(YAC_TYPE_FLOAT == v.type)
+         {
+            if(_bFP16)
+               ofs.f16 = v.floatValue;
+            else
+               ofs.f32 = v.floatValue;
+         }
+         else
+         {
+            ofs.i32 = v.intValue;
+         }
+      }
+   }
+
+   // <method.png>
+   public method exportToStream(NibbleStream ofs, boolean _bTiny, boolean _b8BitIndices, boolean _bFP16) {
+      // (note) bTiny: nibble stream, reduced precision (e.g. 12 instead of 16 bit ctl points)
+      // (note) !bTiny: word(16-bit) aligned fields
+      // (note) 'b8BitIndices': in second "tiny" export pass: 1=use 8bit indices for snapshots/interpolations/curves (small projects)
+      Snapshot *snapshot;
+      Snapshot *snapshotEnd;
+
+      tmp_export_snapshots.free();
+      tmp_export_interpolations.free();
+      tmp_export_curves.free();
+      tmp_export_total_num_curve_ctl_points = 0;
+      tmp_export_total_num_parameter_values = 0;
+      tmp_export_total_num_clips            = 0;
+
+      // Add default 't' curve (0)
+      exportFindOrCreateCurveIdx(FxTimelineForm.default_env_state);
+
+      // Add default 'param' curve (1)
+      exportFindOrCreateCurveIdx(FxTimelineForm.default_param_env_state);
+
+      int flags = 0;
+      // // int totalNumFrames = 0;
+
+      flags |= (1 << 0);  // version
+      // (todo) bit 1: RR_PROJ_BIGENDIAN
+      // (todo) bit 2: RR_PROJ_FIXPOINT
+      flags |= (_bTiny << 3)/*RR_PROJ_TINY*/;
+      flags |= (1 << 4)/*RR_PROJ_BPM*/;
+      flags |= (_b8BitIndices << 6)/*RR_PROJ_8BITINDICES*/;
+      flags |= (_bFP16        << 7)/*RR_PROJ_FP16*/;
+
+      foreach snapshot in snapshots
+      {
+         // Reset tmp_export_*
+         snapshot.exportPrepare();
+      }
+
+      FxTimelineModel editModel <= fx_timeline.getEditModel();
+      if(null != editModel)
+      {
+         FxTimelineModelTrack *track;
+         FxTimelineModelClip  *clip;
+         RSParam *param;
+         int paramIdx;
+
+         // Find active snapshots and update tmp_export_snapshot*_idx
+         //  - find unique interpolations (tmp_export_interpolations)
+         //  - find unique curves (tmp_export_curves)
+         int totalNumCurves = 0;
+         foreach track in editModel.tracks
+         {
+            if(!track.isMuted())
+            {
+               foreach clip in track.clips
+               {
+                  if(!clip.b_mute)
+                  {
+                     snapshot <= clip.getSnapshot();
+                     if(null != snapshot)
+                     {
+                        if(-1 == snapshot.tmp_export_snapshot_idx)
+                           exportAddSnapshot(snapshot);
+
+                        totalNumCurves++;
+                        if(snapshot.b_enable_param_curve)
+                           totalNumCurves++;
+
+                        snapshotEnd <= snapshot.snapshot_end;
+                        if(snapshot.b_enable_snapshot_end &&
+                           null != snapshotEnd &&
+                           -1 == snapshotEnd.tmp_export_snapshot_idx
+                           )
+                        {
+                           snapshot.tmp_export_snapshot_end_idx = exportAddSnapshot(snapshotEnd);
+
+                           totalNumCurves++;
+                           if(snapshotEnd.b_enable_param_curve)
+                              totalNumCurves++;
+                        }
+                     }
+                  } // if !clip muted
+               } // foreach clip
+            } // if !track muted
+         } // foreach track
+
+         log1 "Project::exportToStream: found "+tmp_export_snapshots.numElements+" active snapshots, "+tmp_export_interpolations.numElements+" unique interpolations, "+tmp_export_curves.numElements+"/"+totalNumCurves+" unique curves. b8BitIndices="+_b8BitIndices;
+
+         // Header
+         if(_bTiny)
+         {
+            ofs.i8  = flags;
+            if(flags & (1 << 0)/*RR_PROJ_VERSION*/)
+               ofs.i8  = 1;  // Version
+            // // if(flags & (1 << 6)/*RR_PROJ_NUM_FRAMES*/)
+            // //    ofs.i32 = totalNumFrames;
+            if(flags & (1 << 4)/*RR_PROJ_BPM*/)
+               ofs.i12  = int(bpm * 8.0f);
+         }
+         else
+         {
+            ofs.i16  = flags;
+            if(flags & (1 << 0)/*RR_PROJ_VERSION*/)
+               ofs.i16  = 1;  // Version
+            // // if(flags & (1 << 6)/*RR_PROJ_NUM_FRAMES*/)
+            // //    ofs.i32 = totalNumFrames;
+            if(flags & (1 << 4)/*RR_PROJ_BPM*/)
+               ofs.i16  = int(bpm * 16.0f);
+         }
+
+         // Interpolation data
+         if(_b8BitIndices)
+            ofs.i8 = tmp_export_interpolations.numElements;
+         else if(_bTiny)
+            ofs.i12 = tmp_export_interpolations.numElements;
+         else
+            ofs.i16 = tmp_export_interpolations.numElements;
+         ExportInterpolation *exportInterpol;
+         foreach exportInterpol in tmp_export_interpolations
+         {
+            exportInterpol.exportToStream(ofs, _bTiny);
+         }
+
+         // Curve data
+         if(_b8BitIndices)
+            ofs.i8 = tmp_export_curves.numElements;
+         else if(_bTiny)
+            ofs.i12 = tmp_export_curves.numElements;
+         else
+            ofs.i16 = tmp_export_curves.numElements;
+         BezierEditState *beState;
+         foreach beState in tmp_export_curves
+         {
+            exportBezierEditToStream(ofs, beState, _bTiny);
+         }
+
+         // Param types
+         int totalNumParams = rsd.getTotalNumParameters();
+         if(_bTiny)
+            ofs.i12 = totalNumParams;
+         else
+            ofs.i16 = totalNumParams;
+         paramIdx = 0;
+         loop(totalNumParams)
+         {
+            param <= rsd.getParameterByIndex(paramIdx++);
+            if(_bTiny)
+               ofs.i4 = param.exportGetType();
+            else
+               ofs.i8 = param.exportGetType();
+         }
+         if(!_bTiny && (ofs.offset & 1))
+            ofs.i8 = 0; // pad byte
+
+         // Param default values
+         exportDefaultValues(ofs, _bTiny, _bFP16);
+
+         // Snapshots
+         if(_b8BitIndices)
+            ofs.i8 = tmp_export_snapshots.numElements;
+         else if(_bTiny)
+            ofs.i12 = tmp_export_snapshots.numElements;
+         else
+            ofs.i16 = tmp_export_snapshots.numElements;
+         foreach snapshot in tmp_export_snapshots
+         {
+            // // Snapshot snapshotStart <= snapshot.snapshot_start;
+            // // if(null != snapshotStart)
+            // //    log2 "Project::exportToStream: write END snapshot.id=\""+snapshotStart.unique_name+"\"";
+            // // else
+            // //    log2 "Project::exportToStream: write snapshot.id=\""+snapshot.unique_name+"\"";
+            snapshot.exportToStream(ofs, _bTiny, _b8BitIndices, _bFP16);
+         }
+
+         // Timeline tracks / clips
+         editModel.exportToStream(ofs, _bTiny, _b8BitIndices);
+
+         ofs.flush();
+
+         log1 "Project::exportToStream: done, bTiny="+_bTiny+" b8BitIndices="+_b8BitIndices+" bFP16="+_bFP16+" ofs.offset="+ofs.offset;
+         log1 "Project::exportToStream: exported "+tmp_export_total_num_clips+" clips, "+tmp_export_snapshots.numElements+" active snapshots, "+tmp_export_interpolations.numElements+" unique interpolations, "+tmp_export_curves.numElements+"/"+totalNumCurves+" unique curves ("+tmp_export_total_num_curve_ctl_points+" ctl points), "+totalNumParams+" params, "+tmp_export_total_num_parameter_values+" parameter values";
+      }
+      else
+      {
+         logwarning "Project::exportToStream: timeline model is null";
+      }
+   }
+
+   // <method_get.png>
+   public method exportCanDo8BitIndices() : boolean {
+      return
+         (tmp_export_snapshots.numElements      <= 255) &&
+         (tmp_export_interpolations.numElements <= 255) &&
+         (tmp_export_curves.numElements         <= 255) ;
+   }
+
+   // <method.png>
+   public method exportToFile(String _sPathname, boolean _bTiny, boolean _bFP16) {
+      local File f;
+      local String sNativePathName <= Utils.ToNativePathName(_sPathname);
+      if(f.openLocal(sNativePathName, IOS_OUT))
+      {
+         try
+         {
+            local NibbleStream n;
+            if(_bTiny)
+            {
+               // 4-bit nibble aligned export (e.g. macOS, Windows, Linux)
+               //  (note) uses fp32 or fp16 for param value storage
+               local DummyStream ds;
+               n.stream = ds;
+               exportToStream(n, _bTiny, false/*b8BitIndices*/, _bFP16);
+
+               boolean b8BitIndices = exportCanDo8BitIndices();
+               log1 "Project::exportToFile: b8BitIndices="+b8BitIndices;
+               n.stream = f; n.offset = 0;
+               exportToStream(n, _bTiny, b8BitIndices, _bFP16);
+               n.flush();
+            }
+            else
+            {
+               // 16-bit word aligned export (e.g. Amiga)
+               //  (note) uses fp32 for param value storage
+               //          (todo) export value ranges and use fixpoint
+               n.stream = f;
+               exportToStream(n, false/*bTiny*/, false/*b8BitIndices*/, _bFP16);
+            }
+
+            Global.Success("Wrote \""+sNativePathName+"\" (sz="+f.offset+")");
+         }
+         catch(ExportException e)
+         {
+            logerror "Project::exportToFile() failed (ExportException)";
+         }
+      }
+   }
+
+   // <method.png>
+   protected method recursiveExportParamEnum_TKS(local RSObject _thiz,
+                                                 local String _buf,
+                                                 local StringArray _array,
+                                                 local String _sPrefix
+                                                 ) {
+
+      RSParam *param;
+      local Integer io;
+      foreach param in _thiz.params
+      {
+         local String sParamId <= _thiz.cached_param_path_prefix + param.id;
+         local String sEnum <= _sPrefix+Utils.ConvertToVarName(sParamId.toUpper());
+         io = param.enum_idx;
+         _buf.append("   define int "+Utils.AlignStringC(sEnum, ' ', 70)+" = "+io.printf("%4d")+";\n");
+         _array.add(Utils.ConvertToVarNameWithDots(sParamId));
+      }
+
+      local RSObject *sub;
+      foreach sub in _thiz.sub_objects
+         recursiveExportParamEnum_TKS(sub, _buf, _array, _sPrefix);
+   }
+
+   // <method.png>
+   public method exportParamEnumToFile_TKS(String _sPathname) {
+      if(null != rsd.root)
+      {
+         local String buf;
+
+         buf.append("// export.tks (project \""+project_name+"\") auto-generated on "+Utils.GetCurrentDateTimeStringNumeric()+" by "+Global.VERSION_STRING+"\n");
+
+         local String sHeaderName = "EXPORT_REMOTE_CONTROL_PROJECT_"+Utils.ConvertToVarName(project_name.toUpper());
+
+         buf.append("\nmodule MRC_"+Utils.ConvertToVarName(project_name)+";\n");
+         buf.append("\nclass RC_"+Utils.ConvertToVarName(project_name)+" {\n");
+         local StringArray aParamNames;
+         recursiveExportParamEnum_TKS(rsd.root,
+                                      buf,
+                                      aParamNames,
+                                      "PARAM_"/*sPrefix*/
+                                      );
+
+         if(rsd.getNumEnums() > 0)
+         {
+            String *sEnum;
+            foreach sEnum in rsd.ht_enums
+            {
+               buf.append("\n");
+               StringArray aEnum <= rsd.ht_enums.get(sEnum);
+               int enumIdx = 0;
+               String *sEnumItem;
+               foreach sEnumItem in aEnum
+               {
+                  buf.append("   define int E_"+Utils.AlignStringC((sEnum+"_"+sEnumItem).toUpper(), ' ', 30)+" = "+enumIdx+";\n");
+                  enumIdx++;
+               }
+            }
+         }
+
+         buf.append("\n   // static StringArray "+Utils.ConvertToVarName(project_name)+"_param_names = "+aParamNames.string+";\n");
+
+         buf.append("}\n");
+
+         local String sNativePathName <= Utils.ToNativePathName(_sPathname);
+         buf.saveLocal(sNativePathName);
+
+         Global.SuccessShort("Wrote \""+sNativePathName+"\"");
+      }
+   }
+
+   // <method.png>
+   protected method recursiveExportParamEnum_C(local RSObject _thiz,
+                                               local String _buf,
+                                               local StringArray _array,
+                                               local String _sPrefix
+                                               ) {
+
+      RSParam *param;
+      local Integer io;
+      foreach param in _thiz.params
+      {
+         local String sParamId <= _thiz.cached_param_path_prefix + param.id;
+         local String sEnum <= _sPrefix+Utils.ConvertToVarName(sParamId.toUpper());
+         io = param.enum_idx;
+         _buf.append("#define "+Utils.AlignStringC(sEnum, ' ', 78)+" "+io.printf("%4d")+"\n");
+         _array.add(Utils.ConvertToVarNameWithDots(sParamId));
+      }
+
+      local RSObject *sub;
+      foreach sub in _thiz.sub_objects
+         recursiveExportParamEnum_C(sub, _buf, _array, _sPrefix);
+   }
+
+   // <method.png>
+   public method exportParamEnumToFile_C(String _sPathname) {
+      if(null != rsd.root)
+      {
+         local String buf;
+
+         buf.append("// export.h (project \""+project_name+"\") auto-generated on "+Utils.GetCurrentDateTimeStringNumeric()+" by "+Global.VERSION_STRING+"\n");
+
+         local String sProjectNameUC <= Utils.ConvertToVarName(project_name.toUpper());
+         local String sHeaderName = "EXPORT_REMOTE_CONTROL_PROJECT_"+sProjectNameUC;
+
+         buf.append("\n#ifndef "+sHeaderName+"\n");
+         buf.append("#define "+sHeaderName+"\n\n");
+
+         local StringArray aParamNames;
+         recursiveExportParamEnum_C(rsd.root,
+                                    buf,
+                                    aParamNames,
+                                    "RC_"+sProjectNameUC+"_PARAM_"/*sPrefix*/
+                                    );
+
+         if(rsd.getNumEnums() > 0)
+         {
+            String *sEnum;
+            foreach sEnum in rsd.ht_enums
+            {
+               buf.append("\n");
+               StringArray aEnum <= rsd.ht_enums.get(sEnum);
+               int enumIdx = 0;
+               String *sEnumItem;
+               foreach sEnumItem in aEnum
+               {
+                  buf.append("#define RC_"+sProjectNameUC+"_E_"+Utils.AlignStringC((sEnum+"_"+sEnumItem).toUpper(), ' ', 30)+"  "+enumIdx+"\n");
+                  enumIdx++;
+               }
+            }
+         }
+
+         buf.append("\n// static const char *"+Utils.ConvertToVarName(project_name)+"_param_names["+rsd.getTotalNumParameters()+"] = "+(aParamNames.getString().replace("[","{").replace("]","}"))+";\n");
+
+         buf.append("\n#endif // "+sHeaderName+"\n");
+
+         local String sNativePathName <= Utils.ToNativePathName(_sPathname);
+         buf.saveLocal(sNativePathName);
+
+         Global.SuccessShort("Wrote \""+sNativePathName+"\"");
+      }
+   }
+
+   // <method.png>
+   public method launchClient() {
+      local String sNativePathName <= Utils.ToNativePathName(RemoteConfig.client_exe_pathname);
+      if(Utils.CanFileBeRead(sNativePathName))
+      {
+         system(sNativePathName);
+         Global.SuccessShort("Launch client \""+sNativePathName+"\"");
+      }
+      else
+      {
+         Global.Error("Client \""+sNativePathName+"\" cannot be read (or does not exist)");
+      }
+   }
+
+}

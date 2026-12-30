@@ -1,0 +1,464 @@
+// ----
+// ---- file   : global.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 06Aug2026
+// ---- changed: 09Aug2026, 13Aug2026, 16Aug2026, 20Aug2026, 28Aug2026, 31Oct2026, 07Nov2026
+// ----          03Dec2026
+// ----
+// ----
+// ----
+module MGlobal;
+
+use namespace ui;
+use namespace remote;
+
+module MGlobal;
+
+class Global {
+
+   define String DATE_STRING = "v2026.12.03";
+   define String VERSION_STRING = "Remote Control "+DATE_STRING;
+
+   define String PROJECT_FILE_SUFFIX            = ".rpj";
+   // // define String MODEL_PRESET_FILE_SUFFIX       = ".gmp";
+   // // define String RENDERPASS_PRESET_FILE_SUFFIX  = ".grp";
+   // // define String SCENE_PRESET_FILE_SUFFIX       = ".gsp";
+   // // define String TEXTURE_PRESET_FILE_SUFFIX     = ".gtp";  // palettes
+   define String CURVE_FILE_SUFFIX              = ".curve";
+
+   define String AUTOSAVE_CURRENT_FILENR_FILE = "remote_autosave_current_filenr.dat";
+   define String AUTOSAVE_FILENAME_PREFIX = "remote_autosave_";
+
+   static boolean b_initializing;
+   static boolean b_loading; // true=skip some UI messages while loading a project
+
+   static int last_autosave_timestamp = 0;
+
+   static AppLookAndFeel_Light *app_lnf_light;
+   static AppLookAndFeel_Dark  *app_lnf_dark;
+   static AppLookAndFeel_Mono  *app_lnf_mono;
+
+   static Dialog_Quit dialog_quit;
+
+   static remote::StatusBarLogger logger;
+
+
+   // <init.png>
+   static Init() : boolean {
+
+      MRemoteConfig.GlobalInit();
+
+      UI.SetLookAndFeelByIdx(LookAndFeel.IDX_DARK);
+      UI.LookAndFeelForceFlat();
+
+      app_lnf_dark  <= new AppLookAndFeel_Dark;
+      app_lnf_dark.initAppLookAndFeel();
+      app_lnf <= app_lnf_dark;
+
+      log1 "Global::Init: lnf theme is \""+app_lnf.getName()+"\"";
+
+      b_initializing = true;
+
+      // Set dummy project to prevent crashes during startup.
+      //  (todo) should be fixed properly, though
+      //          current_project is usually just a pointer into the all_projects array
+      current_project <= new Project;
+      current_project.init();
+
+      root_form <= new RootForm;
+      if(!root_form.initPakFile("RootForm.xfm"))
+      {
+         die "failed to parse RootForm.xfm";
+      }
+
+      // Load/parse XFMs
+      if(!root_form.init())
+      {
+         logerror "RootForm::init() failed\n";
+         return false;
+      }
+
+      // Dialogs.Init();
+
+      // // Main.RenderTest();
+
+      last_autosave_timestamp = milliSeconds();
+
+      PrintMS("All right.", 2000);
+
+      return true;
+   }
+
+   // <method.png>
+   static PreRun() {
+
+      log1 "Global::PreRun: ENTER";
+
+      b_initializing = false;
+
+      root_form.pg_start.handleLoad(RemoteConfig.autoload_filename);
+
+      root_form.showPage(RemoteConfig.start_page, true);
+
+      UpdateWindowTitle("test");
+
+      LoadIcon();
+
+      log1 "Global::PreRun: LEAVE";
+   }
+
+   // <method.png>
+   static LoadIcon() {
+      local PakFile f;
+      if(f.open("remote_icon.bmp"))
+      {
+         local Buffer b;
+         f.readBuffer(b, 0, f.size, true/*bResize*/);
+         f.close();
+         if(SDL.setIconFromBMP(b))
+            Debug2("Global::LoadIcon: loaded icon from \"remote_icon.bmp\"");
+         else
+            Debug2("Global::LoadIcon: failed to load icon from \"remote_icon.bmp\"");
+      }
+      else
+      {
+         logerror "Global::LoadIcon: failed to open \"remote_icon.bmp\"";
+      }
+   }
+
+   // <ui_handle.png>
+   static HandleOnClose() {
+      int numModal = UI.GetNumModalFloatingLayers();
+
+      if(0 == numModal)
+      {
+         // OK, quit it
+         Global.cmd_file_quit();
+      }
+      else
+      {
+         // Do not exit as long as there are modal dialogs
+         logwarning "SDL_onClose: cannot exit since there are "+numModal+" modal windows";
+      }
+   }
+
+   // <exit.png>
+   static Exit() {
+      log2 "Global::Exit() called.";
+
+      current_project.exit();
+      UI.Exit();
+      host.exit();
+
+      log2 "Global::Exit() finished.";
+   }
+
+   // <log.png>
+   static Error(String _text) {
+      int fg = #ffffffff;
+      int bg = UI.MixColor32(#ffff0000, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.4);
+
+      root_form.pushStatusMessage("Error: "+_text, 500, fg, bg, false/*bHead*/);
+
+      trace "[---] Global.Error: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static FatalError(String _text) {
+      int fg = #ffffffff;
+      int bg = UI.MixColor32(#ffff0000, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.2);
+
+      root_form.pushStatusMessage("FatalError: "+_text, 1000*60*60*24, fg, bg, true/*bHead*/); // show for 24 hours
+
+      trace "[---] Global.FatalError: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static Warning(String _text) {
+      if(null != root_form)
+      {
+         int fg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_FG);
+         int bg = UI.MixColor32(UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), #ffeeee00, 0.2);
+
+         root_form.pushStatusMessage("Warning: "+_text, 300, fg, bg, false/*bHead*/);
+      }
+
+      trace "[~~~] Global.Warning: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static WarningShort(String _text) {
+      if(null != root_form)
+      {
+         int fg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_FG);
+         int bg = UI.MixColor32(UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), #ffeeee00, 0.2);
+
+         root_form.pushStatusMessage("Warning: "+_text, 50, fg, bg, false/*bHead*/);
+      }
+
+      trace "[~~~] Global.WarningShort: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static Success(String _text) {
+      int fg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_FG);
+      int bg = UI.MixColor32(#ff00aa00, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.90);
+
+      if(!b_initializing)
+      {
+         root_form.pushStatusMessage("OK: "+_text, 500, fg, bg, false/*bHead*/);
+      }
+
+      trace "[+++] Global.Success: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static SuccessShort(String _text) {
+      int fg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_FG);
+      int bg = UI.MixColor32(#ff00ff00, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.95);
+
+      root_form.pushStatusMessage("OK: "+_text, 10, fg, bg, false/*bHead*/);
+
+      trace "[+++] Global.Success: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static PrintMS(String _text, int _timeout) {
+      int fg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_FG);
+      int bg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG);
+
+      root_form.pushStatusMessage(_text, _timeout, fg, bg, false/*bHead*/);
+   }
+
+   // <log.png>
+   static PrintHead(String _text) {
+      if(!b_loading)
+      {
+         int fg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_FG);
+         int bg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG);
+
+         root_form.pushStatusMessage(_text, 150/*350*/, fg, bg, true/*bHead*/);
+      }
+   }
+
+   // <log.png>
+   static Info(String _text) {
+      logger.logInfo(_text);
+   }
+
+   // <log.png>
+   static Verbose(String _text) {
+      logger.logVerbose(_text);
+   }
+
+   // <debug.png>
+   static Debug(local String _text) {
+      logger.logDebug(_text);
+   }
+
+   // <debug.png>
+   static Debug2(local String _text) {
+      logger.logDebugTrace(_text);
+   }
+
+   // <debug.png>
+   static Debug3(local String _text) {
+      logger.logDebugVerbose(_text);
+   }
+
+   // <debug.png>
+   static Debug4(local String _text) {
+      logger.logDebugVeryVerbose(_text);
+   }
+
+   // <debug.png>
+   static Profile(local String _text) {
+      logger.logProfile(_text);
+   }
+
+   // <log.png>
+   static Print(String _text) {
+      logger.logInfo(_text);
+   }
+
+   // <log.png>
+   static PrintShort(String _text) {
+      logger.logInfoSlow(_text);
+   }
+
+   // <log.png>
+   static PrintFast(String _text) {
+      logger.logInfoFast(_text);
+   }
+
+   // <log.png>
+   static PrintInteractive(String _text) {
+      int fg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_FG);
+      int bg = UI.MixColor32(#ff00ffff, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.95);
+
+      root_form.pushStatusMessage("$: "+_text, 10, fg, bg, false/*bHead*/);
+
+      trace "[...] Global.PrintShortInteractive: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static PrintShortInteractive(String _text) {
+      int fg = UI.lnf.getColor(LookAndFeel.COLOR_TEXT_FG);
+      int bg = UI.MixColor32(#ff00ffff, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.95);
+
+      root_form.pushStatusMessage("$: "+_text, 500, fg, bg, false/*bHead*/);
+
+      trace "[...] Global.PrintShortInteractive: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static PrintBegin(String _text) {
+      int fg = #ffffffff;
+      int bg = UI.MixColor32(#ffff9b00, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.1);
+
+      root_form.pushStatusMessage("Begin: "+_text, -1, fg, bg, false/*bHead*/);
+
+      trace "[...] Global.Begin: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static PrintEndOK(String _text) {
+
+      root_form.endStatusMessageLock();
+
+      int fg = #ff000000;
+      int bg = UI.MixColor32(#ff00ff00, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.8);
+
+      root_form.pushStatusMessage("End: "+_text, 10, fg, bg, false/*bHead*/);
+
+      trace "[...] Global.End<OK>: \""+_text+"\".";
+   }
+
+   // <log.png>
+   static PrintEndNOK(String _text) {
+
+      root_form.endStatusMessageLock();
+
+      int fg = #ff000000;
+      int bg = UI.MixColor32(#ffff9b00, UI.lnf.getColor(LookAndFeel.COLOR_TEXT_EDIT_BG), 0.8);
+
+      root_form.pushStatusMessage("End: "+_text, 10, fg, bg, false/*bHead*/);
+
+      trace "[...] Global.End<NOK>: \""+_text+"\".";
+   }
+
+   // <method.png>
+   static ConfigureVSync() {
+
+      UI.SetEnableForceHighFramerate(RemoteConfig.b_force_high_framerate);
+
+      Viewport.swapInterval(RemoteConfig.b_vsync ? 1 : 0);
+
+      // If vsync is enabled, disable timer-based framerate limiter
+      if(RemoteConfig.b_vsync && RemoteConfig.b_force_high_framerate)
+      {
+         FPS.limit = 0;
+      }
+   }
+
+   // <method.png>
+   static ConfigureFullscreenDisplaySize() {
+      if(RemoteConfig.b_fullscreen_displaysize)
+      {
+         // 0= auto-detect screen resolution
+         Viewport.setScreenResolution(0, 0, RemoteConfig.fullscreen_bits);
+      }
+      else
+      {
+         log1 "Global::ConfigureFullscreenDisplaySize: non-native size=("+RemoteConfig.fullscreen_sx+"; "+RemoteConfig.fullscreen_sy+")";
+         Viewport.setScreenResolution(RemoteConfig.fullscreen_sx, RemoteConfig.fullscreen_sy, RemoteConfig.fullscreen_bits);
+      }
+   }
+
+   // <method.png>
+   static GetAutosaveDirPrefix() : String {
+      String ret = "";
+
+      if(!(RemoteConfig.autosave_dir.isBlank()))
+      {
+         ret = Utils.ToNativePathName(RemoteConfig.autosave_dir);
+         ret.append("/");
+      }
+
+      return ret;
+   }
+
+   // <save.png>
+   static CrashAutosave(boolean _bHard) {
+      // (todo) remove ?
+      trace "\n\n\n[---] ooops. a ("+(_bHard?"hard":"soft")+") crash has occured, crash_autosave is currently "+Utils.GetEnableString(RemoteConfig.b_crash_autosave);
+
+      if(RemoteConfig.b_crash_autosave)
+      {
+         String crashAutosaveName = GetAutosaveDirPrefix() + "crash_autosave-"+Utils.GetCurrentDateString()+"-"+Utils.GetCurrentTimeString()+".flx";
+
+         trace "\n\n[...] writing crash autosave to file \""+crashAutosaveName+"\"";
+         TKS.sleep(1000);
+         // cmd_file_saveas_2(crashAutosaveName, true/*bAutosave*/);
+      }
+
+      trace "\n\n\n";
+      log1 "please consider sending the console log to bs@tkscript.de\n[dbg]  so I can try to fix the problem.";
+      log1 " If you do so, please try to describe how to reproduce the crash!";
+      TKS.sleep(5000);
+      log1 "please press return (in the console) window to continue..";
+      String buf;
+      StdInStream.readLine(buf, 10);
+   }
+
+   // <method.png>
+   static RefocusDefault() {
+      root_form.handlePageFocusDefault();
+   }
+
+   // <method.png>
+   static RefocusDefaultOrFloatingLayer() {
+      FloatingLayer fl <= UI.GetFrontMostFloatingLayer();
+      if(null != fl)
+      {
+         UI.SetKeyboardFocus(fl);
+      }
+      else
+      {
+         RefocusDefault();
+      }
+   }
+
+   // <api.png>
+   static UpdateWindowTitle(String _fileName) {
+      log1 "UpdateWindowTitle to \""+(_fileName + " -- " + Global.VERSION_STRING)+"\".";
+      Viewport.caption = _fileName + " -- " + Global.VERSION_STRING;
+   }
+
+   // <method.png>
+   static cmd_file_quit() {
+      log1 "cmd_file_quit";
+
+      // // debug: force soft crash
+      // String s <= null;
+      // trace s.length;
+
+      // // debug: force hard crash
+      // //  (note) hard crash code needs to be compiled into _Debug() method
+      // _Debug();
+
+      dialog_quit.run();
+   }
+
+   // <method.png>
+   static cmd_file_quit_2() {
+      root_form.beginExit();
+   }
+
+}

@@ -1,0 +1,254 @@
+// ----
+// ---- file   : SnapshotsTM.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 10Aug2026
+// ---- changed:
+// ----
+// ----
+// ----
+
+module MSnapshotsTM;
+
+use namespace ui;
+use namespace remote;
+
+
+// <class.png>
+class SnapshotsTMEntry {
+   int       index;    // index into current_project.snapshots (0..n)
+   Snapshot *snapshot;
+
+   public method init(int _index, Snapshot _snapshot) {
+      index     = _index;
+      snapshot <= _snapshot;
+   }
+}
+
+
+// <class.png>
+class SnapshotsTM : TableModel {
+
+   define int COL_ID   = 0;
+   define int COL_NAME = 1;
+
+   SnapshotsTMEntry *[] entries;  // SnapshotsTMEntry instances
+
+
+   // <method.png>
+   public method rebuildEntries(String _filter) {
+      Snapshot *snapshot;
+      SnapshotsTMEntry *en;
+      entries.free();
+
+      local String sFltLC <= _filter.toLower();
+
+      int index = 0;
+      foreach snapshot in current_project.snapshots
+      {
+         boolean bAdd = _filter.isBlank();
+         if(!bAdd)
+         {
+            bAdd = (snapshot.unique_name.toLower() & sFltLC);
+         }
+
+         if(bAdd)
+         {
+            en <= new SnapshotsTMEntry;
+            en.init(index, snapshot);
+            entries.add(#(deref en));
+         }
+
+         // Next snapshot
+         index++;
+      }
+   }
+
+   // <method.png>
+   public method invalidateEntries() {
+      entries.free();
+   }
+
+   // <method_get.png>
+   public virtual getNumColumns() : int {
+      return 2;
+   }
+
+   // <method_get.png>
+   public virtual getColumnCaption(int _col) : String {
+      return ["Nr", "Name"][_col];
+   }
+
+   // <method_get.png>
+   public virtual getNumRows() : int {
+      return entries.numElements;
+   }
+
+   // <method_get.png>
+   public virtual getCellCaption(int _col, _row) : String {
+      SnapshotsTMEntry en <= entries.get(_row);
+      if(null != en)
+      {
+         Integer io;
+         switch(_col)
+         {
+            case COL_ID:
+               io = en.index + 1;
+               return io.printf("%3d");
+
+            case COL_NAME:
+               return en.snapshot.unique_name;
+         }
+      }
+   }
+
+   // <method_get.png>
+   public virtual getMinimumColumnWidth(int _col) : int {
+      switch(_col)
+      {
+         case COL_ID:
+            return 32;
+
+         case COL_NAME:
+            return 110;
+      }
+   }
+
+   // <method_get.png>
+   public virtual getPreferredColumnWidth(int _col) : int {
+      switch(_col)
+      {
+         case COL_ID:
+            return 32;
+
+         case COL_NAME:
+            return 200;
+      }
+   }
+
+   // <method_get.png>
+   public virtual canDropObject(Object _dragObject, int _row) : boolean {
+      return (_dragObject instanceof StringArray); // pathname array, see PageStart.handleDropFiles()
+   }
+
+   // <method.png>
+   public method moveCursorToSnapshotNoAction(Snapshot _s) : int {
+      if(null != _s)
+      {
+         SnapshotsTMEntry *en;
+         int rowIdx = 0;
+         foreach en in entries
+         {
+            if(@(en.snapshot) == @(_s))
+            {
+               table_view.moveCursorToRowNoAction(rowIdx);
+               return rowIdx;
+            }
+            rowIdx++;
+         }
+      }
+      return -1;
+   }
+
+   // <method.png>
+   public method moveCursorToSnapshotIdxNoAction(int _snapshotIdx) : int {
+      Snapshot snapshot <= current_project.getSnapshotByIdx(_snapshotIdx);
+      if(null != snapshot)
+         return moveCursorToSnapshotNoAction(snapshot);
+      else
+      {
+         table_view.moveCursorToFirstRowNoAction();
+         return getCursorIndex();
+      }
+   }
+
+   // <method_get.png>
+   public method getRowIdxBySnapshot(Snapshot _snapshot) : int {
+      int rowIdx = 0;
+      SnapshotsTMEntry *en;
+      foreach en in entries
+      {
+         if(@(en.snapshot) == @(_snapshot))
+            return rowIdx;
+         rowIdx++;
+      }
+      return -1;
+   }
+
+   // <method_get.png>
+   public method getSnapshotByRowIdx(int _rowIdx) : Snapshot {
+      SnapshotsTMEntry en <= entries.get(_rowIdx);
+      if(null != en)
+         return en.snapshot;
+      return null;
+   }
+
+   // <method_get.png>
+   public method getCursorSnapshotIdx() : int {
+      SnapshotsTMEntry en <= entries.get(getCursorIndex());
+      if(null != en)
+         return current_project.getSnapshotIdx(en.snapshot);
+      return -1;
+   }
+
+   // <ui_handle.png>
+   public virtual handleCellEditing(TableCellEditor _tce) {
+      switch(_tce.table_col)
+      {
+         case COL_NAME:
+            // // handleCellEdited(_tce);
+            break;
+      }
+   }
+
+   // <ui_handle.png>
+   public virtual handleCellEdited(TableCellEditor _tce) {
+
+      SnapshotsTMEntry en <= entries.get(_tce.table_row);
+      if(null != en)
+      {
+         TableCellEditorString *tcestr;
+
+         switch(_tce.table_col)
+         {
+            case COL_NAME:
+               tcestr <= _tce;
+               local String name = Utils.ConvertToFileName(tcestr.getText());
+               Snapshot snapshot <= en.snapshot;
+               snapshot.assignUniqueName(name);
+               snapshot.markParamsAsModified();
+               // snapshot.markWaveformAsModified();  // need to save under new name
+               tableModelChanged();
+               PageStart pgStart <= root_form.pg_start;
+               pgStart.handleSelectSnapshot();
+               break;
+         }
+      }
+   }
+
+   // <ui.png>
+   public virtual getCellEditor(int _col, int _row) : TableCellEditor {
+
+      SnapshotsTMEntry en <= entries.get(_row);
+      if(null != en)
+      {
+         TableCellEditorString *tcestr;
+
+         switch(_col)
+         {
+            case COL_NAME:
+               tcestr <= new TableCellEditorString;
+               tcestr.initStringEditor(en.snapshot.unique_name);
+               tcestr.setMaxCols(64);
+               tcestr.setRequiredSizeX(column_widths.get(_col)-2);
+               return deref tcestr;
+         }
+      }
+   }
+
+}

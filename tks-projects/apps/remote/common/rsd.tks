@@ -1,0 +1,820 @@
+// ----
+// ---- file   : rsd.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : remote scene description parser / state.
+// ----          This is part of the "remote" application.
+// ----
+// ---- created: 06Aug2026
+// ---- changed: 08Aug2026, 09Aug2026, 10Aug2026, 11Aug2026, 12Aug2026, 13Aug2026, 15Aug2026
+// ----          16Aug2026, 23Aug2026, 04Sep2026
+// ----
+// ----
+// ----
+
+module MRSD;
+
+boolean b_debug = 1;
+boolean b_debug_parse = 0;
+
+
+class RSParam {
+   define float INVALID_VALUE = -999999;
+
+   define int META_NONE      = 0;
+   define int META_COLOR     = 1;
+   define int META_BITMASK   = 2;
+   define int META_ANGLE_DEG = 3;
+   define int META_ANGLE_RAD = 4;
+   define int META_ENUM      = 5;
+   // (todo) META_U8
+   // (todo) META_S8
+   // (todo) META_U16
+   // (todo) META_S16
+
+   define int RR_TYPE_FLOAT         = 0;
+   define int RR_TYPE_FLOAT_ANG_DEG = 1;
+   define int RR_TYPE_FLOAT_ANG_RAD = 2;
+   define int RR_TYPE_FLOAT_COORD   = 3;
+   define int RR_TYPE_INT           = 4;
+   define int RR_TYPE_INT_COLOR     = 5;
+   define int RR_TYPE_INT_BITMASK   = 6;
+   define int RR_TYPE_INT_RESVD1    = 7;
+
+   String id;
+   int    meta_type;
+   Value  value;
+   Value  value_def;
+   Value  value_min;
+   Value  value_max;
+   StringArray *meta_enum_items;
+
+   int enum_idx;  // absolute parameter index (after recursiveEnumerateParams())
+
+   // define float SPRING_SPD = 0.00004f;
+   // define float SPRING_DCY = 0.94;
+   float spring_dst;
+   float spring_spd;
+   float spring_dcy;
+   float cur_spd;
+
+   int last_sent_int_val;
+   float last_sent_float_val;
+
+
+   public method init(RSD _rsd, String _id) {
+
+      last_sent_int_val = INVALID_VALUE;
+      last_sent_float_val = INVALID_VALUE;
+
+      String sId = _id;
+      String sType <= "f";
+      int idxDot = sId.indexOfChar('.', 0);
+      if(idxDot >= 0)
+      {
+         sType <= sId.substring(idxDot+1,99);
+         sId.substring(0, idxDot);
+      }
+      id = sId;
+      switch(sType)
+      {
+         default:
+            if(null != _rsd)
+               meta_enum_items <= _rsd.getEnumByName(sType);
+            if(null != meta_enum_items)
+            {
+               value.intValue = 0;
+               value_def.intValue = 0;
+               value_min.intValue = 0;
+               value_max.intValue = meta_enum_items.numElements - 1;
+               meta_type = META_ENUM;
+            }
+            else
+            {
+               if(null != _rsd)
+                  _rsd.parseError("RSParam::init: id=\""+_id+"\" invalid enum \""+sType+"\"");
+               else
+                  trace "[---] RSParam::init: id=\""+_id+"\" invalid enum \""+sType+"\"";
+            }
+            break;
+
+         case "i":
+            value.intValue = 0;
+            value_def.intValue = 0;
+            value_min.intValue = 0;
+            value_max.intValue = 1;
+            break;
+
+         case "c":
+            value.intValue = 0;
+            value_def.intValue = 0;
+            value_min.intValue = 0;
+            value_max.intValue = 1;
+            meta_type = META_COLOR;
+            break;
+
+         case "m":
+            value.intValue = 0;
+            value_def.intValue = 0;
+            value_min.intValue = 0;
+            value_max.intValue = 255;
+            meta_type = META_BITMASK;
+            break;
+
+         case "deg":
+            value.floatValue = 0;
+            value_def.floatValue = 0;
+            value_min.floatValue = 0;
+            value_max.floatValue = 360;
+            meta_type = META_ANGLE_DEG;
+            break;
+
+         case "rad":
+            value.floatValue = 0;
+            value_def.floatValue = 0;
+            value_min.floatValue = 0;
+            value_max.floatValue = 2PI;
+            meta_type = META_ANGLE_RAD;
+            break;
+
+         case "f":
+            value.floatValue = 0.0f;
+            value_def.floatValue = 0.0f;
+            value_min.floatValue = 0.0f;
+            value_max.floatValue = 1.0f;
+            break;
+
+         case "s":
+            value.stringValue = "";
+            value_def.stringValue = "";
+            value_min.stringValue = "";
+            value_max.stringValue = "";
+            break;
+      }
+   }
+
+   public method isInt() : boolean {
+      return value.isInt();
+   }
+
+   public method isFloat() : boolean {
+      return value.isFloat();
+   }
+
+   public method isColor() : boolean {
+      return (META_COLOR == meta_type);
+   }
+
+   public method isAngleDeg() : boolean {
+      return (META_ANGLE_DEG == meta_type);
+   }
+
+   public method isEnum() : boolean {
+      return (META_ENUM == meta_type);
+   }
+
+   public method setDefaultValue(String _s) {
+      Value v; v.stringValue = _s;
+      v.typecast(value.type);
+      value.assign(v);
+      if(value.isFloat())
+         spring_dst = value.floatValue;
+      if(b_debug_parse) trace "[trc] setDefaultValue \""+_s+"\" v.type="+v.type;
+      value_def.assign(v);
+      if(b_debug_parse) trace "[trc]   => value_def="+value_def;
+   }
+
+   public method setMinValue(String _s) {
+      Value v = _s;
+      value_min.assign(v);
+   }
+
+   public method setMaxValue(String _s) {
+      Value v = _s;
+      value_max.assign(v);
+   }
+
+   public method copyFrom(RSParam _p) {
+      // // value.type = _p.value.type;
+      // // value_def.type = _p.value_def.type;
+      // // value_min.type = _p.value_min.type;
+      // // value_max.type = _p.value_max.type;
+      value = _p.value;
+      value_def = _p.value_def;
+      value_min = _p.value_min;
+      value_max = _p.value_max;
+      meta_type = _p.meta_type;
+
+      spring_dst = _p.spring_dst;
+      spring_spd = _p.spring_spd;
+      spring_dcy = _p.spring_dcy;
+      cur_spd    = _p.cur_spd;
+   }
+
+   public method getDisplayString() : String {
+      return value;
+   }
+
+   public method debugPrint(local int _indent) {
+      loop(_indent) stdout " ";
+      Integer io;
+      switch(meta_type)
+      {
+         default:
+         case META_NONE:
+            trace "param '"+id+"' enum="+enum_idx+" type="+value.type+((META_NONE != meta_type)?("(meta="+meta_type+")"):"")+" def="+value_def+" min="+value_min+" max="+value_max;
+            break;
+
+         case META_COLOR:
+            io = value_def.intValue;
+            trace "param '"+id+"' enum="+enum_idx+" type="+value.type+"<COLOR> def="+io.printf("#%08x");
+            break;
+      }
+   }
+
+   public method exportGetType() : int {
+      boolean bInt = (YAC_TYPE_INT == value.type);
+      switch(meta_type)
+      {
+         default:
+            if(bInt)
+               return RR_TYPE_INT;
+            return RR_TYPE_FLOAT;
+
+         case META_COLOR:
+            return RR_TYPE_INT_COLOR;
+
+         case META_BITMASK:
+            return RR_TYPE_INT_BITMASK;
+
+         case META_ANGLE_DEG:
+            return RR_TYPE_FLOAT_ANG_DEG;
+
+         case META_ANGLE_RAD:
+            return RR_TYPE_FLOAT_ANG_RAD;
+      }
+   }
+}
+
+class RSObject {
+   RSObject *parent;
+   String id;
+   boolean b_class;
+   int param_enum_base_idx;
+
+   RSParam  *[] params;
+   RSObject *[] sub_objects;  // children
+   // // RSObject *[] sub_classes;
+   RSObject *[] base_classes;  // for UI
+
+   String cached_param_path_prefix;  // e.g. "composite1.rect1."
+
+
+   public method addObject(RSObject _o) {
+      _o.parent <= this;
+      _o.cached_param_path_prefix = cached_param_path_prefix+_o.id+".";
+      // trace "_o.cached_param_path_prefix=\""+_o.cached_param_path_prefix+"\"";
+      sub_objects.add(#(deref _o));
+   }
+
+   // // public method addClass(RSObject _o) {
+   // //    _o.parent <= this;
+   // //    _o.b_class = true;
+   // //    sub_classes.add(#(deref _o));
+   // // }
+
+   public method getOrCreateParam(RSD _rsd, String _id) : RSParam {
+      // trace "xxx getOrCreateParam: id=\""+_id+"\"";
+      RSParam *p;
+      foreach p in params
+      {
+         if(p.id == _id)
+            return p;
+      }
+      p <= new RSParam;
+      p.init(_rsd, _id);
+      params.add(#(deref p));
+      return p;
+   }
+
+   protected method copyParamsFromBaseClass(RSObject _baseClass) {
+      RSParam *bcp;
+      foreach bcp in _baseClass.params
+      {
+         RSParam p <= getOrCreateParam(null/*rsd*/, bcp.id);
+         p.copyFrom(bcp);
+      }
+   }
+
+   public method addBaseClass(RSObject _baseClass) {
+      copyParamsFromBaseClass(_baseClass);
+      base_classes.add(_baseClass);
+   }
+
+   public method debugPrint(local int _indent) {
+      loop(_indent) stdout " ";
+      if(b_class)
+         trace "<class "+id+">";
+      else
+         trace "<"+id+">";
+      RSParam *p;
+      foreach p in params
+      {
+         p.debugPrint(_indent+1);
+      }
+      RSObject *sub;
+      foreach sub in sub_objects
+      {
+         sub.debugPrint(_indent + 2);
+      }
+   }
+
+   public method findSubObjectById(String _sId) : RSObject {
+      RSObject *sub;
+      foreach sub in sub_objects
+      {
+         if(sub.id == _sId)
+            return sub;
+      }
+      return null;
+   }
+
+   public method findParamById(String _sId) : RSParam {
+      RSParam *param;
+      foreach param in params
+      {
+         if(param.id == _sId)
+            return param;
+      }
+      return null;
+   }
+
+   public method findParamByPath(String _pathName) : RSParam {
+      StringArray aPath <= _pathName.splitChar('.');
+      RSObject *sub;
+      RSParam *param;
+      String *sPathId;
+      RSObject o <= this;
+      foreach sPathId in aPath
+      {
+         sub <= o.findSubObjectById(sPathId);
+         if(null != sub)
+         {
+            o <= sub;
+         }
+         else
+         {
+            param <= o.findParamById(sPathId);
+            if(null != param)
+               return param;
+         }
+      }
+      // Not found
+      return null;
+   }
+
+   public method findParameterNamesArray(local String _sPrefix, local StringArray _aRet) {
+      // // local String *sPathId;
+      local RSObject o <= this;
+      // trace "xxx findParameterNamesArray: sPrefix=\""+_sPrefix+"\" this.id=\""+id+"\"";
+      if(!o.b_class)
+      {
+         local RSParam *param;
+         foreach param in params
+            _aRet.add(_sPrefix+param.id);
+
+         local RSObject *sub;
+         foreach sub in sub_objects
+         {
+            local String sPrefixSub = _sPrefix + sub.id + ".";
+            sub.findParameterNamesArray(sPrefixSub, _aRet);
+         }
+      }
+   }
+
+   public method findSubObjectPathsArray(local String _sPrefix, local StringArray _aRet) {
+      local RSObject *sub;
+      local RSObject o <= this;
+      // trace "xxx findSubObjectPathsArray: sPrefix=\""+_sPrefix+"\" this.id=\""+id+"\"";
+      foreach sub in sub_objects
+      {
+         if(!sub.b_class)
+         {
+            _aRet.add(_sPrefix+sub.id);
+            local String sPrefixSub = _sPrefix + sub.id + ".";
+            sub.findSubObjectPathsArray(sPrefixSub, _aRet);
+         }
+      }
+   }
+
+   public method recursiveInvalidateAllLastSentValues() {
+      RSParam *param;
+      foreach param in params
+      {
+         param.last_sent_int_val   = RSParam.INVALID_VALUE;
+         param.last_sent_float_val = RSParam.INVALID_VALUE;
+      }
+      local RSObject *sub;
+      foreach sub in sub_objects
+         sub.recursiveInvalidateAllLastSentValues();
+   }
+
+   module method recursiveEnumerateParams(local int _baseIdx, PointerArray _allParams) : int {
+      param_enum_base_idx = _baseIdx;
+
+      int paramIdx = _baseIdx;
+      RSParam *param;
+      foreach param in params
+      {
+         param.enum_idx  = paramIdx++;
+         _allParams.add(param);
+      }
+
+      local RSObject *sub;
+      foreach sub in sub_objects
+         paramIdx = sub.recursiveEnumerateParams(paramIdx, _allParams);
+
+      return paramIdx;
+   }
+
+}
+
+class RSD {
+
+   define exception RSError      : Error;
+   define exception RSParseError : RSError;
+
+   define int ST_GLOBAL            =  0;  // expect object name or 'class', or 'enum'
+   define int ST_OBJ_BASE          =  1;  // expect base class
+   define int ST_OBJ_BASE_BEG      =  2;  // consume ':'
+   define int ST_OBJ_BASE_NEXT     =  3;  // consume ','
+   define int ST_OBJ_BEG           =  4;  // expect '{'
+   define int ST_OBJ_BODY          =  5;  // expect attribute or nested object name
+   define int ST_PARAM_DEF         =  6;
+   define int ST_PARAM_MIN         =  7;
+   define int ST_PARAM_MAX         =  8;
+   define int ST_ENUM_NAME         =  9;  // expect enum name
+   define int ST_ENUM_BEG          = 10;  // expect '{'
+   define int ST_ENUM_ITEM         = 11;  // enum item name
+   define int ST_ENUM_NEXT         = 12;  // expect ','
+
+   HashTable ht_path_to_obj;  // maps object path to object
+   protected int line_nr;
+   protected int state;
+   protected boolean b_next_is_class;
+
+   RSObject *root;
+   protected RSObject *cur_parent_obj;
+   protected RSObject *cur_obj;
+   protected RSParam  *cur_param;
+
+   RSParam *[] all_params;  // after recursiveEnumerateParams()
+
+   HashTable ht_enums;  // key=enum name, value=StringArray instance
+
+   protected StringArray *tmp_enum_items;  // enum members (temporary)
+
+
+   protected method newObject(String _id) : RSObject {
+      RSObject obj <= new RSObject;
+      obj.id = _id;
+      if(null == root)
+      {
+         root <= new RSObject;
+         cur_parent_obj <= root;
+      }
+      if(null == cur_parent_obj)
+         cur_parent_obj <= root;
+      cur_parent_obj.addObject(deref obj);
+      cur_obj <= obj;
+      return obj;
+   }
+
+   module method parseError(String _msg) {
+      throw RSParseError(line_nr+": "+_msg);
+   }
+
+   protected method parseLine(String _sLine) {
+      if(b_debug_parse) trace "[trc] parseLine: lineNr="+line_nr+" sLine=\""+_sLine+"\"";
+      local StringArray aTok <= _sLine.tokenize("\t {}()[];,");
+      int tokIdx = 0;
+      RSObject *baseClass;
+      while(tokIdx < aTok.numElements)
+      {
+         String sTok <= aTok[tokIdx];
+         String nTok <= aTok.get(tokIdx + 1);
+         if(b_debug_parse) trace "[trc] state="+state+"("+TKS.scriptClassConstantToString(#(state), this, "ST_")+") tok["+tokIdx+"]=\""+sTok+"\" nTok=\""+nTok+"\"";
+
+         switch(state)
+         {
+            default:
+               parseError("invalid state="+state);
+
+            case ST_GLOBAL:
+               // trace "xxx ST_GLOBAL sTok=\""+sTok+"\"";
+               if("}" == sTok)
+               {
+                  if(b_next_is_class)
+                     parseError("expected class name, got stray '}'");
+                  if(null != cur_parent_obj)
+                     cur_parent_obj <= cur_parent_obj.parent;
+                  else
+                     parseError("expected object name, got stray '}'");
+               }
+               else if("class" == sTok)
+               {
+                  b_next_is_class = true;
+                  // continue current state
+               }
+               else if("enum" == sTok)
+               {
+                  // trace "xxx begin enum";
+                  state = ST_ENUM_NAME;
+               }
+               else
+               {
+                  if(b_debug_parse) trace "[trc] ~~~~~~~~~~~ "+(b_next_is_class?"class":"object")+" id=\""+sTok+"\"";
+                  newObject(sTok);
+                  cur_obj.b_class = b_next_is_class;
+                  b_next_is_class = false;
+                  if(":" == nTok)
+                     state = ST_OBJ_BASE_BEG;
+                  else
+                     state = ST_OBJ_BEG;
+               }
+               break;
+
+            case ST_OBJ_BASE_BEG:
+               // consume ':'
+               state = ST_OBJ_BASE;
+               break;
+
+            case ST_OBJ_BASE:
+               if(null == root)
+                  parseError("failed to resolve base class \""+sTok+"\" (root is null)");
+               if(b_debug_parse) trace "[trc] add base class \""+sTok+"\" (cur_obj.id=\""+cur_obj.id+"\")";
+               baseClass <= root.findSubObjectById(sTok);
+               if(null == baseClass)
+                  parseError("failed to resolve base class \""+sTok+"\"");
+               cur_obj.addBaseClass(baseClass);
+               if("," != nTok)
+                  state = ST_OBJ_BEG;
+               else
+                  state = ST_OBJ_BASE_NEXT;
+               break;
+
+            case ST_OBJ_BASE_NEXT:
+               state = ST_OBJ_BASE;
+               break;
+
+            case ST_OBJ_BEG:
+               if("{" == sTok)
+               {
+                  if(null != cur_parent_obj && cur_parent_obj.b_class)
+                     parseError("classes may not be nested");
+                  state = ST_OBJ_BODY;
+                  break;
+               }
+               else parseError("expected '{', got '"+sTok+"'");
+
+            case ST_OBJ_BODY:
+               if("}" == sTok)
+               {
+                  cur_parent_obj <= cur_obj.parent;
+                  state = ST_GLOBAL;
+               }
+               // else parseError("expected '}', got '"+sTok+"'");
+               else
+               {
+                  if("{" != nTok && ":" != nTok)
+                  {
+                     // param
+                     if(b_debug_parse) trace "[trc] begin param \""+sTok+"\"";
+                     cur_param <= cur_obj.getOrCreateParam(this, sTok);
+                     state = ST_PARAM_DEF;
+                  }
+                  else
+                  {
+                     // nested object
+                     if(b_debug_parse) trace "[trc] ............ object id=\""+sTok+"\"";
+                     cur_parent_obj <= cur_obj;
+                     newObject(sTok);
+                     if(":" == nTok)
+                        state = ST_OBJ_BASE_BEG;
+                     else
+                        state = ST_OBJ_BEG;
+                  }
+               }
+               break;
+
+            case ST_PARAM_DEF:
+               if(cur_param.isEnum())
+               {
+                  int enumIdx = cur_param.meta_enum_items.indexOfObject(sTok, 0);
+                  if(enumIdx >= 0)
+                     cur_param.setDefaultValue(enumIdx);
+                  else
+                     parseError("invalid enum value \'"+sTok+"\'");
+               }
+               else
+               {
+                  cur_param.setDefaultValue(sTok);
+               }
+               if(RSParam.META_COLOR != cur_param.meta_type &&
+                  RSParam.META_ENUM != cur_param.meta_type &&
+                  (tokIdx + 1) < aTok.numElements  // not end of line ?
+                  )
+                  state = ST_PARAM_MIN;
+               else
+                  state = ST_OBJ_BODY;
+               break;
+
+            case ST_PARAM_MIN:
+               cur_param.setMinValue(sTok);
+               state = ST_PARAM_MAX;
+               break;
+
+            case ST_PARAM_MAX:
+               cur_param.setMaxValue(sTok);
+               state = ST_OBJ_BODY;
+               break;
+
+            case ST_ENUM_NAME:
+               // trace "xxx begin enum \""+sTok+"\"";
+               if(!ht_enums.exists(sTok))
+               {
+                  tmp_enum_items <= new StringArray;
+                  ht_enums[sTok] = deref tmp_enum_items;
+                  state = ST_ENUM_BEG;
+               }
+               else
+               {
+                  parseError("enum \""+sTok+"\" already declared");
+               }
+               break;
+
+            case ST_ENUM_BEG:
+               if("{" == sTok)
+                  state = ST_ENUM_ITEM;
+               else
+                  parseError("expected '{' after 'enum'");
+               break;
+
+            case ST_ENUM_ITEM:
+               if("}" != sTok)
+               {
+                  tmp_enum_items.add(sTok);
+                  state = ST_ENUM_NEXT;
+               }
+               else
+               {
+                  // end of enum
+                  if(tmp_enum_items.isEmpty())
+                     parseError("enum is empty");
+                  state = ST_GLOBAL;
+               }
+               break;
+
+            case ST_ENUM_NEXT:
+               if("}" != sTok)
+               {
+                  if("," == sTok)
+                     state = ST_ENUM_ITEM;
+                  else
+                     parseError("expected ',' or '}' after enum item");
+               }
+               else
+               {
+                  // end of enum
+                  if(tmp_enum_items.isEmpty())
+                     parseError("enum is empty");
+                  state = ST_GLOBAL;
+               }
+               break;
+         }
+
+         tokIdx++;
+      }
+   }
+
+   public method parseBuffer(String _buf) : boolean {
+      local StringArray aLines <= _buf.splitChar('\n');
+      String *sLine;
+      line_nr = 1;
+      state = ST_GLOBAL;
+      root <= new RSObject;
+      root.id = "root";
+      cur_parent_obj <= root;
+      b_next_is_class = false;
+      foreach sLine in aLines
+      {
+         int idxComment = sLine.indexOf("//", 0);
+         if(idxComment >= 0)
+            sLine.substring(0, idxComment);
+         sLine.trim();
+         if(!sLine.isBlank())
+         {
+            parseLine(sLine);
+         }
+         line_nr++;
+      }
+
+      if(!ht_enums.isEmpty())
+      {
+         trace "[...] RSD::parseBuffer: enums:";
+         debugPrintEnums();
+      }
+
+      trace "[...] RSD::parseBuffer: object tree:";
+      if(null != root)
+      {
+         root.recursiveEnumerateParams(0/*baseIdx*/, all_params);
+         root.debugPrint(0/*indent*/);
+      }
+   }
+
+   public method parseFile(String _pathName) : boolean {
+      local String buf;
+      if(buf.loadLocal(_pathName, true/*bRemoveCR*/))
+      {
+         try
+         {
+            parseBuffer(buf);
+            return true;
+         }
+         catch(Error e)
+         {
+            trace "[---] RSD::parseFile: "+line_nr+": \""+e.message+"\"";
+         }
+      }
+      else
+      {
+         trace "[---] RSD::parseFile: failed to open \""+_pathName+"\" for reading";
+      }
+      return false;
+   }
+
+   public method findObjectByPath(String _pathName) : RSObject {
+      StringArray aPath <= _pathName.splitChar('.');
+      String *sPathId;
+      RSObject o <= null;
+      if(null != root)
+      {
+         o <= root;
+         foreach sPathId in aPath
+         {
+            RSObject sub <= o.findSubObjectById(sPathId);
+            if(null != sub)
+            {
+               o <= sub;
+            }
+            else
+            {
+               // Not found
+               o <= null;
+               break;
+            }
+         }
+      }
+      return o;
+   }
+
+   public method findParamByPath(String _pathName) : RSParam {
+      if(null != root)
+         return root.findParamByPath(_pathName);
+      return null;
+   }
+
+   public method invalidateAllLastSentValues() {
+      if(null != root)
+         root.recursiveInvalidateAllLastSentValues();
+   }
+
+   public method getTotalNumParameters() : int {
+      return all_params.numElements;
+   }
+
+   public method getParameterByIndex(int _idx) : RSParam {
+      return all_params.get(_idx);
+   }
+
+   public method debugPrintEnums() {
+      String *sEnum;
+      foreach sEnum in ht_enums
+      {
+         trace "enum \'"+sEnum+"\': "+ht_enums.get(sEnum);
+      }
+   }
+
+   public method getNumEnums() : int {
+      return ht_enums.numElements;
+   }
+
+   public method getEnumByName(String _name) : StringArray {
+      return ht_enums.get(_name);
+   }
+
+}

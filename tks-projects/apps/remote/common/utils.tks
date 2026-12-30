@@ -1,0 +1,331 @@
+// ----
+// ---- file   : utils.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2009-2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "syntracker" sequencer.
+// ----
+// ---- changed: 26Dec2009, 02Jan2010, 29Jan2010, 10Oct2010, 19Jan2011, 07Mar2011, 15Jan2012
+// ----          13May2012, 01Jun2013, 03Jun2013, 09Aug2014, 29Sep2014, 23Jan2015, 24Jan2015
+// ----          02Feb2015, 19Apr2015, 28Feb2016, 28Mar2016, 04Apr2016, 08Mar2017, 11Mar2017
+// ----          14Apr2017, 09Jun2017, 04Jan2018, 22Jan2018, 24Jan2018, 15Feb2018, 24Feb2018
+// ----          26Feb2018, 28Feb2018, 04Mar2018, 06Jul2018, 16Dec2018, 02Jan2019, 05Jan2019
+// ----          18May2019, 06Jul2019, 15Oct2019, 21Jun2020, 28Aug2020, 02Jul2022, 10Aug2022
+// ----          06Feb2023, 09Feb2023, 19Feb2023, 11Mar2023, 25Mar2023, 01Apr2023, 04May2023
+// ----          26May2023, 11Aug2023, 13Aug2023, 18Aug2023, 10Sep2023, 22Sep2023, 11Nov2023
+// ----          13Jan2024, 17Jan2024, 04Feb2024, 23Feb2024, 19Apr2024, 03Jul2024, 05Jul2024
+// ----          02Aug2024, 03Aug2024, 06Aug2024, 07Aug2024, 14Sep2024, 15Sep2024, 10Oct2024
+// ----          17Dec2024, 29Dec2024, 03Jan2025, 14Jan2025, 06Aug2026, 09Aug2026
+// ----
+// ----
+// ----
+
+module MRemoteUtils;
+
+
+// <class.png>
+class RemoteUtils {
+
+   // (note) https://www.midi.org/specifications/item/manufacturer-id-numbers
+   define int EXT_MANUFACTURER_ID_1 = 0x7F;
+   define int EXT_MANUFACTURER_ID_2 = 0x7F;
+   define int SYX_HEADER_SIZE = 5;
+   define int MAX_PAYLOAD_SIZE_RAW = 65536;
+   define int MAX_PAYLOAD_SIZE_SYX = (MAX_PAYLOAD_SIZE_RAW/*lsbs*/ + ((MAX_PAYLOAD_SIZE_RAW+6)/7)/*msbs*/);
+
+
+   // <method.png>
+   static HexDump(Buffer buf, int start, int num) {
+      int HEXDUMP_COLS = 16;
+      int j, i=start;
+      int c;
+      int x=0;
+      int y=start;
+      Integer io;
+      io.value=i-start;
+      stdout io.printf("%04x: ");
+      loop(num)
+      {
+         io.value=buf[i++];
+         stdout io.printf("%02x ");
+         if( (++x % HEXDUMP_COLS) == 0)
+         {
+            j = y;
+            loop(HEXDUMP_COLS)
+            {
+               c = buf[j++];
+               if(c<32)
+                  c='.';
+               else if(c>126)
+                  c='.';
+               stdout tcchar(c);
+            }
+            stdout "\n";
+            if(i<(start+num))
+            {
+               io.value = i-start;
+               stdout io.printf("%04x: ");
+            }
+            x = 0;
+            y += HEXDUMP_COLS;
+         }
+      }
+      if(x)
+      {
+         loop(3*(HEXDUMP_COLS-x))
+         {
+            stdout " ";
+         }
+         j = y;
+         loop(x)
+         {
+            c = buf[j++];
+            if(c<32)
+               c='.';
+            else if(c>126)
+               c='.';
+            stdout tcchar(c);
+         }
+         stdout "\n";
+      }
+   }
+
+   // <method.png>
+   public static EncodeSysExOld(local Buffer _raw/*orNull*/,
+                                local Buffer _syx,
+                                local byte   _devId,
+                                local byte   _msgId
+                                ) {
+      // (todo) REMOVE
+      // // _syx.size = MAX_PAYLOAD_SIZE_SYX;
+
+      local int bytesLeft;
+      if(null != _raw)
+      {
+         bytesLeft = _raw.offset;
+      }
+      else
+      {
+         bytesLeft = 0;
+      }
+
+      _syx.offset = 0;
+
+      _syx.i8 = 0; // 0 = extended manufacturer id
+      _syx.i8 = EXT_MANUFACTURER_ID_1;
+      _syx.i8 = EXT_MANUFACTURER_ID_2;
+      _syx.i8 = _devId;
+      _syx.i8 = _msgId;
+
+      if(bytesLeft > 0)
+      {
+         local int numPackets = (bytesLeft / 7);
+         local int off = 0;
+
+         loop(numPackets)
+         {
+            // Write msbs
+            _syx.i8 =
+               ((_raw.peekI8(off + 0) & 0x80) >> 7) |
+               ((_raw.peekI8(off + 1) & 0x80) >> 6) |
+               ((_raw.peekI8(off + 2) & 0x80) >> 5) |
+               ((_raw.peekI8(off + 3) & 0x80) >> 4) |
+               ((_raw.peekI8(off + 4) & 0x80) >> 3) |
+               ((_raw.peekI8(off + 5) & 0x80) >> 2) |
+               ((_raw.peekI8(off + 6) & 0x80) >> 1) ;
+
+            // Write lsbs
+            _syx.i8 = _raw.peekI8(off + 0) & 127;
+            _syx.i8 = _raw.peekI8(off + 1) & 127;
+            _syx.i8 = _raw.peekI8(off + 2) & 127;
+            _syx.i8 = _raw.peekI8(off + 3) & 127;
+            _syx.i8 = _raw.peekI8(off + 4) & 127;
+            _syx.i8 = _raw.peekI8(off + 5) & 127;
+            _syx.i8 = _raw.peekI8(off + 6) & 127;
+
+            off += 7;
+         }
+
+         if(off < bytesLeft)
+         {
+            // Write msbs for partial packet
+            bytesLeft = bytesLeft - off;
+
+            // Get msbs for partial packet
+            local byte msbs = 0;
+            local int byteSubIdx = 0;
+            loop(bytesLeft)
+            {
+               msbs |= ((_raw.peekI8(off + byteSubIdx) & 0x80) >> 7) << byteSubIdx;
+               byteSubIdx++;
+            }
+
+            // Write msbs and lsbs for partial packet
+            _syx.i8 = msbs;
+            byteSubIdx = 0;
+            loop(bytesLeft)
+            {
+               _syx.i8 = _raw.peekI8(off + byteSubIdx++) & 127;
+            }
+         }
+
+         // _syx.offset now equals encoded message size
+      }
+   }
+
+   // <method.png>
+   public static EncodeSysEx(local Buffer _raw/*orNull*/,
+                             local Buffer _syx,
+                             local byte   _devId,
+                             local byte   _msgId
+                             ) {
+      _syx.offset = 0;
+
+      // 5 header bytes
+      _syx.i8 = 0; // 0 = extended manufacturer id
+      _syx.i8 = EXT_MANUFACTURER_ID_1;
+      _syx.i8 = EXT_MANUFACTURER_ID_2;
+      _syx.i8 = _devId;
+      _syx.i8 = _msgId;
+
+      int rawNum = _raw.offset;
+      _raw.offset = 0;
+      _syx.encode7From8(_raw, rawNum);
+
+      // _syx.offset now equals encoded message size
+   }
+
+   // <method.png>
+   public static DecodeSysExOld(local Buffer _syx,
+                                local Buffer _raw,
+                                local Byte   _retDevId,
+                                local Byte   _retMsgId
+                                ) : boolean {
+      // (todo) REMOVE
+      local boolean r = false;
+
+      local int bytesLeft = _syx.offset;
+
+      _raw.offset = 0;
+
+      if(bytesLeft >= 5)
+      {
+         _syx.offset = 0;
+
+         if(0 == _syx.i8)  // 0 = extended manufacturer id
+         {
+            if(EXT_MANUFACTURER_ID_1 == _syx.i8)
+            {
+               if(EXT_MANUFACTURER_ID_2 == _syx.i8)
+               {
+                  _retDevId = _syx.i8;
+                  _retMsgId = _syx.i8;
+
+                  bytesLeft -= 5;
+
+                  if(bytesLeft > 0)
+                  {
+                     local byte msbs;
+                     local int byteSubIdx = 0;
+                     local IntArray packet;
+                     local int j;
+                     local byte b;
+                     packet.alloc(7);
+                     packet.useAll();
+
+                     while(bytesLeft > 0)
+                     {
+                        if(0 == byteSubIdx)
+                        {
+                           // Read MSBs for next packet (1..7 bytes)
+                           msbs = _syx.i8;
+                           byteSubIdx++;
+                           bytesLeft--;
+                        }
+                        else
+                        {
+                           b = _syx.i8; // 7bit packet data
+                           packet[byteSubIdx-1] = b | (((msbs >> (byteSubIdx-1)) & 1) << 7); // add msb
+                           byteSubIdx++;
+                           bytesLeft--;
+
+                           if(8 == byteSubIdx)
+                           {
+                              // Copy full packet
+                              j = 0;
+                              loop(7)
+                              {
+                                 _raw.i8 = packet[j++];
+                              }
+                              byteSubIdx = 0;
+                           }
+                        }
+                     }
+
+                     if(byteSubIdx > 0)
+                     {
+                        // Copy last (partial) packet
+                        j = 0;
+                        loop(byteSubIdx-1)
+                        {
+                           _raw.i8 = packet[j++];
+                           // bytesLeft--;
+                        }
+                     }
+
+                     // _raw.offset now equals payload size
+                     r = true;
+                  }
+                  else
+                  {
+                     // No additional payload
+                     r = true;
+                  }
+               }
+            }
+         }
+      }
+
+      return r;
+   }
+
+   // <method.png>
+   public static DecodeSysEx(local Buffer _syx,
+                             local Buffer _raw,
+                             local Byte   _retDevId,
+                             local Byte   _retMsgId
+                             ) : boolean {
+      local boolean r = false;
+
+      local int bytesLeft = _syx.offset;
+
+      _raw.offset = 0;
+
+      if(bytesLeft >= 5)
+      {
+         _syx.offset = 0;
+
+         if(0 == _syx.i8)  // 0 = extended manufacturer id
+         {
+            if(EXT_MANUFACTURER_ID_1 == _syx.i8)
+            {
+               if(EXT_MANUFACTURER_ID_2 == _syx.i8)
+               {
+                  _retDevId = _syx.i8;
+                  _retMsgId = _syx.i8;
+
+                  bytesLeft -= 5;
+
+                  r = true;
+                  _raw.decode8From7(_syx, bytesLeft);
+               }
+            }
+         }
+      }
+
+      return r;
+   }
+
+}

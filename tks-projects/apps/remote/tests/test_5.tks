@@ -1,0 +1,321 @@
+// 06Aug2026, 31Aug2026, 01Sep2026, 03Sep2026, 27Sep2026
+
+module Main;
+
+// String PROJECT_PATH = "../remote_data/projects/test_5/";
+String PROJECT_PATH = "../remote_data/projects/test_5_fade_in/";
+
+
+boolean b_glcore = 1;
+if(b_glcore) putenv("TKSDL_GLCORE=1");   // select 4.1 core profile on macOS
+putenv("TKSDL_GLERROR=1");
+
+use tksdl;
+use tkopengl;
+use tkmath;
+use tkminnie;
+
+float VP_W = 640;
+float VP_H = 640;
+float VP_ZOOM = 1;
+
+boolean b_vsync = true;
+int num_frames_rendered = 0;
+int read_x = -1;
+int read_y;
+boolean b_queued_screenshot;
+
+boolean b_playing = 1;
+
+Texture tex_gradient;
+tex_gradient.alloc(256,1,4);
+int tex_gradient_id;
+
+int t_start;
+
+
+Replay replay;
+
+
+
+function SaveScreenShotPNG(String _pathName) : boolean {
+   local Texture tex;
+   boolean ret = false;
+   if(tex.alloc(Viewport.width, Viewport.height, 4))
+   {
+      glReadBuffer(GL_BACK);
+      int off = 0;
+      int y = Viewport.height - 1;
+      loop(Viewport.height)
+      {
+         zglReadColorPixelsX(tex, off, 0/*x*/, y, Viewport.width);
+         y--;
+         off += Viewport.width;
+      }
+      ret = tex.saveImage(_pathName);
+   }
+   return ret;
+}
+
+function onDraw() {
+   float dt = FPS.precision;
+   // trace "[...] onDraw dt="+dt;
+
+   sdvg_SetFramebufferSize(Viewport.width, Viewport.height);
+
+   sdvg_BeginFrame();
+   sdvg_SetViewport(0, 0, Viewport.width, Viewport.height);
+   sdvg_SetScissor(0, 0, Viewport.width, Viewport.height);
+
+   if(b_playing)
+      sdvg_Clear4f(0.1,0.15,0.3,1.0);
+   else
+      sdvg_Clear4f(0.1*0.5,0.15*0.5,0.3*0.5,1.0);
+
+   sdvg_BindTexture2D(tex_gradient_id, false/*bRepeat*/, true/*bFilter*/);
+   IntArray gradient_colors = [#9fcfaf1f, #ffafcf1f];
+   IntArray gradient_starts = [0,         200,     ];
+   sdvg_GradientToTexture(tex_gradient, gradient_colors, gradient_starts, true/*bSmoothStep*/);
+   sdvg_UpdateTexture2D(SDVG_TEXFMT_ARGB32, tex_gradient.sx, tex_gradient.sy, tex_gradient);
+
+   sdvg_SetStrokeWidth(1.0f);
+   sdvg_SetFillColor4f(0.1f, 0.4f, 0.25f, 1.0f);
+   sdvg_SetStrokeColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+   sdvg_SetGlobalAlpha(1.0f);
+   sdvg_PaintSolid();
+   sdvg_EnableBlending();
+
+   if( !(++num_frames_rendered&127) )
+   {
+      trace "FPS.real="+FPS.real+" t="+((milliSeconds()-t_start)/1000.0f)+" sec";
+   }
+   // trace "FPS.current="+FPS.current+" FPS.precision="+FPS.precision;
+
+   sdvg_ProjInitOrtho(10, 10);
+   sdvg_ModelInitIdentity();
+   Matrix4f mvp <= sdvg_GetTransformRef();
+   float camTx = replay.getFloatParam(RC_test_5_fade_in.PARAM_CAM_TX);
+   float camTy = replay.getFloatParam(RC_test_5_fade_in.PARAM_CAM_TY);
+   float camSx = replay.getFloatParam(RC_test_5_fade_in.PARAM_CAM_SX);
+   float camSy = replay.getFloatParam(RC_test_5_fade_in.PARAM_CAM_SY);
+   float camZoom = replay.getFloatParam(RC_test_5_fade_in.PARAM_CAM_ZOOM);
+   mvp.scalef(camSx * camZoom, camSy * camZoom, 1);
+   mvp.translatef(camTx, camTy, 0);
+   Matrix4f mp = mvp;
+   Matrix4f mComp;
+   Matrix4f m;
+
+   if(b_playing)
+      replay.process(dt*1);
+
+   float baseAng = 0;
+   float mulX = 1;
+   float mulY = 1;
+   loop(16)
+   {
+      loop(2)
+      {
+         loop(2)
+         {
+            float x,y,w,h,a;
+            int c32;
+            x   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_X);
+            // if(x > 0.0f)
+            //    trace "xxx composite1.x="+x;
+            y   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_Y);
+            a   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_A) * (2PI/360.0f);
+            mComp.initIdentity();
+            mComp.translatef(x*mulX, y*mulY, 0);
+            mComp.rotatef(0,0,(a+baseAng)*mulX*mulY);
+            mp.mul(mComp) => mvp;
+            sdvg_PaintSolid();
+            sdvg_SetFillColorARGB(#9F1f1f1f);
+            sdvg_SetStrokeColorARGB(#9F5f5f5f);
+            sdvg_SetStrokeWidth(1.0f);
+            sdvg_DrawRectFillStrokeAA(0, 0, 0.5, 0.5);
+
+            // Draw composite1.rect1
+            x   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_X);
+            y   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_Y);
+            w   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_W);
+            h   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_H);
+            a   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_A) * (2PI/360.0f);
+            c32 = replay.getIntParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_COLOR);
+            m = mComp;
+            m.translatef(x*mulX, y*mulY, 0);
+            m.rotatef(0, 0, (a+baseAng)*mulX*mulY);
+            mp.mul(m) => mvp;
+            sdvg_TransformChanged();
+            sdvg_SetFillColorARGB(c32);
+            sdvg_SetStrokeColorARGB(#9Fffffff);
+            sdvg_SetStrokeWidth(1.5f);
+            sdvg_DrawRectFillStrokeAA(0, 0, w, h);
+
+            // Draw composite1.ellipse1
+            x   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_ELLIPSE1_X);
+            y   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_ELLIPSE1_Y);
+            // x = 0; y = 0;
+            w   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_ELLIPSE1_W);
+            h   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_ELLIPSE1_H);
+            a   = replay.getFloatParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_ELLIPSE1_A) * (2PI/360.0f);
+            // a = 0;
+            c32 = replay.getIntParam(RC_test_5_fade_in.PARAM_COMPOSITE1_RECT1_ELLIPSE1_COLOR);
+            m.translatef(x*mulX, y*mulY, 0);
+            m.rotatef(0, 0, (a+baseAng)*mulX*mulY);
+            mp.mul(m) => mvp;
+            sdvg_TransformChanged();
+            sdvg_BindTexture2D(tex_gradient_id, false/*bRepeat*/, true/*bFilter*/);
+            sdvg_PaintRadial(0,0,w,h);
+            sdvg_SetFillColorARGB(c32);
+            sdvg_SetStrokeColorARGB(#9Fffffff);
+            sdvg_SetStrokeWidth(1.5f);
+            sdvg_DrawEllipseFillAA(0, 0, w, h);
+            sdvg_DrawEllipseStrokeAA(0, 0, w, h);
+
+            mulX *= -1;
+         }
+         mulY *= -1;
+      }
+      baseAng += 2PI*(1.0/16);
+   }
+
+   sdvg_EndFrame();
+
+   if(-1 != read_x)
+   {
+      glReadBuffer(GL_BACK);
+      glFinish();
+      Integer io32 = zglReadColorPixel(read_x, read_y);
+      trace "ReadPixel ("+read_x+";"+read_y+") = ABGR(#"+io32.printf("%08x")+")";
+      read_x = -1;
+   }
+
+   if(b_queued_screenshot)
+   {
+      b_queued_screenshot = false;
+      SaveScreenShotPNG("screenshots/minimal_sdvg.png");
+   }
+
+}
+
+function onMouse(int _x, int _y, int _cbs, int _nbs) {
+   // print "x="+_x+" y="+_y+" cbs="+_cbs+" nbs="+_nbs;
+   read_x = _x;
+   read_y = _y;
+
+   // if(_cbs & MOUSE_LBUTTON)
+   //    Mouse.grab();
+   // else if(_nbs & MOUSE_LBUTTON)
+   //    Mouse.ungrab();
+}
+
+function onKeyboard(Key _k) {
+   trace "[...] onKeyboard: k.code="+_k.code+" ("+TKS.constantToString(_k.code, "VKEY_")+") mod="+_k.mod+" pressed="+_k.pressed+" released="+_k.released+" unicode="+_k.unicode+" "+tcchar(_k.unicode);
+   switch(_k.pressed)
+   {
+      case 'f':
+         Viewport.toggleFullScreen();
+         break;
+
+      case 'p':
+         b_queued_screenshot = true;
+         trace "[...] queue screenshot";
+         break;
+
+      case 'v':
+         b_vsync = !b_vsync;
+         trace "[...] b_vsync is "+b_vsync;
+         Viewport.swapInterval(b_vsync);
+         break;
+
+      case VKEY_SPACE:
+         b_playing = !b_playing;
+         trace "[...] b_playing="+b_playing;
+         break;
+
+      case VKEY_ESCAPE:
+         SDL.exitEventLoop();
+         break;
+
+      case VKEY_F5:
+         TKS.queueRestart();
+         SDL.exitEventLoop();
+         break;
+   }
+}
+
+function onOpen() {
+   // trace "[...] onOpen";
+   zglEnableGLCore(b_glcore);
+   if(!sdvg_OnOpen())
+   {
+      die "sdvg_OnOpen() failed";
+   }
+
+   tex_gradient_id = sdvg_CreateTexture2D(SDVG_TEXFMT_ARGB32,
+                                          tex_gradient.sx,
+                                          tex_gradient.sy,
+                                          tex_gradient
+                                          );
+}
+
+function main() {
+   use callbacks;
+
+   if(replay.init(PROJECT_PATH))
+   {
+      trace "[+++] replay initialized";
+
+      if(1)
+      {
+         FPS.tickInterval = 1000.0f / 60;
+         FPS.limit = 0;
+      }
+      else
+      {
+         FPS.tickInterval = 1000.0f / 60;
+         FPS.limit = 60.0/4;
+      }
+
+      SDL.eventPolling = true; // tksdl default is "true" (do not block while waiting for an SDL event)
+      SDL.dpiAwareness = true;  // no OS scaling
+      // SDL.dpiAwareness = false;  // assume 96dpi and let OS scale window to actual DPI
+      SDL.touchInput = true;  // enable WM_POINTER* messages
+
+      sdvg_SetScratchBufferSize(4096*1024);
+      sdvg_SetGLSLVersion(b_glcore/*bV3*/, false/*bGLES*/, null/*sVersionStringOrNull*/);
+      sdvg_Init(b_glcore);
+
+      // Viewport.multisampleSamples = 4;
+      // Viewport.multisampleBuffers = 1;
+      // Viewport.stencilBits = 8;
+      // Viewport.setScreenResolution(1920, 1200, 32);
+      Viewport.openWindow(VP_W*VP_ZOOM, VP_H*VP_ZOOM);
+      // Viewport.openScreen(640, 480, 32);
+      Viewport.swapInterval(b_vsync);
+
+      // // trace "xxx #texunits: "+zglGetInteger(GL_MAX_TEXTURE_UNITS);
+      trace "[dbg] GL extensions: "+glGetString(GL_EXTENSIONS);
+      trace "[dbg] #texunits: "+zglGetInteger(GL_MAX_TEXTURE_IMAGE_UNITS);
+      trace "[dbg] max_texture_size: "+zglGetInteger(GL_MAX_TEXTURE_SIZE);
+      trace "[dbg] max_samples: "+zglGetInteger(GL_MAX_SAMPLES);  // (note) 4 on macOS 14 (m2pro)
+      trace "[dbg] version = "+zglGetInteger(GL_MAJOR_VERSION)+"."+zglGetInteger(GL_MINOR_VERSION);  // GL3.x+
+
+      SDL.enableUNICODE(true);
+      SDL.enableKeyRepeat(0,0);
+
+      trace "[dbg] Viewport.dpi="+Viewport.dpi;
+      trace "[...] entering eventloop";
+
+      t_start = milliSeconds();
+      SDL.eventLoop();
+
+      sdvg_Exit();
+
+      replay.exit();
+   }
+   else
+   {
+      trace "[---] replay.init() failed";
+   }
+}

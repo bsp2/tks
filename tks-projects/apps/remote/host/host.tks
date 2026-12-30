@@ -1,0 +1,305 @@
+// ----
+// ---- file   : host.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 06Aug2026,
+// ---- changed: 09Aug2026, 10Aug2026, 12Aug2026, 15Aug2026, 16Aug2026, 04Sep2026, 03Dec2026
+// ----
+// ----
+// ----
+
+module MHost;
+
+use namespace remote;
+
+boolean b_debug_send   = 0;
+boolean b_debug_params = 0;
+
+class Host {
+
+   define String SYSEX_IN_DEVICENAME  = "remote_in";
+   define String SYSEX_OUT_DEVICENAME = "remote_out";
+
+   LocalMIDIInDevice  *in_dev;
+   LocalMIDIOutDevice *out_dev;
+
+   Buffer buf_raw;
+   Buffer buf_syx;
+
+   Buffer buf_queued_param_updates;
+
+
+   EncodeBench() {
+      log2 "start EncodeBench";
+      local Buffer bufRaw; bufRaw.size = 1024*1024*4; bufRaw.offset = bufRaw.size;
+      local Buffer bufSyx; bufSyx.size = 1024*1024*6;
+      int t = milliSeconds();
+      loop(100)
+      {
+         bufRaw.offset = bufRaw.size;
+         bufSyx.offset = 0;
+         // // RemoteUtils.EncodeSysExOld(bufRaw, bufSyx, 0/*devIdx*/, 0/*msgIdx*/);  // ~23.37 MB/sec
+         RemoteUtils.EncodeSysEx(bufRaw, bufSyx, 0/*devIdx*/, 0/*msgIdx*/);  // ~376.56 MB/sec
+      }
+      t = milliSeconds() - t;
+      log2 "EncodeBench: t="+t+"ms(100 iterations) => "+(((100*bufSyx.offset*1000.0)/t)/1024)+" kbytes/sec (bufSyx.offset="+bufSyx.offset+")";
+   }
+
+   public method init(String _rsdPathName) : boolean {
+
+      // EncodeBench();
+
+      if(rsd.parseFile(_rsdPathName))
+      {
+         logsuccess "Host::init: parsed scene definition file \""+_rsdPathName+"\"";
+      }
+      else
+      {
+         logerror "Host::init: rsd.parseFile(\""+_rsdPathName+"\") failed";
+         return false;
+      }
+
+      in_dev <= new LocalMIDIInDevice;
+      boolean bOpen = in_dev.createLocalMIDI(SYSEX_IN_DEVICENAME);
+      if(bOpen)
+      {
+         in_dev.init(new MIDIIn);
+         log1 "Host::Init: created input device \""+SYSEX_IN_DEVICENAME+"\"";
+
+         out_dev <= new LocalMIDIOutDevice;
+         bOpen = out_dev.createLocalMIDI(SYSEX_OUT_DEVICENAME);
+         if(bOpen)
+         {
+            out_dev.init(new MIDIOut);
+            log1 "Host::Init: created output device \""+SYSEX_OUT_DEVICENAME+"\"";
+
+            buf_raw.size = RemoteUtils.MAX_PAYLOAD_SIZE_RAW;
+            buf_syx.size = RemoteUtils.MAX_PAYLOAD_SIZE_SYX;
+
+            buf_queued_param_updates.size = 4*1024*1024;
+
+            in_dev.start();
+         }
+         else
+         {
+            logwarning "Host::Init: failed to create output device \""+SYSEX_OUT_DEVICENAME+"\".";
+         }
+      }
+      else
+      {
+         logwarning "Host::Init: failed to create input device \""+SYSEX_IN_DEVICENAME+"\".";
+      }
+
+      return bOpen;
+   }
+
+   public method process() {
+
+      buf_queued_param_updates.offset = 0;
+
+      // handle new connections + read message data from input port
+      if(out_dev.localMIDICheckForNewConnection())
+      {
+         log1 "Host::process: new connection";
+         rsd.invalidateAllLastSentValues();
+      }
+      in_dev.readLocalMIDIEvents();
+
+      MIDIIn midiIn <= in_dev.midiin;
+      int numEv = midiIn.numEvents;
+      int evIdx = 0;
+      loop(numEv)
+      {
+         log3 "Host::process: ev["+evIdx+"]";
+         evIdx++;
+      }
+   }
+
+   public method sendParameterIntRaw(String _pathName, int _value) {
+      buf_raw.offset = 0;
+      buf_raw.i8 = YAC_TYPE_INT;
+      buf_raw.writeString(_pathName, 0,0);
+      buf_raw.i32 = _value;
+      buf_syx.offset = 0;
+      // if(b_debug_send) RemoteUtils.HexDump(buf_raw, 0, buf_raw.offset);
+      RemoteUtils.EncodeSysEx(buf_raw, buf_syx, 0/*devIdx*/, 0/*msgIdx*/);
+      if(b_debug_send) RemoteUtils.HexDump(buf_syx, 0, buf_syx.offset);
+      // log2 "sendParameteInt: buf_raw.offset="+buf_raw.offset+" buf_syx.offset="+buf_syx.offset;
+      out_dev.sysEx(buf_syx);
+   }
+
+   protected method sendParameterFloatRaw(String _pathName, float _value) {
+      buf_raw.offset = 0;
+      buf_raw.i8 = YAC_TYPE_FLOAT;
+      buf_raw.writeString(_pathName, 0,0);
+      if(RemoteConfig.b_fp16)
+         _value = mathF32FromF16(mathF16FromF32(_value));
+      buf_raw.f32 = _value;
+      buf_syx.offset = 0;
+      // if(b_debug_send) RemoteUtils.HexDump(buf_raw, 0, buf_raw.offset);
+      RemoteUtils.EncodeSysEx(buf_raw, buf_syx, 0/*devIdx*/, 0/*msgIdx*/);
+      if(b_debug_send) RemoteUtils.HexDump(buf_syx, 0, buf_syx.offset);
+      // log2 "sendParameterFloat: pathName=\""+_pathName+"\" buf_raw.offset="+buf_raw.offset+" buf_syx.offset="+buf_syx.offset;
+      out_dev.sysEx(buf_syx);
+   }
+
+   public method sendParameterFloatSpring(String _pathName, float _value, float _spd, float _dcy) {
+      // _spd = 0.0f;
+      RSParam param <= rsd.findParamByPath(_pathName);
+      if(null != param)
+      {
+         Value pv <= param.value;
+         if(pv.isFloat())
+         {
+            param.spring_dst = _value;
+            param.spring_spd = _spd;
+            param.spring_dcy = _dcy;
+            if(_spd > 0.0f)
+            {
+               // // param.cur_spd += (_value - pv.floatValue) * _spd;
+               // // log2 "sendParameterFloatSpring: param.cur_spd="+param.cur_spd+" delta="+(_value - pv.floatValue)+" spd="+_spd+" dcy="+_dcy;
+            }
+            else
+            {
+               param.cur_spd = 0.0f;
+               pv.floatValue = _value;
+               // // sendParameterFloatRaw(_pathName, _value);
+            }
+         }
+      }
+   }
+
+   public method sendParameterFloat(String _pathName, float _value) {
+      // log2 "sendParameterFloat: pathName=\""+_pathName+"\" value="+_value;
+      sendParameterFloatSpring(_pathName, _value, 0.0f/*spd*/, 0.0f/*dcy*/);
+   }
+
+   protected method processSpringsRecursive(local RSObject _this, local String _pathNamePrefix) {
+      // (todo) use cached_param_path_prefix
+      RSParam *param;
+      foreach param in _this.params
+      {
+         //if(abs(param.cur_spd) > 0.0f)
+         Value pv <= param.value;
+         if(pv.isFloat())
+         {
+            if(param.spring_dst != pv.floatValue)
+            {
+               if(RemoteConfig.b_springs && param.spring_spd > 0.0f)
+               {
+                  param.cur_spd += (param.spring_dst - pv.floatValue) * param.spring_spd;
+                  pv.floatValue = pv.floatValue + param.cur_spd;
+                  param.cur_spd = param.cur_spd * param.spring_dcy;
+                  // if(_this.id == "composite1" && "x"==param.id && pv.floatValue > 1.0f)
+                  //    log2 "dst="+param.spring_dst+" pv.floatValue="+pv.floatValue+" param.cur_spd="+param.cur_spd+" dcy="+param.spring_dcy;
+
+                  // _out.append(sVarCurSpd+" += ("+_sDstVar+" - "+sVarCurOut+") * "+sSpd+";\n");
+                  // _out.append(sVarCurOut+" += "+sVarCurSpd+";\n");
+                  // _out.append(sVarCurSpd+" *= "+sDcy+";\n");
+               }
+               else
+               {
+                  pv.floatValue = param.spring_dst;
+               }
+            }
+
+            if(pv.floatValue != param.last_sent_float_val)
+            {
+               // sendParameterFloatRaw(_pathNamePrefix+param.id, pv.floatValue);
+               queueParameterFloat(param.enum_idx, pv.floatValue);
+               param.last_sent_float_val = pv.floatValue;
+            }
+         }
+         // else if(0 == param.meta_type) log2 "not a float param.id="+param.id;
+      }
+
+      local RSObject *sub;
+      foreach sub in _this.sub_objects
+      {
+         processSpringsRecursive(sub, _pathNamePrefix+sub.id+".");
+      }
+   }
+
+   public method processSprings() {
+      processSpringsRecursive(rsd.root, "");
+   }
+
+   public method queueParameterInt(int _paramIdx, int _s32) {
+      buf_queued_param_updates.i16 = _paramIdx;
+      buf_queued_param_updates.i32 = _s32;
+   }
+
+   public method queueParameterFloat(int _paramIdx, float _f32) {
+      // log2 "queueParameterFloat: paramIdx="+_paramIdx+" f32="+_f32;
+      buf_queued_param_updates.i16 = _paramIdx;
+      buf_queued_param_updates.f32 = _f32;
+   }
+
+   protected method sendQueuedParameters() {
+      if(buf_queued_param_updates.offset > 0)
+      {
+         int numParams = buf_queued_param_updates.offset / (2+4);
+         buf_queued_param_updates.offset = 0;
+
+         buf_raw.offset = 0;
+         buf_raw.writeBuffer(buf_queued_param_updates, 0, numParams * (2+4));
+
+         // loop(numParams)
+         // {
+         //    int paramIdx = buf_queued_param_updates.u16;
+         //    int paramVal = buf_queued_param_updates.u32;
+         // }
+
+         buf_syx.offset = 0;
+         // if(b_debug_send) RemoteUtils.HexDump(buf_raw, 0, buf_raw.offset);
+         RemoteUtils.EncodeSysEx(buf_raw, buf_syx, 0/*devIdx*/, 0/*msgIdx*/);
+         if(b_debug_send) RemoteUtils.HexDump(buf_syx, 0, buf_syx.offset);
+         // log2 "sendQueuedParameters: numParams="+numParams+" buf_raw.offset="+buf_raw.offset+" buf_syx.offset="+buf_syx.offset;
+         out_dev.sysEx(buf_syx);
+      }
+   }
+
+   // public method setParameter(RSObject _o, String _paramName, Value _value) {
+   // }
+
+   public method setParameterByPath(String _pathName, Object _value) : boolean {
+      RSObject o <= rsd.root;
+      if(null != o)
+      {
+         RSParam param <= o.findParamByPath(_pathName);
+         if(null != param)
+         {
+            Value pv <= param.value;
+            // log2 "pv.type="+pv.type;
+            pv.assign(_value);
+            // log2 "2 pv.type="+pv.type+" pv.floatValue="+pv.floatValue;
+            if(b_debug_params) log2 "Host::setParameterByPath: set \""+_pathName+"\" to "+pv+" (_value="+#(_value)+")";
+            switch(pv.type)
+            {
+               case YAC_TYPE_FLOAT:
+                  sendParameterFloat(_pathName, _value);
+                  break;
+            }
+            return true;
+         }
+      }
+      logerror "Host::setParameterByPath: invalid pathName=\""+_pathName+"\"";
+      return false;
+   }
+
+   public method send() {
+      sendQueuedParameters();
+      out_dev.send(0/*millisec*/);
+   }
+
+   public method exit() {
+      in_dev.close();
+      out_dev.exit();
+   }
+
+}

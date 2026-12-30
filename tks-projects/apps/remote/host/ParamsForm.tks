@@ -1,0 +1,736 @@
+// ----
+// ---- file   : ParamsForm.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 10Aug2026
+// ---- changed: 11Aug2026, 12Aug2026, 14Aug2026, 15Aug2026, 16Aug2026, 04Sep2026, 27Sep2026
+// ----          03Dec2026
+// ----
+// ----
+// ----
+
+module MParamsForm;
+
+use namespace ui;
+use namespace remote;
+
+class ParamsForm : XMLForm {
+
+   static boolean b_debug;
+
+   define int MAX_VISIBLE_PARAMS = 4096;
+
+   Snapshot *current_snapshot;
+   RSObject *current_object;
+   String current_object_path_prefix;  // e.g. "" or "rect1."
+   boolean b_all_params;
+   boolean b_end;
+
+   protected StringArray all_param_names;
+   protected RSParam *[] all_params;
+   protected IntArray widget_to_param_map;  // filtered to unfiltered mapping table
+   protected StringArray flt_param_names;
+
+   protected ScrollPane *sp_params;
+   protected SizeGroupX *sgx_lb_nr;
+   protected SizeGroupX *sgx_lb_name;
+   protected Panel      *pn_params;
+
+   protected Slider *[]     pa_sliders;
+   protected ComboBox *[]   pa_comboboxes;
+   protected FloatParam *[] pa_floatparams;
+   protected CheckBox *[]   pa_checkboxes;
+
+   protected SizeGroupX *sgx_slider;
+
+   protected static PopupMenu *pm_context;
+
+
+   public method initParamsForm() : boolean {
+
+      initForm();
+
+      if(!initPakFile("ParamsForm.xfm"))
+      {
+         return false;
+      }
+
+      autoResolveIds(this);
+
+      sgx_lb_nr   <= new SizeGroupX;
+      sgx_lb_name <= new SizeGroupX;
+      sgx_slider  <= new SizeGroupX;
+      pn_params.addSizeGroup("sgx_lb_nr",   sgx_lb_nr);
+      pn_params.addSizeGroup("sgx_lb_name", sgx_lb_name);
+      pn_params.addSizeGroup("sgx_slider",  sgx_slider);
+
+      setLayoutHints(Layout.LEFT);
+      setAlignment(Layout.TOP|Layout.EXPANDY);
+
+      return true;
+   }
+
+   // <ui_kbd.png>
+   protected method refocusDefault() {
+      PageStart pgStart <= root_form.pg_start;
+      pgStart.pageFocusDefault();
+   }
+
+   // <method.png>
+   protected method filterParamNames(StringArray _allParamNames, StringArray _retParamNames) : boolean {
+      StringArray paramBlacklist <= null;
+
+      widget_to_param_map.empty();
+
+      boolean bHaveBL = (null != paramBlacklist) && !paramBlacklist.isEmpty();
+
+      if( bHaveBL || !b_all_params )
+      {
+         String *paramName;
+         int paramIdx = 0;
+         foreach paramName in _allParamNames
+         {
+            boolean bAdd = true;
+
+            if(bHaveBL)
+            {
+               String *paramFlt;
+               foreach paramFlt in paramBlacklist
+               {
+                  if(paramName.patternMatch(paramFlt))
+                  {
+                     log2 "SKIP param idx="+paramIdx+" paramName=\""+paramName+"\" paramFlt=\""+paramFlt+"\"";
+                     bAdd = false;
+                     break;
+                  }
+               }
+            }
+
+            if(bAdd)
+            {
+               bAdd = b_all_params || current_snapshot.hasParameterValue(paramName);
+               if(bAdd)
+               {
+                  log2 " ADD "+(b_end?"end ":"")+"param idx="+paramIdx+" paramName=\""+paramName+"\" paramFlt=\""+paramFlt+"\"";
+                  _retParamNames.add(paramName);
+                  widget_to_param_map.add(paramIdx);
+               }
+            }
+
+            // Next param
+            paramIdx++;
+         }
+
+         return true;
+      }
+      else
+      {
+         widget_to_param_map.identity(_allParamNames.numElements);
+         return false;
+      }
+   }
+
+   // <ui_show.png>
+   public method showSnapshot(Snapshot _snapshot, boolean _bAllParams, boolean _bEnd) {
+
+      pn_params.removeChildren();
+      pa_sliders.empty();
+      pa_comboboxes.empty();
+      pa_floatparams.empty();
+      pa_checkboxes.empty();
+
+      current_snapshot <= _snapshot;
+      b_all_params = _bAllParams;
+      b_end = _bEnd;
+
+      if(null != _snapshot)
+      {
+         log1 "ParamsForm::showObject: snapshot.object_path=\""+_snapshot.object_path+"\""+(b_end?"(END)":"");
+         current_object <= rsd.findObjectByPath(_snapshot.object_path);
+         if(null != current_object) // should not be null
+            current_object_path_prefix = _snapshot.object_path+".";
+         else
+            current_object_path_prefix.empty();
+
+         createParamWidgets();
+         if(b_debug) log1 "ParamsForm::showObject: object="+#(current_object)+" minimumSize="+getMinimumSizeString()+" #children="+pn_params.getNumChildLayers();
+         // pn_params.debugPrintChildLayersRecursive(0/*off*/, true/*bRecursive*/);
+      }
+      else
+      {
+         current_object <= null;
+         log1 "ParamsForm::showObject: object="+#(current_object);
+      }
+   }
+
+   // <ui_show.png>
+   protected method reshowSnapshot() {
+      showSnapshot(current_snapshot, b_all_params, b_end);
+      // parent.relayout();
+      UI.LayoutRootLayer();
+   }
+
+   // <method_get.png>
+   protected method getSnapshotName() : String {
+      if(b_end)
+         return current_snapshot.snapshot_start.unique_name;
+      return current_snapshot.unique_name;
+   }
+
+   // <ui_init.png>
+   protected method createParamWidgets() {
+      boolean bDebug = b_debug;
+
+      all_param_names.empty();
+      local StringArray allParamNames <= all_param_names;
+      StringArray paramNames <= flt_param_names;
+      paramNames.empty();
+      if(null != current_object)
+      {
+         if(bDebug) log2 "createParamWidgets: current_object.id=\""+current_object.id+"\"";
+         current_object.findParameterNamesArray("", allParamNames);
+
+         if(!filterParamNames(allParamNames, paramNames))
+            paramNames <= allParamNames;
+
+         int numVisibleParams = paramNames.numElements;
+         log1 "ParamsForm::createParamWidgets: show "+numVisibleParams+" / "+allParamNames.numElements+" param(s) (object.id=\""+current_object.id+"\")";
+
+         if(numVisibleParams <= MAX_VISIBLE_PARAMS)
+         {
+            PageStart pgStart <= root_form.pg_start;
+            local BezierEditState *beState;
+            if(pgStart.isParamCurveVisible())
+            {
+               FxTimelineForm *fxTimelineForm <= pgStart.f_fxtimeline;
+               beState <= fxTimelineForm
+                  .getBezierEditStateAndEnvForStartOrEndOrParamCurve(current_snapshot,
+                                                                     null/*retEnv*/
+                                                                     );
+               if(null != beState)
+                  beState.uiClearMarkers();
+            }
+
+            String *paramName;
+            local int visibleParamIdx = 0;
+            foreach paramName in paramNames
+            {
+               local Integer paramIdx = widget_to_param_map[visibleParamIdx];
+               local RSParam param <= current_object.findParamByPath(paramName);
+               all_params.add(param);
+
+               if(bDebug) log2 "ParamsForm::createParamWidgets: paramName=\""+paramName+"\" param="+#(param);
+
+               boolean bHasParam = current_snapshot.hasParameterValue(paramName);
+
+               if(null != beState)
+               {
+                  float enumNorm = current_snapshot.getParameterEnumNorm(paramName);
+                  // log2 "add marker "+enumNorm;
+                  beState.uiAddMarker(enumNorm);
+               }
+
+               Value pv <= bHasParam ? current_snapshot.getParameterValue(paramName) : param.value_def;
+               float paramVal = pv.getFloatValue();
+               float paramDef = param.value_def;
+               float paramMin = param.value_min;
+               float paramMax = param.value_max;
+               // log1 "createParamWidgets: param["+paramIdx+"] name=\""+paramName+"\" val="+paramVal;
+
+               Panel p <= Panel.New();
+               p.setAlignment(Layout.EXPANDX);
+
+               // // ColorBox cbox <= ColorBox.New(#ffff0000, 100, 10, 1000, 10);
+               // // cbox.setAlignment(Layout.EXPANDX);
+               // // p.addLayer(deref cbox, Layout.TOP);
+               // // p.setDebug(true);
+
+               float paramStep;
+
+               // FloatParam / Dial
+               FloatParam fp <= FloatParam.New();
+               fp.setEditable(bHasParam);
+               if(pv.isInt()) /////mod.isParameterStepped(paramIdx))
+               {
+                  // Integer / Enum
+                  fp.setDisplayType(FloatParam.DISPLAY_FLOAT);
+
+                  if(param.isColor())
+                  {
+                     fp.setPrecision(5);
+                     paramStep = 0.005;
+                     paramMin = 0;
+                     paramMax = 1;
+                     paramVal = 0;
+                     paramDef = 0;
+                  }
+                  else
+                  {
+                     fp.setPrecision(0);
+                     paramStep = 1;
+                  }
+               }
+               else
+               {
+                  // Arbitrary float
+                  if(0.0 == paramMin && 1.0 == paramMax)
+                     fp.setDisplayType(FloatParam.DISPLAY_PERCENT);
+                  else
+                     fp.setDisplayType(FloatParam.DISPLAY_FLOAT);
+                  fp.setPrecision(5);
+                  paramStep = (paramMax - paramMin) / 500.0f;
+
+                  if(param.isAngleDeg())
+                  {
+                     fp.setEnableCyclic(true);
+                  }
+               }
+
+               fp.setStepCoarse(paramStep);
+               fp.setStepFine(paramStep * 0.1);
+               fp.setMinMaxValues(paramMin, paramMax);
+               fp.setResetValue(paramDef);
+               fp.setValue(paramVal);
+
+               fp.setAlignment(Layout.CENTERY);
+
+               p.addLayer(deref fp, Layout.RIGHT);
+               pa_floatparams.add(fp);
+
+               // CheckBox
+               if(b_all_params)
+               {
+                  CheckBox cb <= CheckBox.New(bHasParam, ""/*caption*/);
+                  cb.setEnableKbdFocusOnMouse(false);
+                  cb.setToolTipCaption("When checked, include param \""+paramName+"\" in "+(b_end?"END ":"")+"snapshot \""+getSnapshotName()+"\"");
+                  p.addLayer(deref cb, Layout.RIGHT);
+                  pa_checkboxes.add(cb);
+               }
+
+               // Slider
+               if(param.isEnum())
+               {
+                  ComboBox cm <= ComboBox.New();
+                  cm.setEditable(bHasParam);
+                  cm.setOptions(param.meta_enum_items);
+                  cm.setSelectedOption(paramVal);
+                  cm.setAlignment(Layout.CENTERY | Layout.EXPANDX);
+                  // cm.setLayoutWeightX(1.0);
+                  // // cm.setSizeGroup(sgx_slider);
+                  cm.setEnableProvideMouseEnterLeave(true);
+                  p.addLayer(deref cm, Layout.CENTER);
+                  pa_comboboxes.add(cm);
+                  pa_sliders.add(null);
+               }
+               else
+               {
+                  Slider sl <= Slider.New(paramMin, paramMax, paramVal, paramStep);
+                  sl.setEditable(bHasParam);
+                  sl.setEnableFlatHighContrast(true);
+                  sl.setLookAndFeel(LookAndFeel.LIGHT);
+                  sl.setLayerStyle(LookAndFeel.STYLE_BEVEL);
+                  sl.setEnableAdaptiveKnobSize(false);
+                  sl.setEnableProvideMouseEnterLeave(true);
+                  sl.setResetValue(paramDef);
+                  // sl.setLayoutWeightX(1.0);
+                  // // sl.setPreferredSizeX(400);
+                  sl.setMinimumSizeX(200);
+                  // // sl.setSizeGroup(sgx_slider);
+                  sl.setAlignment(Layout.CENTERY | Layout.EXPANDX);
+                  p.addLayer(deref sl, Layout.CENTER);
+                  pa_sliders.add(sl);
+                  pa_comboboxes.add(null);
+               }
+
+               Panel pLabel <= Panel.New();
+               pLabel.setSizeGroup(sgx_lb_name);
+               p.addLayer(deref pLabel, Layout.LEFT);
+
+               // Label (id caption)
+               Label lb <= Label.New();
+               lb.setCaption(param.id);
+               lb.setEnableCaptionDim(false);
+               lb.setTextPlacement(Layout.LEFT);
+               lb.setAlignment(Layout.BASELINEY);
+               // // log2 "lb.caption=\""+lb.getDisplayedText()+"\" lb.minSize="+lb.getMinimumSizeString();
+               pLabel.addLayer(deref lb, Layout.LEFT);
+
+               // Label (caption)
+               lb <= Label.New();
+               int idxLast = paramName.lastIndexOf(param.id);
+               lb.setFontByName("lbsmall2");
+               lb.setCaption(paramName.substring(0, idxLast));
+               lb.setTextPlacement(Layout.LEFT);
+               lb.setAlignment(Layout.BASELINEY);
+               // // log2 "lb.caption=\""+lb.getDisplayedText()+"\" lb.minSize="+lb.getMinimumSizeString();
+               pLabel.addLayer(deref lb, Layout.LEFT);
+
+               // Label (nr)
+               lb <= Label.New();
+               lb.setFontByName("lbsmall_bold");
+               lb.setEnableCaptionDim(false);
+               lb.setCaption(paramIdx.printf("%3d")+": ");
+               lb.setTextPlacement(Layout.RIGHT);
+               lb.setAlignment(Layout.BASELINEY);
+               pLabel.addLayer(deref lb, Layout.LEFT);
+
+               pn_params.addLayer(deref p, Layout.BOTTOM);
+
+               // Next param
+               visibleParamIdx++;
+            } // foreach param
+         }
+         else
+         {
+            logwarning "Too many visible params ("+numVisibleParams+" > "+MAX_VISIBLE_PARAMS+") object.id=\""+current_object.id+"\"";
+         }
+
+      } // if object
+   }
+
+   // <method.png>
+   protected method printParamValue(int _paramIdx, float _paramVal) {
+      RSParam param <= all_params.get(_paramIdx);
+      local String sValue = param.getDisplayString();
+      if(null != sValue)
+         Global.PrintFast((b_end?"END ":"")+"Param "+_paramIdx+"("+all_param_names.get(_paramIdx)+") is "+_paramVal+" (\""+sValue+"\")");
+      else
+         Global.PrintFast((b_end?"END ":"")+"Param "+_paramIdx+"("+all_param_names.get(_paramIdx)+") is "+_paramVal);
+   }
+
+   // <ui_handle.png>
+   protected method handleCheckBoxChanged(int _idx) {
+      CheckBox cb <= pa_checkboxes.get(_idx);
+      int paramIdx = widget_to_param_map[_idx];
+      RSParam param <= all_params.get(paramIdx);
+      String paramName <= all_param_names.get(paramIdx);
+      if(cb.isSelected())
+      {
+         // Add
+         current_snapshot.setParameterValue(paramName, Object(param.value));
+         loginfo "Add parameter value \""+paramName+"\" to "+(b_end?"END ":"")+"snapshot \""+getSnapshotName()+"\". #paramValues="+current_snapshot.getNumParameterValues();
+      }
+      else
+      {
+         // Remove
+         current_snapshot.deleteParameterValue(paramName);
+         loginfo "Remove parameter value \""+paramName+"\" from "+(b_end?"END ":"")+"snapshot \""+getSnapshotName()+"\". #paramValues="+current_snapshot.getNumParameterValues();
+      }
+      reshowSnapshot();
+   }
+
+   // <ui_handle.png>
+   protected method handleParamMouseOver(int _idx, boolean _bEnter) {
+      // log2 "handleParamMouseOver: idx="+_idx+" bEnter="+_bEnter;
+      int paramIdx = widget_to_param_map[_idx];
+      String sParamPathNameRel <= all_param_names.get(paramIdx);
+      float enumNorm = current_snapshot.getParameterEnumNorm(sParamPathNameRel);
+      RSParam param <= all_params.get(paramIdx);
+      // log2 "  param.enum_idx="+param.enum_idx+" enumNorm="+enumNorm;
+      if(_bEnter)
+      {
+         PageStart pgStart <= root_form.pg_start;
+         if(pgStart.isParamCurveVisible())
+         {
+            FxTimelineForm *fxTimelineForm <= pgStart.f_fxtimeline;
+            BezierEditState beState <= fxTimelineForm
+               .getBezierEditStateAndEnvForStartOrEndOrParamCurve(current_snapshot,
+                                                                  null/*retEnv*/
+                                                                  );
+            if(null != beState) // should not be null
+            {
+               if(enumNorm <= 0.001f)
+                  enumNorm = 0.0011f;  // (note) BezierEdit "lastT" range is 0.001..0.999
+               beState.ui_last_t = enumNorm;
+               UI.CompositeAll();
+            }
+         }
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handleSliderChanged(int _idx) {
+      FloatParam fp <= pa_floatparams.get(_idx);
+      Slider     sl <= pa_sliders.get(_idx);
+      float paramVal = sl.getValue();
+      fp.setValue(paramVal);
+      fp.redraw();
+      int paramIdx = widget_to_param_map[_idx];
+      RSParam param <= all_params.get(paramIdx);
+      String paramName <= all_param_names.get(paramIdx);
+      if(param.isInt())
+      {
+         current_snapshot.setParameterValue(paramName, #(int(paramVal)));
+         // // host.sendParameterInt(current_object_path_prefix+all_param_names.get(paramIdx), round(paramVal));
+         current_project.reprocessTimeline();
+      }
+      else
+      {
+         current_snapshot.setParameterValue(paramName, #(paramVal));
+         // // host.sendParameterFloat(current_object_path_prefix+all_param_names.get(paramIdx), paramVal);
+         current_project.reprocessTimeline();
+      }
+      printParamValue(paramIdx, paramVal);
+   }
+
+   // <ui_handle.png>
+   protected method handleComboBoxChanged(int _idx) {
+      FloatParam fp <= pa_floatparams.get(_idx);
+      ComboBox   cm <= pa_comboboxes.get(_idx);
+      int paramVal = cm.getSelectedOption();
+      fp.setValue(paramVal);
+      fp.redraw();
+      int paramIdx = widget_to_param_map[_idx];
+      RSParam param <= all_params.get(paramIdx);
+      String paramName <= all_param_names.get(paramIdx);
+      if(param.isInt())
+      {
+         current_snapshot.setParameterValue(paramName, #(int(paramVal)));
+         // // host.sendParameterInt(current_object_path_prefix+all_param_names.get(paramIdx), round(paramVal));
+         current_project.reprocessTimeline();
+      }
+      else
+      {
+         current_snapshot.setParameterValue(paramName, #(paramVal));
+         // // host.sendParameterFloat(current_object_path_prefix+all_param_names.get(paramIdx), paramVal);
+         current_project.reprocessTimeline();
+      }
+      printParamValue(paramIdx, paramVal);
+   }
+
+   // <ui_handle.png>
+   protected method handleFloatParamChanged(int _idx) {
+      FloatParam fp <= pa_floatparams.get(_idx);
+      Slider     sl <= pa_sliders.get(_idx);
+      ComboBox   cm <= pa_comboboxes.get(_idx);
+      float paramVal = fp.getValue();
+      if(null != sl)
+         sl.setValue(paramVal);
+      if(null != cm)
+         cm.setSelectedOption(paramVal);
+      int paramIdx = widget_to_param_map[_idx];
+      RSParam param <= all_params.get(paramIdx);
+      String paramName <= all_param_names.get(paramIdx);
+      if(param.isInt())
+      {
+         current_snapshot.setParameterValue(paramName, #(int(paramVal)));
+         // // host.sendParameterInt(current_object_path_prefix+all_param_names.get(paramIdx), round(paramVal));
+         current_project.reprocessTimeline();
+      }
+      else
+      {
+         current_snapshot.setParameterValue(paramName, #(paramVal));
+         // // host.sendParameterFloat(current_object_path_prefix+all_param_names.get(paramIdx), paramVal);
+         current_project.reprocessTimeline();
+      }
+      printParamValue(paramIdx, paramVal);
+   }
+
+   // <ui_show.png>
+   protected method showContextMenu(boolean _bFocusFirst) {
+
+      pm_context <= PopupMenu.New(this);
+      PopupMenuButton *pmb;
+      PopupMenu pm <= pm_context;
+
+      // Copy
+      StringArray aParamNames <= (b_all_params ? all_param_names : flt_param_names);
+      pmb <= pm.addDefaultButton("Copy "+aParamNames.numElements+" parameter"+Utils.GetPluralString(aParamNames.numElements)+" to clipboard",
+                                 "copy"
+                                 );
+      // pmb.setAccelerators("lctrl-c", "");
+      pmb.setActive(null != current_snapshot && null != current_object);
+
+      // Paste
+      pm.addSeparator();
+      int clipNum = Snapshot.GetNumClipboardParameters();
+      pmb <= pm.addDefaultButton("Paste "+clipNum+" parameter"+Utils.GetPluralString(clipNum)+" from clipboard",
+                                 "paste"
+                                 );
+      pmb.setActive(null != current_snapshot && null != current_object && clipNum > 0);
+      pmb.setToolTipCaption("Replaces values + enable-states of all object parameters\n\n (note) adds / removes parameters as required");
+
+      // Paste Replace Values
+      pm.addSeparator();
+      pmb <= pm.addDefaultButton("Paste / Replace parameter values from clipboard",
+                                 "paste_replace_values"
+                                 );
+      pmb.setActive(null != current_snapshot && null != current_object && clipNum > 0);
+      pmb.setToolTipCaption("Replaces values of parameters present in this snapshot\n\n (note) does not add new parameters");
+
+      // Paste Enable-States
+      pm.addSeparator();
+      pmb <= pm.addDefaultButton("Paste parameter-enable states from clipboard",
+                                 "paste_replace_enable_states"
+                                 );
+      pmb.setActive(null != current_snapshot && null != current_object && clipNum > 0);
+      pmb.setToolTipCaption("Replaces enable-states of parameters present in this snapshot\n\n (note) adds / remove parameters as required\n (note) does not replace existing parameter values");
+
+      pm.resizeToMinimum();
+      pm.showNearMouse(-10, -10);
+      if(_bFocusFirst)
+         pm.focusNextMenuItem();
+
+      loginfo "Show params menu";
+   }
+
+   // <ui_handle.png>
+   protected method handleCopy() {
+
+      if(null != current_snapshot && null != current_object)
+      {
+         StringArray aParamNames <= (b_all_params ? all_param_names : flt_param_names);
+
+         current_snapshot.copyParametersToClipboard(aParamNames);
+
+         int numTotal  = all_param_names.numElements;
+         int numCopied = aParamNames.numElements;
+
+         loginfo "Copy "+numCopied+"/"+numTotal+" param"+Utils.GetPluralString(numCopied);
+      }
+      else
+      {
+         logwarning "Copy: no snapshot selected";
+      }
+   }
+
+   // <ui_handle.png>
+   protected method handlePaste(boolean _bAdd, boolean _bAllowReplace, boolean _bAllowRemove) {
+      local Integer retNumAvail = 0;
+      local Integer retNumAdded = 0;
+      local Integer retNumRemoved = 0;
+      local Integer retNumReplaced = 0;
+
+      if(null != current_snapshot && null != current_object)
+      {
+         StringArray aParamNames <= (b_all_params ? all_param_names : flt_param_names);
+
+         current_snapshot.pasteParametersFromClipboard(_bAdd,
+                                                       _bAllowReplace,
+                                                       _bAllowRemove,
+                                                       retNumAvail,
+                                                       retNumAdded,
+                                                       retNumRemoved,
+                                                       retNumReplaced,
+                                                       aParamNames
+                                                       );
+      }
+      else
+      {
+         logwarning "Paste: no snapshot selected";
+      }
+
+      if(retNumReplaced > 0 || retNumAdded > 0  || retNumRemoved > 0)
+      {
+         reshowSnapshot();
+      }
+
+      loginfo "Paste "+retNumAvail+" clipboard item"+Utils.GetPluralString(retNumAvail)+" (replace "+retNumReplaced+", add "+retNumAdded+", remove "+retNumRemoved+")";
+   }
+
+   // <ui_mouse.png>
+   public virtual onMouseClick(MouseEvent _ev) : boolean {
+      if(_ev.isRightButton())
+      {
+         showContextMenu(false/*bFocusFirst*/);
+         return true;
+      }
+      return XMLForm::onMouseClick(_ev);
+   }
+
+   // <ui_consume.png>
+   public virtual consumeAction(Action _action) : boolean {
+      ActionProvider ap <= _action.getActionProvider();
+      String acName <= _action.getActionName();
+      int idx;
+
+      // Try checkbox
+      idx = pa_checkboxes.indexOfPointer(ap, 0);
+      if(-1 != idx)
+      {
+         handleCheckBoxChanged(idx);
+         return true;
+      }
+
+      // Try slider
+      idx = pa_sliders.indexOfPointer(ap, 0);
+      if(-1 != idx)
+      {
+         if(Slider.ACTION_MOUSE_ENTER == acName)
+            handleParamMouseOver(idx, true/*bEnter*/);
+         else if(Slider.ACTION_MOUSE_LEAVE == acName)
+            handleParamMouseOver(idx, false/*bEnter*/);
+         else
+            handleSliderChanged(idx);
+         return true;
+      }
+
+      // Try combobox
+      idx = pa_comboboxes.indexOfPointer(ap, 0);
+      if(-1 != idx)
+      {
+         if(ComboBox.ACTION_MOUSE_ENTER == acName)
+            handleParamMouseOver(idx, true/*bEnter*/);
+         else if(ComboBox.ACTION_MOUSE_LEAVE == acName)
+            handleParamMouseOver(idx, false/*bEnter*/);
+         else
+            handleComboBoxChanged(idx);
+         return true;
+      }
+
+      // Try floatparam / dial
+      idx = pa_floatparams.indexOfPointer(ap, 0);
+      if(-1 != idx)
+      {
+         handleFloatParamChanged(idx);
+         return true;
+      }
+
+      switch(@(ap))
+      {
+         case @(pm_context):
+            log1 "pm_context acName="+acName;
+            switch(acName)
+            {
+               case PopupMenu.ACTION_CANCEL:
+               case "":
+                  loginfo "Close params context menu.";
+                  refocusDefault();
+                  return true;
+
+               case "copy":
+                  handleCopy();
+                  refocusDefault();
+                  return true;
+
+               case "paste":
+                  handlePaste(true/*bAdd*/, true/*bAllowReplace*/, true/*bAllowRemove*/);
+                  refocusDefault();
+                  return true;
+
+               // case "paste_replace":
+               //    handlePaste(false/*bAdd*/, true/*bAllowReplace*/, true/*bAllowRemove*/);
+               //    refocusDefault();
+               //    return true;
+
+               case "paste_replace_values":
+                  handlePaste(false/*bAdd*/, true/*bAllowReplace*/, false/*bAllowRemove*/);
+                  refocusDefault();
+                  return true;
+
+               case "paste_replace_enable_states":
+                  handlePaste(true/*bAdd*/, false/*bAllowReplace*/, true/*bAllowRemove*/);
+                  refocusDefault();
+                  return true;
+            }
+            break;
+      }
+      return XMLForm::consumeAction(_action);
+   }
+
+}

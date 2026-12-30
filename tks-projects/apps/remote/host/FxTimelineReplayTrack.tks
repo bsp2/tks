@@ -1,0 +1,393 @@
+// ----
+// ---- file   : FxTimelineReplayTrack.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 10Aug2026
+// ---- changed: 11Aug2026, 12Aug2026, 13Aug2026, 14Aug2026, 27Sep2026, 03Dec2026
+// ----
+// ----
+// ----
+
+module MFxTimelineReplayTrack;
+
+use namespace ui;
+namespace remote;
+
+
+// <class.png>
+class FxTimelineReplayTrack {
+   FxTimeline *parent_fx_timeline;
+
+   int track_idx;
+
+   int fade_in_start_units;
+   int fade_in_end_units;
+
+   int fade_out_start_units;
+   int fade_out_end_units;
+
+   float fade_t_in;   // 0..1
+   float fade_t_out;  // 0..1
+
+
+   // <method_init.png>
+   public method init(FxTimeline _parent, int _trackIdx) {
+      parent_fx_timeline <= _parent;
+
+      track_idx = _trackIdx;
+
+      resetFadeInOut();
+   }
+
+   // <method_exit.png>
+   public method exit() {
+   }
+
+   // <method_init.png>
+   public method copyFrom(FxTimelineReplayTrack _o) {
+      // (todo) remove ?   (called when timeline is copied)
+   }
+
+   // <replay.png>
+   public method resetFadeInOut() {
+      fade_in_start_units = 0;
+      fade_in_end_units   = 0;
+
+      fade_out_start_units = 0;
+      fade_out_end_units   = 0;
+
+      fade_t_out = 0.0f;
+   }
+
+   // <replay.png>
+   public method reset() {
+      resetFadeInOut();
+   }
+
+   // <replay.png>
+   public method allNotesOff(local boolean _bRelease) {
+      resetFadeInOut();
+   }
+
+   // <replay.png>
+   public method resetAll(local Snapshot _snapshotOrNull) {
+      if(null != _snapshotOrNull)
+      {
+      }
+      else
+      {
+         resetFadeInOut();
+      }
+   }
+
+   // <replay.png>
+   public method calcFading(local int _playPos) : int {
+      // return: 0=no fading  1=fade in  2=fade out  3=fade in+out
+      local int ret = 0;
+      fade_t_out = 0.0f;
+      fade_t_in  = 1.0f;
+
+      // Fade In
+      if(fade_in_end_units > fade_in_start_units)
+      {
+         if(fade_in_start_units <= _playPos < fade_in_end_units)
+         {
+            fade_t_in = float(_playPos - fade_in_start_units) / (fade_in_end_units - fade_in_start_units);
+            ret |= 1;
+         }
+      }
+
+      // Fade Out
+      if(fade_out_end_units > fade_out_start_units)
+      {
+         if(fade_out_start_units <= _playPos < fade_out_end_units)
+         {
+            fade_t_out = float(_playPos - fade_out_start_units) / (fade_out_end_units - fade_out_start_units);
+            ret |= 2;
+         }
+      }
+
+      return ret;
+   }
+
+   // <replay.png>
+   public method process() {
+   }
+
+   // <replay.png>
+   public method startClip(local int _trackIdx,
+                           local FxTimelineModelTrack _track,
+                           local FxTimelineModelClip  _clip,
+                           local int   _numUnitsPerBeat,
+                           local float _numUnitsPerMS,
+                           local boolean _bDebug,
+                           local int     _playPos,
+                           local boolean _bCalcStartOffset,
+                           local int     _clipStartUnits,
+                           local int     _clipEndUnits,
+                           local int     _extraOffsetUnits
+                           ) : float {
+      local Snapshot snapshot <= _clip.getSnapshot();
+      if(null != snapshot)
+      {
+         local float offsetMS = (_clip.offset / _numUnitsPerMS);
+         if(_bCalcStartOffset)
+            offsetMS += (_playPos - _clipStartUnits + _extraOffsetUnits) / _numUnitsPerMS;  // after seek
+         if(_bDebug && offsetMS > 0)
+            log3 "FxTimeline:: start clip noteOn offsetMs="+offsetMS;
+         // sample_player.setInitialSampleOffsetMsByKey(last_voice_key, offsetMS);
+
+         // // Update initial performance controllers
+         // //  - baseline = sample clip perf.ctls
+         // //  - override by clip MW/BC/FC/EX perf.ctls
+         // //  - override by MIDI ctl that were received on same tick
+         // sample_player.updatePerfCtls(sample.initial_perf_ctl);  // (note) skip ctl if val is -1
+
+         // parent_sample_timeline.processCCs(_frInput, _devIdx, _midiCh, _trackIdx, false/*bAllowReset*/);
+
+         fade_in_start_units = _clipStartUnits;
+         fade_in_end_units   =
+            mathMini(_clipEndUnits, _clipStartUnits + _clip.fade_in_beats * _numUnitsPerBeat);
+
+         fade_out_start_units =
+            mathMaxi(_clipStartUnits, _clipEndUnits - _clip.fade_out_beats * _numUnitsPerBeat);
+         fade_out_end_units   = _clipEndUnits;
+
+         // (todo) remove ?
+         calcFading(_playPos);  // calc fade_t_in, fade_t_out
+
+         // done by updateClipFading() (e.g. selects correct initial spring settings)
+         // // snapshot.sendParameterValuesSpring();
+      }
+   }
+
+   // <replay.png>
+   protected method updateClip_NoFadeInOut(local FxTimelineModelClip  _clip,
+                                           local Snapshot             _snapshot,
+                                           local int                  _playPos
+                                           ) : float {
+      // play position is not within fade-in / fade-out region
+      local float tClip = float(_playPos - _clip.start) / (_clip.end - _clip.start);
+      // log2 "playPos="+_playPos+" clip.start="+_clip.start+" clip.end="+_clip.end+" => tClip="+tClip;
+
+      local float tEnd;
+      local float springSpd, springDcy;
+
+      local Snapshot *snapshotEnd;
+      if(_snapshot.b_enable_snapshot_end && null != _snapshot.snapshot_end)
+         snapshotEnd <= _snapshot.snapshot_end;
+
+      if(null != snapshotEnd && Snapshot.INTERPOL_NONE != snapshotEnd.interpolation_mode)
+      {
+         // Interpolate between start and end snapshots (outside of fade region)
+         // log2 "start-end  tEnd="+tEnd;
+         tEnd =
+            (Snapshot.CURVE_CLIP == snapshotEnd.curve_mode) ? tClip
+            : (Snapshot.CURVE_FADE_IN == snapshotEnd.curve_mode) ? 1.0f
+            : (Snapshot.CURVE_FADE_OUT == snapshotEnd.curve_mode) ? 0.0f
+            : (Snapshot.CURVE_FADE_INOUT == snapshotEnd.curve_mode) ? 1.0f
+            : 0.0f
+            ;
+         if(!snapshotEnd.b_curve_post)
+            tEnd = snapshotEnd.applyCurve(tEnd);
+         tEnd = snapshotEnd.applyInterpolationMode(tEnd);
+         if(snapshotEnd.b_curve_post)
+            tEnd = snapshotEnd.applyCurve(tEnd);
+
+         _snapshot.sendInterpolatedParameterValues(snapshotEnd,
+                                                   tEnd
+                                                   );
+      }
+      else
+      {
+         // No End Snapshot
+         //  (note) send parameter values (+spring settings) since startClip() does not do that anymore
+         _snapshot.sendParameterValuesSpring();
+      }
+   }
+
+   // <replay.png>
+   protected method updateClip_FadeIn(local FxTimelineModelClip  _clip,
+                                      local Snapshot             _snapshot,
+                                      local Snapshot             _snapshotPrevClip,
+                                      local int                  _playPos
+                                      ) : float {
+      // play position is within fade-in region
+      // 'snapshotPrevClip' must be != null && snapshot.interpolation_mode must be != NONE
+
+      local float tClip = float(_playPos - _clip.start) / (_clip.end - _clip.start);
+      // log2 "playPos="+_playPos+" clip.start="+_clip.start+" clip.end="+_clip.end+" => tClip="+tClip;
+
+      local float tEnd, tPrev;
+
+      local Snapshot *snapshotEnd;
+      if(_snapshot.b_enable_snapshot_end && null != _snapshot.snapshot_end)
+         snapshotEnd <= _snapshot.snapshot_end;
+
+      tPrev =
+         (Snapshot.CURVE_CLIP == _snapshot.curve_mode) ? tClip
+         : (Snapshot.CURVE_FADE_IN  == _snapshot.curve_mode) ? fade_t_in
+         : (Snapshot.CURVE_FADE_OUT == _snapshot.curve_mode) ? -1.0f
+         : (Snapshot.CURVE_FADE_INOUT  == _snapshot.curve_mode) ? fade_t_in
+         : -1.0f
+         ;
+      if(tPrev >= 0.0f)
+      {
+         if(!_snapshot.b_curve_post)
+            tPrev = _snapshot.applyCurve(tPrev);
+         tPrev = _snapshot.applyInterpolationMode(tPrev);
+         if(_snapshot.b_curve_post)
+            tPrev = _snapshot.applyCurve(tPrev);
+      }
+      else
+      {
+         tPrev = _snapshot.applyInterpolationMode(fade_t_in);
+      }
+      tPrev = 1.0f - tPrev;  // => 0=this clip (fully faded in), 1=previous clip
+      // log2 "fade curve_mode="+_snapshot.curve_mode+" tPrev="+tPrev+" tClip="+tClip+" fade_t_in="+fade_t_in;
+
+      // if(null != snapshotEnd)
+      // log2 "tFadeIn="+tFadeIn+" tEnd="+tEnd+" snapshotPrevClip="+#(_snapshotPrevClip)+" snapshot.interpolation_mode="+_snapshot.interpolation_mode;
+
+      if(null != snapshotEnd && Snapshot.INTERPOL_NONE != snapshotEnd.interpolation_mode)
+      {
+         // Have 'end' snapshot, Interpolate between start-end and next-clip snapshots
+         tEnd =
+            (Snapshot.CURVE_CLIP == snapshotEnd.curve_mode) ? tClip
+            : (Snapshot.CURVE_FADE_IN  == snapshotEnd.curve_mode) ? fade_t_in
+            : (Snapshot.CURVE_FADE_OUT == snapshotEnd.curve_mode) ? 0.0f
+            : (Snapshot.CURVE_FADE_INOUT == snapshotEnd.curve_mode) ? fade_t_in
+            : 0.0f
+            ;
+         if(!snapshotEnd.b_curve_post)
+            tEnd = snapshotEnd.applyCurve(tEnd);
+         tEnd = snapshotEnd.applyInterpolationMode(tEnd);
+         if(snapshotEnd.b_curve_post)
+            tEnd = snapshotEnd.applyCurve(tEnd);
+
+         _snapshot.sendInterpolatedParameterValuesStartEndNext(snapshotEnd,
+                                                               _snapshotPrevClip,
+                                                               tEnd,
+                                                               tPrev
+                                                               );
+      }
+      else
+      {
+         // No 'end' snapshot, Interpolate between start and prev-clip snapshots (within fade region)
+         _snapshot.sendInterpolatedParameterValues(_snapshotPrevClip,
+                                                   tPrev
+                                                   );
+      }
+   }
+
+   // <replay.png>
+   protected method updateClip_FadeOut(local FxTimelineModelClip  _clip,
+                                       local Snapshot             _snapshot,
+                                       local Snapshot             _snapshotNextClip,
+                                       local int                  _playPos
+                                       ) : float {
+      // play position is within fade-out region
+      // 'snapshotNextClip' must be != null && snapshot.interpolation_mode must be != NONE
+
+      local float tClip = float(_playPos - _clip.start) / (_clip.end - _clip.start);
+      // log2 "playPos="+_playPos+" clip.start="+_clip.start+" clip.end="+_clip.end+" => tClip="+tClip;
+
+      local float tEnd, tNext;
+
+      local Snapshot *snapshotEnd;
+      if(_snapshot.b_enable_snapshot_end && null != _snapshot.snapshot_end)
+         snapshotEnd <= _snapshot.snapshot_end;
+
+      tNext =
+         (Snapshot.CURVE_CLIP == _snapshot.curve_mode) ? tClip
+         : (Snapshot.CURVE_FADE_IN  == _snapshot.curve_mode) ? -1.0f
+         : (Snapshot.CURVE_FADE_OUT == _snapshot.curve_mode) ? fade_t_out
+         : (Snapshot.CURVE_FADE_INOUT == _snapshot.curve_mode) ? fade_t_out
+         : -1.0f
+         ;
+      if(tNext >= 0.0f)
+      {
+         if(!_snapshot.b_curve_post)
+            tNext = _snapshot.applyCurve(tNext);
+         tNext = _snapshot.applyInterpolationMode(tNext);
+         if(_snapshot.b_curve_post)
+            tNext = _snapshot.applyCurve(tNext);
+      }
+      else
+      {
+         tNext = _snapshot.applyInterpolationMode(fade_t_out);
+      }
+
+      // if(null != snapshotEnd)
+      // log2 "tFadeOut="+tFadeOut+" tEnd="+tEnd+" fadeType="+fadeType+" snapshotNextClip="+#(_snapshotNextClip)+" snapshot.interpolation_mode="+_snapshot.interpolation_mode;
+
+      if(null != snapshotEnd && Snapshot.INTERPOL_NONE != snapshotEnd.interpolation_mode)
+      {
+         // Have End Snapshot, Interpolate between start-end and next-clip snapshots
+         tEnd =
+            (Snapshot.CURVE_CLIP == snapshotEnd.curve_mode) ? tClip
+            : (Snapshot.CURVE_FADE_IN  == snapshotEnd.curve_mode) ? 1.0f
+            : (Snapshot.CURVE_FADE_OUT == snapshotEnd.curve_mode) ? fade_t_out
+            : (Snapshot.CURVE_FADE_INOUT == snapshotEnd.curve_mode) ? fade_t_out
+            : 0.0f
+            ;
+         if(!snapshotEnd.b_curve_post)
+            tEnd = snapshotEnd.applyCurve(tEnd);
+         tEnd = snapshotEnd.applyInterpolationMode(tEnd);
+         if(snapshotEnd.b_curve_post)
+            tEnd = snapshotEnd.applyCurve(tEnd);
+
+         _snapshot.sendInterpolatedParameterValuesStartEndNext(snapshotEnd,
+                                                               _snapshotNextClip,
+                                                               tEnd,
+                                                               tNext
+                                                               );
+      }
+      else
+      {
+         // No End Snapshot, Interpolate between start and next-clip snapshots (within fade region)
+         _snapshot.sendInterpolatedParameterValues(_snapshotNextClip,
+                                                   tNext
+                                                   );
+      }
+   }
+
+   // <replay.png>
+   public method updateClipFading(local FxTimelineModelClip  _clip,
+                                  local Snapshot             _snapshot,
+                                  local Snapshot             _snapshotPrevClip,
+                                  local Snapshot             _snapshotNextClip,
+                                  local int                  _playPos
+                                  ) : float {
+
+      if(null != _snapshot)
+      {
+         // 0=no fading  1=fade in  2=fade out  3=fade in+out
+         local int fadeType = calcFading(_playPos);  // calc fade_t_in, fade_t_out
+
+         if( 1 == fadeType && null != _snapshotPrevClip && Snapshot.INTERPOL_NONE != _snapshot.interpolation_mode )
+         {
+            updateClip_FadeIn(_clip, _snapshot, _snapshotPrevClip, _playPos);
+         }
+         else if( 2 == fadeType && null != _snapshotNextClip && Snapshot.INTERPOL_NONE != _snapshot.interpolation_mode )
+         {
+            updateClip_FadeOut(_clip, _snapshot, _snapshotNextClip, _playPos);
+         }
+         else
+         {
+            updateClip_NoFadeInOut(_clip, _snapshot, _playPos);
+         }
+      }
+   }
+
+   // <replay.png>
+   public method stopClip(local FxTimelineModelClip _clip) {
+      // log2 "stop clip b_release="+_clip.b_release;
+   }
+
+}

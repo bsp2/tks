@@ -1,0 +1,1703 @@
+// ----
+// ---- file   : Snapshot.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 10Aug2026
+// ---- changed: 11Aug2026, 12Aug2026, 13Aug2026, 15Aug2026, 16Aug2026, 20Aug2026, 21Aug2026
+// ----          22Aug2026, 24Aug2026, 28Aug2026, 30Aug2026, 31Aug2026, 04Sep2026, 06Sep2026
+// ----          27Sep2026, 03Dec2026
+// ----
+// ----
+// ----
+
+module MSnapshot;
+
+use namespace ui;
+use namespace remote;
+
+
+// <class.png>
+class Snapshot {
+   define int MAX_VALUES = 1024;
+
+   define int INTERPOL_NONE         = 0;
+   define int INTERPOL_STEP         = 1;  // arg: threshold 0..1
+   define int INTERPOL_LINEAR       = 2;  // arg: -1..1 => t/8 .. t .. t*8
+   define int INTERPOL_SMOOTHSTEP   = 3;  // arg: ^^
+   define int INTERPOL_SMOOTHSTEP_2 = 4;  // arg: ^^
+   define int INTERPOL_SMOOTHSTEP_3 = 5;  // arg: ^^
+   define int INTERPOL_SMOOTHSTEP_4 = 6;  // arg: ^^
+   define int INTERPOL_SMOOTHSTEP_5 = 7;  // arg: ^^
+   define int INTERPOL_SINE         = 8;  // arg: ^^
+   define int INTERPOL_LOGLINEXP    = 9;  // arg: -1..1 => 'c' -8..8
+
+   static StringArray interpol_short_names = [
+      "-",    // INTERPOL_NONE
+      "stp",  // INTERPOL_STEP
+      "lin",  // INTERPOL_LINEAR
+      "sst",  // INTERPOL_SMOOTHSTEP
+      "ss2",  // INTERPOL_SMOOTHSTEP_2
+      "ss3",  // INTERPOL_SMOOTHSTEP_3
+      "ss4",  // INTERPOL_SMOOTHSTEP_4
+      "ss5",  // INTERPOL_SMOOTHSTEP_5
+      "sin",  // INTERPOL_SINE
+      "lle",  // INTERPOL_LOGLINEXP
+                                              ];
+
+   static StringArray interpol_long_names = [
+      "-",                // INTERPOL_NONE
+      "Step",             // INTERPOL_STEP
+      "Linear",           // INTERPOL_LINEAR
+      "Smoothstep"  ,     // INTERPOL_SMOOTHSTEP
+      "Smoothstep 2",     // INTERPOL_SMOOTHSTEP_2
+      "Smoothstep 3",     // INTERPOL_SMOOTHSTEP_3
+      "Smoothstep 4",     // INTERPOL_SMOOTHSTEP_4
+      "Smoothstep 5",     // INTERPOL_SMOOTHSTEP_5
+      "Sine",             // INTERPOL_SINE
+      "Log / Lin / Exp",  // INTERPOL_LOGLINEXP
+                                              ];
+
+   define int CURVE_NONE        = 0;
+   define int CURVE_CLIP        = 1;
+   define int CURVE_FADE_IN     = 2;
+   define int CURVE_FADE_OUT    = 3;
+   define int CURVE_FADE_INOUT  = 4;
+   // define int CURVE_CLIP_FADE_IN_OUT_REV = 0;
+
+   static StringArray curve_short_names = [
+      "-",
+      "clp",
+      "fdi",
+      "fdo",
+      "fdio",
+      // "fdior",
+                                           ];
+
+   static StringArray curve_long_names = [
+      "-",
+      "Clip",
+      "Fade In",
+      "Fade Out",
+      "Fade In + Out",
+      // "Fade In + Out Rev",
+                                             ];
+
+   define int SPRING_NONE     =  0;
+   define int SPRING_EASE_1   =  1;
+   define int SPRING_EASE_2   =  2;
+   define int SPRING_EASE_3   =  3;
+   define int SPRING_EASE_4   =  4;
+   define int SPRING_BOUNCE_1 =  5;
+   define int SPRING_BOUNCE_2 =  6;
+   define int SPRING_BOUNCE_3 =  7;
+   define int SPRING_BOUNCE_4 =  8;
+   define int SPRING_WOBBLE_1 =  9;
+   define int SPRING_WOBBLE_2 = 10;
+   define int SPRING_WOBBLE_3 = 11;
+   define int SPRING_WOBBLE_4 = 12;
+
+   static FloatArray spring_preset_values = [
+      0, 0,   // -
+      (601/10000.0), 0.44,   // e1
+      (141/10000.0), 0.77,   // e2
+      ( 58/10000.0), 0.86,   // e3
+      ( 66/10000.0), 0.82,   // e4
+      (249/10000.0), 0.87,   // b1
+      (272/10000.0), 0.9,    // b2
+      (200/10000.0), 0.95,   // b3
+      (102/10000.0), 0.9,    // b4
+      (207/10000.0), 0.92,   // w1
+      (330/10000.0), 0.94,   // w2
+      (448/10000.0), 0.82,   // w3
+      (200/10000.0), 0.95,   // w4
+                                             ];
+
+   static StringArray spring_preset_names = [
+      "-",    // SPRING_NONE
+      "e1",   // SPRING_EASE_1
+      "e2",   // SPRING_EASE_2
+      "e3",   // SPRING_EASE_3
+      "e4",   // SPRING_EASE_4
+      "b1",   // SPRING_BOUNCE_1
+      "b2",   // SPRING_BOUNCE_2
+      "b3",   // SPRING_BOUNCE_3
+      "b4",   // SPRING_BOUNCE_4
+      "w1",   // SPRING_WOBBLE_1
+      "w2",   // SPRING_WOBBLE_2
+      "w3",   // SPRING_WOBBLE_3
+      "w4",   // SPRING_WOBBLE_4
+                                             ];
+
+   String          unique_name;
+   boolean         b_persistent;  // when created via snapshots table
+   boolean         b_enable_snapshot_end;
+   Snapshot       *snapshot_end;  // or null
+   Snapshot       *snapshot_start;  // ref to start if this is an 'end' snapshot
+   boolean         b_end;  // 1=is end snapshot (don't allow another snapshot_end)
+   int             max_offset_units;
+   String          object_path;
+   HashTable       ht_values;       // index is (object-relative) param path
+   HashTable       ht_param_cache;  // RSParam refs (indexed by param path)
+   HashTable       ht_param_enum_norm;  // maps pathNameRel to normalized parameter idx (within object_path)
+
+   // snapshot_start: interpolation to next clip start
+   //   snapshot_end: interpolation between start and end snapshots
+   int   interpolation_mode;
+
+   // threshold or exponent (mode dependent) (range is -1..1)
+   float interpolation_arg;
+
+   int             curve_mode;    // see CURVE_xxx
+   boolean         b_curve_post;  // 1=apply curve after interpolation func, 0=before interpolation [default]
+   BezierEditState env_state;
+   Envelope        env;
+   boolean         b_enable_param_curve;
+   BezierEditState param_env_state;
+   Envelope        param_env;
+
+   // (note) if 'this' is 'snapshot_start', interpolation_mode applies to fade_out window (lerp to next clip)
+   // (note) if 'this' is 'snapshot_end', interpolation_mode lerps between snapshot_start and snapshot_end
+   //         (and then lerps to next clip, if snapshot_start.interpolation_mode is != INTERPOL_NONE)
+
+   // (note) reference is 60fps
+   float spring_spd;
+   float spring_dcy;
+   int cached_spring_preset_idx;  // see tryFindSpringPresetBySpdAndDcy()
+
+   // (note) initially -1 when export starts
+   int tmp_export_snapshot_idx;
+   int tmp_export_snapshot_end_idx;
+   int tmp_export_interpolation_idx;
+   int tmp_export_curve_idx;
+   int tmp_export_param_curve_idx;
+   int tmp_export_num_float_params;
+   int tmp_export_num_int_params;
+
+   protected static StringArray clipboard_param_names;   // absolute object pathnames
+   protected static Value *[]   clipboard_param_values;  // RSParam::value object copies
+   protected static IntArray    clipboard_param_enables;
+
+
+   // <method.png>
+   public method init() {
+
+      b_enable_snapshot_end = false;
+      snapshot_end <= null;
+      b_end = false;
+
+      max_offset_units = 65536;
+
+      ht_values.alloc(MAX_VALUES);
+      ht_param_cache.alloc(MAX_VALUES);
+      ht_param_enum_norm.alloc(MAX_VALUES);
+
+      env_state       = FxTimelineForm.default_env_state;
+      param_env_state = FxTimelineForm.default_param_env_state;
+
+      interpolation_mode = INTERPOL_SINE;
+      interpolation_arg  = 0.0f;
+
+      curve_mode   = CURVE_NONE;
+      b_curve_post = false;
+
+      cached_spring_preset_idx = SPRING_NONE;
+      spring_spd    = 0.0f;
+      spring_dcy    = 0.0f;
+   }
+
+   // <method.png>
+   public method exit() {
+   }
+
+   // <method.png>
+   public method copyFrom(local Snapshot _o) {
+      // (note) don't copy unique_name
+      b_persistent             = _o.b_persistent;
+      max_offset_units         = _o.max_offset_units;
+      object_path              = _o.object_path;
+      ht_values                = _o.ht_values;
+      interpolation_mode       = _o.interpolation_mode;
+      interpolation_arg        = _o.interpolation_arg;
+      curve_mode               = _o.curve_mode;
+      b_curve_post             = _o.b_curve_post;
+      env_state                = _o.env_state;
+      env                      = _o.env;
+      b_enable_param_curve     = _o.b_enable_param_curve;
+      param_env_state          = _o.param_env_state;
+      param_env                = _o.param_env;
+      cached_spring_preset_idx = _o.cached_spring_preset_idx;
+      spring_spd               = _o.spring_spd;
+      spring_dcy               = _o.spring_dcy;
+
+      if(!_o.b_end && !b_end)
+      {
+         b_enable_snapshot_end = _o.b_enable_snapshot_end;
+         if(null != _o.snapshot_end)
+         {
+            lazyCreateSnapshotEnd();
+            snapshot_end.copyFrom(_o.snapshot_end);
+         }
+      }
+   }
+
+   // <method_get.png>
+   public method hasParameterValue(String _paramPath) : boolean {
+      return ht_values.exists(_paramPath);
+   }
+
+   // <method_delete.png>
+   public method deleteParameterValue(String _paramPath) {
+      if(ht_values.exists(_paramPath))
+         ht_values.delete(_paramPath);
+   }
+
+   // <method_set.png>
+   public method setParameterValue(String _paramPath, Value _v) {
+      // log2 "setParameterValue: v="+#(_v);
+      ht_values[_paramPath] = Object(_v);  // store a copy of 'v'
+      // log2 "setParameterValue: v="+#(_v)+" getParameterValue=>"+#(getParameterValue(_paramPath));
+   }
+
+   // <method_set.png>
+   public method getParameterValue(String _paramPath) : Value {
+      // log2 "getParameterValue("+_paramPath+") ht_values.num="+ht_values.numElements+" max="+ht_values.maxElements;
+      // log2 "ht_values="+ht_values.getReparsableString();
+      // log2 "  cur_val="+#(ht_values.get(_paramPath));
+      if(ht_values.exists(_paramPath))
+         return ht_values[_paramPath];
+      return null;
+   }
+
+   // <method_get.png>
+   public method getParameterEnumNorm(String _paramPath) : float {
+      return ht_param_enum_norm.get(_paramPath);
+   }
+
+   // <method_get.png>
+   public method getTotalNumParameters() : int {
+      RSObject object <= rsd.findObjectByPath(object_path);
+      if(null != object)
+      {
+         local StringArray aParamNames; object.findParameterNamesArray("", aParamNames);
+         return aParamNames.numElements;
+      }
+      return 0;
+   }
+
+   // <method_get.png>
+   public method getNumParameterValues() : int {
+      // String *sKey;
+      // log2 "getNumParameterValues: ht_values.numElements="+ht_values.numElements;
+      // foreach sKey in ht_values
+      //    log2 "getNumParameterValues: sKey=\""+sKey+"\"";
+      return ht_values.numElements;
+   }
+
+   // <method_get.png>
+   public method getParamByRelativePathName(String _sParamPathNameRel) : RSParam {
+      RSParam param <= null;
+      if(!ht_param_cache.exists(_sParamPathNameRel))
+      {
+         param <= rsd.findParamByPath(object_path+"."+_sParamPathNameRel);
+         ht_param_cache[_sParamPathNameRel] = param;
+      }
+      else
+      {
+         param <= ht_param_cache[_sParamPathNameRel];
+      }
+      return param;
+   }
+
+
+   // <method.png>
+   public method markParamsAsModified() {
+      current_project.markAsModified();
+      // b_autoload = false;  // prevent auto-unload
+   }
+
+   // <method.png>
+   public method assignUniqueName(String _name) {
+      String newName = Utils.ConvertToFileName(_name);
+
+      int idxNameNr = 0;
+      int idxSpc = newName.lastIndexOf(" ");
+      int idxUsc = newName.lastIndexOf("_");
+      int idxCom = newName.lastIndexOf(",");
+      int idxDsh = newName.lastIndexOf("-");
+      idxNameNr = mathMaxi(idxSpc, idxUsc);
+      idxNameNr = mathMaxi(idxNameNr, idxCom);
+      idxNameNr = mathMaxi(idxNameNr, idxDsh);
+      int curNameNr = -1;
+      if(-1 != idxNameNr)
+      {
+         idxNameNr++;
+         local String sNameNr <= newName.substring(idxNameNr, 9999);
+         if!(sNameNr <= "0")
+         {
+            if(sNameNr.checkFloatConversion())  // (todo) checkIntConversion()
+            {
+               curNameNr = sNameNr;
+
+               if(curNameNr > 9)
+               {
+                  // don't enum "SD 808" to "SD 809" if "SD 807" does not exist :-)
+                  String tmpName = newName.substring(0, idxNameNr) + String(curNameNr - 1);
+                  if(null == current_project.findSnapshotByUniqueName(tmpName))
+                     curNameNr = -1;
+               }
+            }
+         }
+      }
+
+      // log2 "assignUniqueName: curNameNr="+curNameNr;
+
+      Snapshot *otherSmp;
+      otherSmp <= current_project.findSnapshotByUniqueName(newName);
+      int lastSeenNameNr = curNameNr;
+      if((null != otherSmp) && (@(otherSmp) != @(this)))
+      {
+         int iter = 2;
+         for(;;)
+         {
+            if(-1 != curNameNr)
+            {
+               // Enum style, e.g. "my_clip_1"=>"my_clip_2", "808 sd 1"=>"808 sd 2"
+               curNameNr++;
+               newName = newName.substring(0, idxNameNr) + String(curNameNr);
+
+               otherSmp <= current_project.findSnapshotByUniqueName(newName);
+               // log2 "assignUniqueName: 1 newName=\""+newName+"\" => otherSmp="+#(otherSmp);
+               if(null != otherSmp)
+                  lastSeenNameNr = curNameNr;
+               else if(curNameNr > 1000) // find highest namenr so clip_4 is created even though clip_2 may have been renamed (but clip_3 exists)
+               {
+                  newName = newName.substring(0, idxNameNr) + String(lastSeenNameNr + 1);
+                  break;
+               }
+            }
+            else
+            {
+               // Fallback, e.g. "my_snapshot"=>"my_snapshot_2", "sd 808"=>"sd 808_2"
+               newName = _name + "_" + iter;
+
+               otherSmp <= current_project.findSnapshotByUniqueName(newName);
+               // log2 "assignUniqueName: 2 newName=\""+newName+"\" => otherSmp="+#(otherSmp);
+               if((null == otherSmp) || (@(otherSmp) == @(this)))
+                  break;
+            }
+
+            iter++;
+         }
+      }
+
+      unique_name = newName;
+
+      log1 "Snapshot::assignUniqueName: _name=\""+_name+"\" => newName=\""+unique_name+"\"";
+   }
+
+   // <method.png>
+   public method assignDefaultName() {
+      assignUniqueName(Utils.GetCurrentDateTimeStringNumeric());
+   }
+
+   // <method_get.png>
+   public method getMaxOffsetUnits() : int {
+      return max_offset_units;
+   }
+
+   // <method.png>
+   protected method buildEnumNorm() {
+      local StringArray aParamNames;
+      RSObject object <= rsd.findObjectByPath(object_path);
+      if(null != object)
+      {
+         object.findParameterNamesArray("", aParamNames);
+         String *sParamPathNameRel;
+         float numParams = aParamNames.numElements;
+         // log3 "Snapshot::buildEnumNorm: unique_name=\""+unique_name+"\" object_path=\""+object_path+"\" numParams="+int(numParams);
+         int paramIdx = 0;
+         foreach sParamPathNameRel in aParamNames
+         {
+            ht_param_enum_norm[sParamPathNameRel] = paramIdx++ / numParams;
+         }
+      }
+   }
+
+   // <method_set.png>
+   public method setObjectPath(String _path) {
+      object_path = _path;
+
+      buildEnumNorm();
+   }
+
+   // <method_set.png>
+   public method getObjectPath() : String {
+      return object_path;
+   }
+
+   // <method.png>
+   protected method lazyCreateSnapshotEnd() {
+      if(null == snapshot_end)
+      {
+         snapshot_end <= new Snapshot;
+         snapshot_end.init();
+         snapshot_end.b_end = true;
+         snapshot_end.snapshot_start <= this;
+      }
+   }
+
+   // <method.png>
+   public method getSnapshotEnd() : Snapshot {
+      return snapshot_end;
+   }
+
+   // <method.png>
+   public method getOrCreateSnapshotEnd() : Snapshot {
+      if(null == snapshot_end)
+      {
+         lazyCreateSnapshotEnd();
+         snapshot_end.copyFrom(this);
+      }
+      return snapshot_end;
+   }
+
+   // <method_set.png>
+   public method setEnableSnapshotEnd(boolean _bEnable) {
+      b_enable_snapshot_end = _bEnable;
+   }
+
+   // <method_set.png>
+   public method getEnableSnapshotEnd() : boolean {
+      return b_enable_snapshot_end;
+   }
+
+   // <method_set.png>
+   public method setEnableParamCurve(boolean _bEnable) {
+      b_enable_param_curve = _bEnable;
+   }
+
+   // <method_set.png>
+   public method getEnableParamCurve() : boolean {
+      return b_enable_param_curve;
+   }
+
+   // <method_set.png>
+   public method setInterpolationMode(int _mode) {
+      interpolation_mode = _mode;
+   }
+
+   // <method_get.png>
+   public method getInterpolationMode() : int {
+      return interpolation_mode;
+   }
+
+   // <method_set.png>
+   public method setInterpolationArg(float _arg) {
+      interpolation_arg = _arg;
+   }
+
+   // <method_get.png>
+   public method getInterpolationArg() : float {
+      return interpolation_arg;
+   }
+
+   // <method_set.png>
+   public method setCurveMode(int _mode) {
+      curve_mode = _mode;
+   }
+
+   // <method_get.png>
+   public method getCurveMode() : int {
+      return curve_mode;
+   }
+
+   // <method_set.png>
+   public method setEnableCurvePost(boolean _bEnable) {
+      b_curve_post = _bEnable;
+   }
+
+   // <method_get.png>
+   public method getEnableCurvePost() : boolean {
+      return b_curve_post;
+   }
+
+   // <method.png>
+   public method updateSpringPreset() {
+      if(0 <= cached_spring_preset_idx < (spring_preset_values.numElements/2))
+      {
+         spring_preset_values[cached_spring_preset_idx*2+0] = spring_spd;
+         spring_preset_values[cached_spring_preset_idx*2+1] = spring_dcy;
+
+         int presetIdx = 0;
+         loop(spring_preset_values.numElements/2)
+         {
+            trace "   "+spring_preset_values.get(presetIdx*2+0)+", "+spring_preset_values.get(presetIdx*2+1)+",   // "+spring_preset_names.get(presetIdx);
+            presetIdx++;
+         }
+      }
+   }
+
+   // <method_set.png>
+   public method selectSpringPreset(int _preset) {
+      cached_spring_preset_idx = _preset;
+      spring_spd = spring_preset_values.get(_preset*2+0);
+      spring_dcy = spring_preset_values.get(_preset*2+1);
+   }
+
+   // <method_find.png>
+   public method tryFindSpringPresetBySpdAndDcy() : int {
+      int iSpd = spring_spd * 10000;
+      int iDcy = spring_dcy * 10000;
+      int presetIdx = 0;
+      loop(spring_preset_values.numElements/2)
+      {
+         int iPresetSpd = spring_preset_values.get(presetIdx*2+0) * 10000;
+         int iPresetDcy = spring_preset_values.get(presetIdx*2+1) * 10000;
+         if(iPresetSpd == iSpd && iPresetDcy == iDcy)
+         {
+            cached_spring_preset_idx = presetIdx;
+            return presetIdx;
+         }
+         presetIdx++;
+      }
+      cached_spring_preset_idx = SPRING_NONE;
+      return -1;
+   }
+
+   // <method_get.png>
+   public method getSpringPreset() : int {
+      return cached_spring_preset_idx;
+   }
+
+   // <method_set.png>
+   public method setSpringSpeed(float _spd) {
+      spring_spd = _spd;
+   }
+
+   // <method_get.png>
+   public method getSpringSpeed() : float {
+      return spring_spd;
+   }
+
+   // <method_set.png>
+   public method setSpringDecay(float _dcy) {
+      spring_dcy = _dcy;
+   }
+
+   // <method_get.png>
+   public method getSpringDecay() : float {
+      return spring_dcy;
+   }
+
+   // <method.png>
+   public method deleteSnapshotEnd() {
+      if(null != snapshot_end)
+         snapshot_end <= null;
+   }
+
+   // <save.png>
+   public method saveState(Stream ofs) {
+
+      // version
+      ofs.i16 = 9;
+
+      // unique_name
+      Utils.WriteString(ofs, unique_name);
+
+      // persistent
+      ofs.i8 = b_persistent;
+
+      // duration / max_offset_units
+      ofs.i32 = max_offset_units;
+
+      // object path (v2+)
+      Utils.WriteString(ofs, object_path);
+
+      // values (v3+)
+      ofs.serialize(ht_values, false/*bRTTI*/);
+
+      // envelope (v4+)
+      ofs << env_state;
+
+      // param envelope (v8+)
+      ofs << param_env_state;
+
+      // b_enable_param_curve (v8+)
+      ofs.i8 = b_enable_param_curve;
+
+      // interpolation_mode (v5+)
+      ofs.i8 = interpolation_mode;
+
+      // interpolation_arg (v5+)
+      ofs.f32 = interpolation_arg;
+
+      // curve_mode (v5+)
+      ofs.i8 = curve_mode;
+
+      // b_curve_post (v7+)
+      ofs.i8 = b_curve_post;
+
+      // spring preset (v6+)
+      ofs.i8 = cached_spring_preset_idx;
+
+      // spring speed (v6+)
+      ofs.f32 = spring_spd;
+
+      // spring decay (v6+)
+      ofs.f32 = spring_dcy;
+
+      // b_enable_snapshot_end (v5+)
+      ofs.i8 = b_enable_snapshot_end;
+
+      // snapshot_end (v5+)
+      if(null != snapshot_end)
+      {
+         ofs.i8 = true;
+         snapshot_end.saveState(ofs);
+      }
+      else
+      {
+         ofs.i8 = false;
+      }
+   }
+
+   // <load.png>
+   public method loadState(Stream ifs) : boolean {
+      local short ver = ifs.i16;
+      if(ver >= 1)
+      {
+         // unique_name
+         // log2 "Snapshot: ver="+ver+" read unique_name at ifs.offset="+ifs.offset;
+         Utils.ReadString(ifs, unique_name);
+
+         // persistent
+         b_persistent = ifs.b8;
+
+         // duration / max_offset_units
+         max_offset_units = ifs.i32;
+
+         if(ver >= 2)
+         {
+            // object path
+            Utils.ReadString(ifs, object_path);
+            setObjectPath(object_path);  // build ht_param_enum_norm
+         }
+
+         // log2 "read ver="+ver+" unique_name=\""+unique_name+"\" object_path=\""+object_path+"\"";
+
+         if(ver >= 3)
+         {
+            // values (v3+)
+            // log2 "deserialize ht_values at ifs.offset="+ifs.offset;
+            if(1)
+            {
+               // keep max_entries (workaround for older versions with max_entries < MAX_VALUES)
+               local HashTable ht;
+               ifs.deserialize(ht, false/*bRTTI*/);
+               ht_values = ht;
+            }
+            else
+            {
+               ifs.deserialize(ht_values, false/*bRTTI*/);
+            }
+            // log2 "END deserialize ht_values at ifs.offset="+ifs.offset;
+         }
+
+         if(ver >= 4)
+         {
+            // envelope (v4+)
+            env_state << ifs;
+
+            if(ver >= 8)
+            {
+               // param envelope (v8+)
+               param_env_state << ifs;
+
+               // b_enable_param_curve (v8+)
+               b_enable_param_curve = ifs.b8;
+            }
+
+            PageStart pgStart <= root_form.pg_start;
+            FxTimelineForm timelineForm <= pgStart.f_fxtimeline;
+            timelineForm.calcBezierEnvelope(env_state, env);
+            timelineForm.calcBezierEnvelope(param_env_state, param_env);
+         }
+
+         if(ver >= 5)
+         {
+            // interpolation_mode (v5+)
+            interpolation_mode = ifs.u8;
+
+            // interpolation_arg (v5+)
+            interpolation_arg = ifs.f32;
+
+            // curve_mode (v5+)
+            curve_mode = ifs.u8;
+            if(ver < 9)
+            {
+               // IN/OUT swapped in v9+
+               if(2 == curve_mode)
+                  curve_mode = CURVE_FADE_OUT;
+               else if(3 == curve_mode)
+                  curve_mode = CURVE_FADE_IN;
+            }
+
+            if(ver >= 7)
+            {
+               // curve_mode (v7+)
+               b_curve_post = ifs.b8;
+            }
+
+            // // curve_mode = b_end ? CURVE_CLIP_PD : CURVE_CLIP_FADE_OUT_PD;
+            // // curve_mode = CURVE_NONE;
+
+            if(ver >= 6)
+            {
+               // spring preset (v6+)
+               cached_spring_preset_idx = ifs.u8;
+
+               // spring speed (v6+)
+               spring_spd = ifs.f32;
+
+               // spring decay (v6+)
+               spring_dcy = ifs.f32;
+
+               tryFindSpringPresetBySpdAndDcy();
+            }
+
+            // b_enable_snapshot_end (v5+)
+            b_enable_snapshot_end = ifs.b8;
+
+            // snapshot_end (v5+)
+            if(ifs.b8)
+            {
+               lazyCreateSnapshotEnd();
+               if(!snapshot_end.loadState(ifs))
+               {
+                  logerror "Snapshot::loadState: failed to load snapshot_end";
+                  return false;
+               }
+            }
+         }
+
+         return true;
+      }
+      else
+      {
+         logerror "Snapshot::loadState: invalid ver="+ver;
+      }
+      return false;
+   }
+
+   // <method_get.png>
+   public static GetNumClipboardParameters() : int {
+      return clipboard_param_names.numElements;
+   }
+
+   // <method.png>
+   public method copyParametersToClipboard(StringArray _aParamNames) {
+      clipboard_param_names.empty();
+      clipboard_param_values.empty();
+      clipboard_param_enables.empty();
+
+      local String sObjectPathPrefix <= object_path + ".";
+
+      String *sParamPathRel;
+      // // int fltParamIdx = 0;
+      foreach sParamPathRel in _aParamNames
+      {
+         // // int paramIdx = _aVisibleToParamIdxMap.get(fltParamIdx);
+         // // RSParam param <= all_params.get(paramIdx);
+         RSParam param <= getParamByRelativePathName(sParamPathRel);
+         Value vCur <= getParameterValue(sParamPathRel);
+
+         clipboard_param_names  .add(sObjectPathPrefix+sParamPathRel);
+         clipboard_param_values .add(#(Object(null != vCur ? vCur : param.value_def)));
+         clipboard_param_enables.add(null != vCur); // bHasParam
+
+         // // // Next (visible) param
+         // // fltParamIdx++;
+      }
+   }
+
+   // <method.png>
+   public method exportPrepare() {
+      tmp_export_snapshot_idx      = -1;
+      tmp_export_snapshot_end_idx  = -1;
+      tmp_export_interpolation_idx = -1;
+      tmp_export_curve_idx         = -1;
+      tmp_export_param_curve_idx   = -1;
+      tmp_export_num_float_params  = 0;
+      tmp_export_num_int_params    = 0;
+      if(null != snapshot_end)
+         snapshot_end.exportPrepare();
+   }
+
+   // <method.png>
+   public method exportGetNumFloatParameterValues() : int {
+      int ret = 0;
+      String *sParamPathRel;
+      foreach sParamPathRel in ht_values
+      {
+         Value vCur <= ht_values[sParamPathRel];
+         if(YAC_TYPE_FLOAT == vCur.type)
+            ret++;
+      }
+      return ret;
+   }
+
+   // <method.png>
+   public method exportGetNumIntParameterValues() : int {
+      int ret = 0;
+      String *sParamPathRel;
+      foreach sParamPathRel in ht_values
+      {
+         Value vCur <= ht_values[sParamPathRel];
+         if(YAC_TYPE_INT == vCur.type)
+            ret++;
+      }
+      return ret;
+   }
+
+   // <method.png>
+   protected method exportGetNumContiguousParamValues(StringArray _aParamNames,
+                                                      Integer     _retOffset,
+                                                      Integer     _retNum
+                                                      ) : boolean {
+      _retOffset = 0;
+      _retNum = 0;
+      boolean bWasVoid = false;
+      String *sParamPathRel;
+      foreach sParamPathRel in _aParamNames
+      {
+         if(ht_values.exists(sParamPathRel))
+         {
+            if(bWasVoid)
+            {
+               // not contiguous
+               _retOffset = 0;
+               _retNum = 0;
+               return false;
+            }
+            else
+            {
+               _retNum++;
+            }
+         }
+         else if(0 == _retNum)
+         {
+            // skip leading void
+            _retOffset++;
+         }
+         else
+         {
+            // else trailing void
+            bWasVoid = true;
+         }
+      }
+      return true;
+   }
+
+   // <save.png>
+   protected method exportParams(NibbleStream ofs, boolean _bTiny, boolean _bFP16) {
+      // (note) caller checks that snapshot has parameter values
+      RSObject object <= rsd.findObjectByPath(object_path);
+      if(null != object)
+      {
+         local StringArray aParamNames; object.findParameterNamesArray("", aParamNames);
+         local String sParamPathPrefix <= object_path+".";
+         int totalNumParams = aParamNames.numElements;
+         int numFloatParams = exportGetNumFloatParameterValues();  // debug
+         int numIntParams   = exportGetNumIntParameterValues();  // debug
+         int numParamValues = numFloatParams + numIntParams;  // debug
+
+         current_project.tmp_export_total_num_parameter_values += numParamValues;
+
+         String *sParamPathRel;
+         Value *vCur;
+         boolean bUseMask = false;
+
+         Integer retParamOff, retParamNum;
+         if(exportGetNumContiguousParamValues(aParamNames, retParamOff, retParamNum))
+         {
+            log2 "snapshot paramBase="+(object.param_enum_base_idx + retParamOff)+"  paramNum="+retParamNum;
+            if(_bTiny)
+            {
+               ofs.i8  = retParamNum - 1;
+               ofs.i12 = object.param_enum_base_idx + retParamOff;
+            }
+            else
+            {
+               ofs.i16 = retParamNum - 1;
+               ofs.i16 = object.param_enum_base_idx + retParamOff;
+            }
+         }
+         else
+         {
+            // flags & RR_SNAPSHOT_PARAM_MASK
+            bUseMask = true;
+            if(_bTiny)
+            {
+               ofs.i8  = totalNumParams - 1;
+               ofs.i12 = object.param_enum_base_idx;
+            }
+            else
+            {
+               ofs.i16 = totalNumParams - 1;
+               ofs.i16 = object.param_enum_base_idx;
+            }
+
+            int numMaskDWords = (totalNumParams + 31) / 32;
+            log2 "snapshot numMaskDWords="+numMaskDWords;
+            if(numMaskDWords > 16)
+               throw Project::ExportException("Snapshot::exportParams: id=\""+unique_name+"\" uses more than "+(16*32)+" parameter values");
+
+            if(_bTiny)
+               ofs.i4 = numMaskDWords - 1;
+            else
+               ofs.i8 = numMaskDWords - 1;
+
+            log2 "Snapshot::exportParams: snapshot.id=\""+unique_name+"\" #params="+totalNumParams+" #paramValues="+numParamValues+" (#float="+numFloatParams+", #int="+numIntParams+") numMaskDWords="+numMaskDWords+" bTiny="+_bTiny+" bFP16="+_bFP16;
+
+            int bitIdx;
+            int curMask;
+            int paramIdx;
+            RSParam *param;
+
+            // Parameter masks
+            bitIdx = 0;
+            curMask = 0;
+            foreach sParamPathRel in aParamNames
+            {
+               if(ht_values.exists(sParamPathRel))
+               {
+                  curMask |= (1 << bitIdx);
+               }
+               if(31 == bitIdx)
+               {
+                  ofs.i32 = curMask;
+                  bitIdx = 0;
+                  curMask = 0;
+               }
+               else
+               {
+                  bitIdx++;
+               }
+            }
+            if(0 != bitIdx)
+               ofs.i32 = curMask;
+         }
+
+         // Parameter values
+         foreach sParamPathRel in aParamNames
+         {
+            if(ht_values.exists(sParamPathRel))
+            {
+               vCur <= ht_values[sParamPathRel];
+               if(YAC_TYPE_FLOAT == vCur.type)
+               {
+                  if(_bFP16)
+                     ofs.f16 = vCur.floatValue;
+                  else
+                     ofs.f32 = vCur.floatValue;
+               }
+               else
+               {
+                  ofs.i32 = vCur.intValue;
+               }
+            }
+         }
+
+      } // if object
+      else
+      {
+         throw Project::ExportException("Snapshot::exportParams: !!! object is null (snapshot.id=\""+unique_name+"\") !!!");
+      }
+   }
+
+   // <save.png>
+   public method exportToStream(NibbleStream ofs, boolean _bTiny, boolean _b8BitIndices, boolean _bFP16) {
+      if(null != snapshot_start)
+         log2 "Snapshot::exportToStream: BEGIN id=\""+snapshot_start.unique_name+"\"(END) ofs.offset="+ofs.offset;
+      else
+         log2 "Snapshot::exportToStream: BEGIN id=\""+unique_name+"\" ofs.offset="+ofs.offset;
+      boolean bSnapshotEnd = b_enable_snapshot_end && null != snapshot_end;
+      // (note) 0 is default (no-op) 't' curve
+      boolean bEnableCurve      = (CURVE_NONE != curve_mode) && (0 != tmp_export_curve_idx);
+      // (note) 1 is default (no-op) param curve
+      boolean bEnableParamCurve = b_enable_param_curve && (1 != tmp_export_param_curve_idx);
+      boolean bHaveParamValues = getNumParameterValues() > 0;
+      // (todo) bHaveBPM
+      int snapshotFlags =
+         (bSnapshotEnd       << 0)/*SNAPSHOT_ENABLE_END*/   |
+         (bEnableCurve       << 1)/*SNAPSHOT_CURVE*/        |
+         (b_curve_post       << 2)/*SNAPSHOT_CURVE_POST*/   |
+         (bEnableParamCurve  << 3)/*SNAPSHOT_PARAM_CURVE*/  |
+         (bHaveParamValues   << 4)/*SNAPSHOT_PARAM_VALUES*/
+         ;
+
+      if(bHaveParamValues)
+      {
+         RSObject object <= rsd.findObjectByPath(object_path);
+         local StringArray aParamNames; object.findParameterNamesArray("", aParamNames);
+         Integer retParamOff, retParamNum;
+         if(!exportGetNumContiguousParamValues(aParamNames, retParamOff, retParamNum))
+         {
+            snapshotFlags |= (1 << 5)/*RR_SNAPSHOT_PARAM_MASK*/;
+         }
+      }
+
+      if(_bTiny)
+         ofs.i8 = snapshotFlags;
+      else
+         ofs.i16 = snapshotFlags;
+
+      if(bSnapshotEnd)
+      {
+         if(_bTiny)
+         {
+            if(_b8BitIndices)
+            {
+               if(tmp_export_snapshot_end_idx > 255)  // should not be reachable
+                  logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" end_idx "+tmp_export_snapshot_end_idx+" out of range";
+               ofs.i8 = tmp_export_snapshot_end_idx;
+            }
+            else
+            {
+               if(tmp_export_snapshot_end_idx > 4095)
+                  logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" end_idx "+tmp_export_snapshot_end_idx+" out of range";
+               ofs.i12 = tmp_export_snapshot_end_idx;
+            }
+         }
+         else
+         {
+            if(tmp_export_snapshot_end_idx > 65535)
+               logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" end_idx "+tmp_export_snapshot_end_idx+" out of range";
+            ofs.i16 = tmp_export_snapshot_end_idx;
+         }
+      }
+
+      if(_bTiny)
+      {
+         if(_b8BitIndices)
+         {
+            if(tmp_export_interpolation_idx > 255)  // should not be reachable
+               logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" interpolation_idx "+tmp_export_interpolation_idx+" out of range";
+            ofs.i8 = tmp_export_interpolation_idx;
+         }
+         else
+         {
+            if(tmp_export_interpolation_idx > 4095)
+               logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" interpolation_idx "+tmp_export_interpolation_idx+" out of range";
+            ofs.i12 = tmp_export_interpolation_idx;
+         }
+      }
+      else
+      {
+         if(tmp_export_interpolation_idx > 65535)
+            logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" interpolation_idx "+tmp_export_interpolation_idx+" out of range";
+         ofs.i16 = tmp_export_interpolation_idx;
+      }
+
+      if(bEnableCurve)
+      {
+         if(_bTiny)
+         {
+            ofs.i4 = curve_mode;
+            if(_b8BitIndices)
+            {
+               if(tmp_export_curve_idx > 255) // should not be reachable
+                  logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" curve_idx "+tmp_export_curve_idx+" out of range";
+               ofs.i8 = tmp_export_curve_idx;
+            }
+            else
+            {
+               if(tmp_export_curve_idx > 4095)
+                  logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" curve_idx "+tmp_export_curve_idx+" out of range";
+               ofs.i12 = tmp_export_curve_idx;
+            }
+         }
+         else
+         {
+            ofs.i16 = curve_mode;
+            if(tmp_export_curve_idx > 65535)
+               logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" curve_idx "+tmp_export_curve_idx+" out of range";
+            ofs.i16 = tmp_export_curve_idx;
+         }
+      }
+
+      if(bEnableParamCurve)
+      {
+         if(_bTiny)
+         {
+            if(_b8BitIndices)
+            {
+               if(tmp_export_param_curve_idx > 255) // should not be reachable
+                  logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" param_curve_idx "+tmp_export_param_curve_idx+" out of range";
+               ofs.i8 = tmp_export_param_curve_idx;
+            }
+            else
+            {
+               if(tmp_export_param_curve_idx > 4095)
+                  logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" param_curve_idx "+tmp_export_param_curve_idx+" out of range";
+               ofs.i12 = tmp_export_param_curve_idx;
+            }
+         }
+         else
+         {
+            if(tmp_export_param_curve_idx > 65535)
+               logwarning "Snapshot::exportToStream: snapshot \""+unique_name+"\" param_curve_idx "+tmp_export_param_curve_idx+" out of range";
+            ofs.i16 = tmp_export_param_curve_idx;
+         }
+      }
+
+      if(bHaveParamValues)
+         exportParams(ofs, _bTiny, _bFP16);
+   }
+
+   // <method_get.png>
+   public method exportIsEqualToInterpolation(ExportInterpolation _o) : boolean {
+      return
+         (interpolation_mode == _o.interpolation_mode) &&
+         (interpolation_arg  == _o.interpolation_arg)  &&
+         (spring_spd         == _o.spring_spd)         &&
+         (spring_dcy         == _o.spring_dcy)         ;
+   }
+
+   // <method_find.png>
+   public method exportFindOrCreateInterpolationIdx() : int {
+      ExportInterpolation *ei;
+      PointerArray aInterpol <= current_project.tmp_export_interpolations;
+      int eiIdx = 0;
+      foreach ei in aInterpol
+      {
+         if(exportIsEqualToInterpolation(ei))
+         {
+            tmp_export_interpolation_idx = eiIdx;
+            return eiIdx;
+         }
+         eiIdx++;
+      }
+
+      // Add new interpolation
+      ei <= new ExportInterpolation;
+      ei.copyFromSnapshot(this);
+      eiIdx = aInterpol.numElements;
+      tmp_export_interpolation_idx = eiIdx;
+      aInterpol.add(#(deref ei));
+      return eiIdx;
+   }
+
+   // <method_find.png>
+   public method exportFindOrCreateCurveIdx() : int {
+      if(CURVE_NONE != curve_mode)
+      {
+         tmp_export_curve_idx = current_project.exportFindOrCreateCurveIdx(env_state);
+         return tmp_export_curve_idx;
+      }
+      return -1;
+   }
+
+   // <method_find.png>
+   public method exportFindOrCreateParamCurveIdx() : int {
+      if(b_enable_param_curve)
+      {
+         tmp_export_param_curve_idx = current_project.exportFindOrCreateCurveIdx(param_env_state);
+         return tmp_export_param_curve_idx;
+      }
+      return -1;
+   }
+
+   // <method.png>
+   public method pasteParametersFromClipboard(boolean _bAdd,
+                                              boolean _bAllowReplace,
+                                              boolean _bAllowRemove,
+                                              Integer _retNumAvail,
+                                              Integer _retNumAdded,
+                                              Integer _retNumRemoved,
+                                              Integer _retNumReplaced,
+                                              StringArray _aParamNamesOrNull  // all object param names (relative to object_path). null == paste all parameters
+                                              ) {
+      _retNumAvail    = clipboard_param_names.numElements;
+      _retNumAdded    = 0;
+      _retNumRemoved  = 0;
+      _retNumReplaced = 0;
+
+      local String sObjectPathPrefix <= object_path + ".";
+
+      String *sParamPathAbs;
+      local String sParamPathRel;
+      int clipboardIdx = 0;
+      foreach sParamPathAbs in clipboard_param_names
+      {
+         // log2 "paste: sParamPathAbs=\""+sParamPathAbs+"\"";
+         sParamPathAbs.replace(sObjectPathPrefix, "") => sParamPathRel;
+         int fltParamIdx = (null != _aParamNamesOrNull) ? _aParamNamesOrNull.indexOfObject(sParamPathRel, 0) : 0;
+         if(fltParamIdx >= 0)
+         {
+            Value vClip <= clipboard_param_values[clipboardIdx];
+            Value vCur  <= getParameterValue(sParamPathRel);
+
+            boolean bClipParamEnable = clipboard_param_enables[clipboardIdx];
+            if(bClipParamEnable)
+            {
+               if(null == vCur && _bAdd)
+               {
+                  // Add new param to snapshot and copy clipboard value
+                  setParameterValue(sParamPathRel, vClip);
+                  vCur <= getParameterValue(sParamPathRel);
+                  _retNumAdded++;
+                  // log2 "add "+sParamPathRel;
+               }
+               else if(_bAllowReplace)
+               {
+                  // Replace existing snapshot param value by clipboard value
+                  setParameterValue(sParamPathRel, vClip);
+                  _retNumReplaced++;
+                  // log2 "replace "+sParamPathRel;
+               }
+            }
+            else if(_bAllowRemove)
+            {
+               if(hasParameterValue(sParamPathRel))
+               {
+                  deleteParameterValue(sParamPathRel);
+                  // log2 "remove "+sParamPathRel;
+                  _retNumRemoved++;
+               }
+            }
+         } // if fltParamIdx >= 0
+
+         // Next clipboard item
+         clipboardIdx++;
+      } // foreach clipboard param
+   }
+
+   public method sendParameterValues() {
+      String paramPrefix = object_path;
+      if(!paramPrefix.isBlank())
+         paramPrefix.append(".");
+      String *sParamPathNameRel;
+      foreach sParamPathNameRel in ht_values
+      {
+         Value v <= ht_values[sParamPathNameRel];
+         if(null != v)  // should not be null
+         {
+            // log2 "sendParameterValue: v="+#(v);
+            if(YAC_TYPE_FLOAT == v.type)
+            {
+               // host.sendParameterFloat(paramPrefix+sParamPathNameRel, v.getFloatValue());
+               host.sendParameterFloatSpring(paramPrefix+sParamPathNameRel,
+                                             v.getFloatValue(),
+                                             0.0f/*springSpd*/,
+                                             0.0f/*springDcy*/
+                                             );
+            }
+            else
+            {
+               RSParam param <= getParamByRelativePathName(sParamPathNameRel);
+               if(null != param)
+               {
+                  host.queueParameterInt(param.enum_idx, v.getIntValue());
+               }
+            }
+         }
+      }
+   }
+
+   public method sendParameterValuesSpring() {
+      String paramPrefix = object_path;
+      if(!paramPrefix.isBlank())
+         paramPrefix.append(".");
+      String *sParamPathNameRel;
+      foreach sParamPathNameRel in ht_values
+      {
+         Value v <= ht_values[sParamPathNameRel];
+         if(null != v)  // should not be null
+         {
+            // log2 "sendParameterValue: v="+#(v);
+            if(YAC_TYPE_FLOAT == v.type)
+            {
+               host.sendParameterFloatSpring(paramPrefix+sParamPathNameRel, v.getFloatValue(), spring_spd, spring_dcy);
+            }
+         }
+      }
+   }
+
+   public method applyCurve(local float _t) : float {
+      if(CURVE_NONE != curve_mode)
+      {
+         env.time = _t;
+         env_state.ui_last_t = _t;
+         if(env_state.ui_last_t <= 0.001f)
+            env_state.ui_last_t = 0.0011f;  // (note) BezierEdit "lastT" range is 0.001..0.999
+         _t = env.get();
+         _t = mathClampf(_t, 0, 1);
+         _t = mathPowerf(_t, env_state.out_exponent);
+      }
+      return _t;
+   }
+
+   public method applyParamCurve(local float _t, local float _enumNorm) : float {
+      if(b_enable_param_curve)
+      {
+         // log2 "applyParamCurve: enumNorm="+_enumNorm+" _t="+_t;
+         param_env.time = _enumNorm;
+         // param_env_state.ui_last_t = _enumNorm;
+         local float a = param_env.get();
+         a = mathClampf(a, -1, 1);
+         // log2 "  a="+a;
+         a = mathPowerf(a, param_env_state.out_exponent);
+         // log2 "  2 a="+a;
+         a = mathBipolarToScalef(-a, 8.0f, 8.0f);
+         _t = mathPowerf(_t, a);
+         if(_t < 0.0f || _t > 1.0f)
+            log2 "[!!!] applyParamCurve: t="+_t;
+      }
+       // log2 "applyParamCurve: t="+_t;
+      return _t;
+   }
+
+   public method applyInterpolationMode(local float _t) : float {
+
+      if(INTERPOL_STEP != interpolation_mode && INTERPOL_LOGLINEXP != interpolation_mode)
+         _t = mathPowerf(_t, mathBipolarToScalef(interpolation_arg, 8.0f, 8.0f));
+
+      switch(interpolation_mode)
+      {
+         default:
+         case INTERPOL_NONE:
+            _t = 0.0f;
+            break;
+
+         case INTERPOL_STEP:
+            _t = (_t >= (interpolation_arg*0.5f+0.5f)) ? 1.0f : 0.0f;
+            break;
+
+         case INTERPOL_LINEAR:
+            break;
+
+         case INTERPOL_SMOOTHSTEP:
+            _t = mathSmoothStepf(0, 1, _t);
+            break;
+
+         case INTERPOL_SMOOTHSTEP_2:
+            _t = mathSmoothStepNf(0, 1, _t, 2);
+            break;
+
+         case INTERPOL_SMOOTHSTEP_3:
+            _t = mathSmoothStepNf(0, 1, _t, 3);
+            break;
+
+         case INTERPOL_SMOOTHSTEP_4:
+            _t = mathSmoothStepNf(0, 1, _t, 4);
+            break;
+
+         case INTERPOL_SMOOTHSTEP_5:
+            _t = mathSmoothStepNf(0, 1, _t, 5);
+            break;
+
+         case INTERPOL_SINE:
+            _t = sin(PI*0.5*_t);
+            break;
+
+         case INTERPOL_LOGLINEXP:
+            _t = mathLogLinExpf(_t, interpolation_arg * 8.0f);
+            break;
+      }
+
+      // _t = (_t >= 0.5f) ? 1.0f : 0.0f;
+      // _t = mathPowerf(2.0f, mathLerpf(-10,0,1.0f-_t));
+      // _t = 1.0f - mathPowerf(2.0f, mathLerpf(-10,0,1.0f-_t));
+      // float tOrig = _t;
+      // _t = sin(PI*0.5*_t);
+      // log2 "t="+tOrig+" => t="+_t;
+
+      return _t;
+   }
+
+   public method sendInterpolatedParameterValues(Snapshot _next,
+                                                 float    _t
+                                                 ) {
+
+      String paramPrefix = object_path;
+      if(!paramPrefix.isBlank())
+         paramPrefix.append(".");
+
+      String paramPrefixNext = _next.object_path;
+      if(!paramPrefixNext.isBlank())
+         paramPrefixNext.append(".");
+
+      HashTable htNext <= _next.ht_values;
+
+      float springSpd;
+      float springDcy;
+
+      String *sParamPathNameRel;
+      foreach sParamPathNameRel in ht_values
+      {
+         // Build absolute param pathname
+         //  (todo) cache
+         String sParamPathNameAbs;
+         paramPrefix.append(sParamPathNameRel) => sParamPathNameAbs;
+
+         // Build relative param pathname (next)
+         String sParamPathNameRelNext;
+         sParamPathNameAbs.substring(paramPrefixNext.numChars, 999) => sParamPathNameRelNext;
+
+         // log2 "sParamPathNameRel=\""+sParamPathNameRel+"\" sParamPathNameRelNext=\""+sParamPathNameRelNext+"\"";
+
+         if(htNext.exists(sParamPathNameRelNext))
+         {
+            Value v <= ht_values[sParamPathNameRel];
+            if(null != v)  // should not be null
+            {
+               Value vNext <= htNext[sParamPathNameRelNext];
+               if(null != vNext)  // should not be null
+               {
+                  RSParam param <= getParamByRelativePathName(sParamPathNameRel);
+
+                  float enumNorm = ht_param_enum_norm.get(sParamPathNameRel);
+                  float t = applyParamCurve(_t, enumNorm);
+
+                  // log2 "sendParameterValue: v="+#(v);
+                  if(YAC_TYPE_FLOAT == v.type && YAC_TYPE_FLOAT == vNext.type)
+                  {
+                     // log2 "sendParameterValue: vNext="+#(vNext);
+                     float af = v    .getFloatValue();
+                     float bf = vNext.getFloatValue();
+                     float f;
+
+                     if(RemoteConfig.b_fp16)
+                     {
+                        af = mathF32FromF16(mathF16FromF32(af));
+                        bf = mathF32FromF16(mathF16FromF32(bf));
+                     }
+
+                     switch(param.meta_type)
+                     {
+                        default:
+                        case RSParam.META_NONE:
+                           f = mathLerpf(af, bf, t);
+                           break;
+
+                        case RSParam.META_ANGLE_DEG:
+                           f = mathLerpCyclicf(af, bf, 360, t);
+                           // log2 "cyclic t="+t+" a="+a+" b="+b+" => f="+f;
+                           break;
+                     }
+                     // log2 "sendParameterValue: t="+t+" l="+v.getFloatValue()+" r="+vNext.getFloatValue()+" => f="+f+" sParamPathNameAbs="+sParamPathNameAbs;
+
+                     if(0.0f != _next.spring_spd)
+                        springSpd = mathLerpf(spring_spd, _next.spring_spd, t);
+                     else
+                        springSpd = spring_spd;
+                     if(0.0f != _next.spring_dcy)
+                        springDcy = mathLerpf(spring_dcy, _next.spring_dcy, t);
+                     else
+                        springDcy = spring_dcy;
+
+                     // if(_springSpd > 0.0f)
+                        host.sendParameterFloatSpring(sParamPathNameAbs, f, springSpd, springDcy);
+                     // else
+                     //    host.sendParameterFloat(sParamPathNameAbs, f);
+                  }
+                  else if(YAC_TYPE_INT == v.type && YAC_TYPE_INT == vNext.type)
+                  {
+                     int ai = v    .getIntValue();
+                     int bi = vNext.getIntValue();
+                     int i;
+
+                     switch(param.meta_type)
+                     {
+                        default:
+                        case RSParam.META_NONE:
+                           i = mathLerpf(ai, bi, t);
+                           break;
+
+                        case RSParam.META_COLOR:
+                           i = sdvg_MixARGBf(ai, bi, t);
+                           break;
+                     }
+                     // // host.sendParameterIntRaw(sParamPathNameAbs, i);
+                     host.queueParameterInt(param.enum_idx, i);
+                  }
+               } // if vNext != null
+            } // if v != null
+         } // if next exists
+      } // foreach sParamPathNameRel
+   }
+
+   public method sendInterpolatedParameterValuesStartEndNext(Snapshot _end,
+                                                             Snapshot _next,
+                                                             float    _tEnd,
+                                                             float    _tNext
+                                                             ) {
+      String paramPrefix = object_path;
+      if(!paramPrefix.isBlank())
+         paramPrefix.append(".");
+
+      String paramPrefixEnd = _end.object_path;
+      if(!paramPrefixEnd.isBlank())
+         paramPrefixEnd.append(".");
+
+      String paramPrefixNext = _next.object_path;
+      if(!paramPrefixNext.isBlank())
+         paramPrefixNext.append(".");
+
+      HashTable htEnd  <= _end .ht_values;
+      HashTable htNext <= _next.ht_values;
+
+      float springSpd;
+      float springDcy;
+
+      String *sParamPathNameRel;
+      foreach sParamPathNameRel in ht_values
+      {
+         // Build absolute param pathname
+         //  (todo) cache
+         String sParamPathNameAbs;
+         paramPrefix.append(sParamPathNameRel) => sParamPathNameAbs;
+
+         // Build relative param pathname (end)
+         String sParamPathNameRelEnd;
+         sParamPathNameAbs.substring(paramPrefixEnd.numChars, 999) => sParamPathNameRelEnd;
+
+         // Build relative param pathname (next)
+         String sParamPathNameRelNext;
+         sParamPathNameAbs.substring(paramPrefixNext.numChars, 999) => sParamPathNameRelNext;
+
+         // log2 "sParamPathName=\""+sParamPathName+"\" sParamPathNameNext=\""+sParamPathNameNext+"\"";
+
+         // (todo) interpolate between just this<->end or this<>next if param does not exist in all three ?
+
+         if(htEnd.exists(sParamPathNameRelEnd))
+         {
+            if(htNext.exists(sParamPathNameRelNext))
+            {
+               Value v <= ht_values[sParamPathNameRel];
+               if(null != v)  // should not be null
+               {
+                  Value vEnd <= htEnd[sParamPathNameRelEnd];
+                  if(null != vEnd)  // should not be null
+                  {
+                     Value vNext <= htNext[sParamPathNameRelNext];
+                     if(null != vNext)  // should not be null
+                     {
+                        RSParam *param;
+                        if(!ht_param_cache.exists(sParamPathNameRel))
+                        {
+                           param <= rsd.findParamByPath(sParamPathNameAbs);
+                           ht_param_cache[sParamPathNameRel] = param;
+                        }
+                        else
+                        {
+                           param <= ht_param_cache[sParamPathNameRel];
+                        }
+
+                        float enumNorm     = ht_param_enum_norm.get(sParamPathNameRel);
+                        // float enumNormNext = _next.ht_param_enum_norm.get(sParamPathNameRelNext);
+                        float enumNormEnd  = _end .ht_param_enum_norm.get(sParamPathNameRelEnd);
+
+                        // log2 "sendParameterValue: v="+#(v);
+                        if(YAC_TYPE_FLOAT == v    .type &&
+                           YAC_TYPE_FLOAT == vEnd .type &&
+                           YAC_TYPE_FLOAT == vNext.type
+                           )
+                        {
+                           // log2 "sendParameterValue: vNext="+#(vNext);
+                           float af = v    .getFloatValue();
+                           float bf = vEnd .getFloatValue();
+                           float cf = vNext.getFloatValue();
+                           float f;
+
+                           if(RemoteConfig.b_fp16)
+                           {
+                              af = mathF32FromF16(mathF16FromF32(af));
+                              bf = mathF32FromF16(mathF16FromF32(bf));
+                              cf = mathF32FromF16(mathF16FromF32(cf));
+                           }
+
+                           float t;
+
+                           switch(param.meta_type)
+                           {
+                              default:
+                              case RSParam.META_NONE:
+                                 t = _end.applyParamCurve(_tEnd, enumNormEnd);
+                                 springSpd = (0.0f != _end.spring_spd) ? mathLerpf(spring_spd, _end.spring_spd, t) : spring_spd;
+                                 springDcy = (0.0f != _end.spring_dcy) ? mathLerpf(spring_dcy, _end.spring_dcy, t) : spring_dcy;
+                                 f = mathLerpf(af, bf, t);
+                                 // if("x" == sParamPathNameRel)
+                                 //    log2 "1 sParamPathNameRel=\""+sParamPathNameRel+"\" object_path=\""+object_path+"\" f1="+f;
+                                 t = applyParamCurve(_tNext, enumNorm);
+                                 if(0.0f != _next.spring_spd)
+                                    springSpd = mathLerpf(springSpd, _next.spring_spd, t);
+                                 if(0.0f != _next.spring_dcy)
+                                    springDcy = mathLerpf(springDcy, _next.spring_dcy, t);
+                                 f = mathLerpf(f,  cf, t);
+                                 // if("x" == sParamPathNameRel)
+                                 //    log2 "2 sParamPathNameRel=\""+sParamPathNameRel+"\" f2="+f;
+                                 break;
+
+                              case RSParam.META_ANGLE_DEG:
+                                 t = _end.applyParamCurve(_tEnd, enumNormEnd);
+                                 springSpd = (0.0f != _end.spring_spd) ? mathLerpf(spring_spd, _end.spring_spd, t) : spring_spd;
+                                 springDcy = (0.0f != _end.spring_dcy) ? mathLerpf(spring_dcy, _end.spring_dcy, t) : spring_dcy;
+                                 f = mathLerpCyclicf(af, bf, 360, t);
+                                 // log2 "cyclic tEnd="+_tEnd+" af="+af+" bf="+bf+" => f="+f;
+                                 // log2 "cyclic tNext="+_tNext+" f="+f+" cf="+cf+" => f="+mathLerpCyclicf(f,  cf, 360, _tNext);
+                                 t = applyParamCurve(_tNext, enumNorm);
+                                 if(0.0f != _next.spring_spd)
+                                   springSpd = mathLerpf(springSpd, _next.spring_spd, t);
+                                 if(0.0f != _next.spring_dcy)
+                                    springDcy = mathLerpf(springDcy, _next.spring_dcy, t);
+                                 f = mathLerpCyclicf(f,  cf, 360, t);
+                                 break;
+                           }
+                           // log2 "sendParameterValue: t="+_t+" l="+v.getFloatValue()+" r="+vNext.getFloatValue()+" => f="+f+" sParamPathName="+sParamPathName;
+                           // if(_springSpd > 0.0f)
+                              host.sendParameterFloatSpring(sParamPathNameAbs, f, springSpd, springDcy);
+                           // else
+                           //    host.sendParameterFloat(sParamPathNameAbs, f);
+                        }
+                        else if(YAC_TYPE_INT == v    .type &&
+                                YAC_TYPE_INT == vEnd .type &&
+                                YAC_TYPE_INT == vNext.type
+                                )
+                        {
+                           int ai = v    .getIntValue();
+                           int bi = vEnd .getIntValue();
+                           int ci = vNext.getIntValue();
+                           int i;
+
+                           switch(param.meta_type)
+                           {
+                              default:
+                              case RSParam.META_NONE:
+                                 i = mathLerpf(ai, bi, _end.applyParamCurve(_tEnd, enumNormEnd));
+                                 i = mathLerpf(i,  ci, applyParamCurve(_tNext, enumNorm));
+                                 break;
+
+                              case RSParam.META_COLOR:
+                                 i = sdvg_MixARGBf(ai, bi, _end.applyParamCurve(_tEnd, enumNormEnd));
+                                 i = sdvg_MixARGBf(i,  ci, applyParamCurve(_tNext, enumNorm));
+                                 break;
+                           }
+                           // // host.sendParameterIntRaw(sParamPathNameAbs, i);
+                           host.queueParameterInt(param.enum_idx, i);
+                        }
+                     } // if vNext
+                  } // if vEnd
+               } // if v
+            } // if next exists
+         } // if end exists
+      } // foreach sParamPathNameRel
+   }
+
+}

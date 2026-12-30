@@ -1,0 +1,165 @@
+// 06Aug2026, 09Aug2026
+
+module MHost;
+
+boolean b_debug_send   = 0;
+boolean b_debug_params = 0;
+
+class Host {
+
+   define String SYSEX_IN_DEVICENAME  = "remote_in";
+   define String SYSEX_OUT_DEVICENAME = "remote_out";
+
+   LocalMIDIInDevice  *in_dev;
+   LocalMIDIOutDevice *out_dev;
+
+   Buffer buf_raw;
+   Buffer buf_syx;
+
+   RSD rsd;
+
+   EncodeBench() {
+      trace "xxx start EncodeBench";
+      local Buffer bufRaw; bufRaw.size = 1024*1024*4; bufRaw.offset = bufRaw.size;
+      local Buffer bufSyx; bufSyx.size = 1024*1024*6;
+      int t = milliSeconds();
+      loop(100)
+      {
+         bufRaw.offset = bufRaw.size;
+         bufSyx.offset = 0;
+         // RemoteUtils.EncodeSysExOld(bufRaw, bufSyx, 0/*devIdx*/, 0/*msgIdx*/);  // ~23.37 MB/sec
+         RemoteUtils.EncodeSysEx(bufRaw, bufSyx, 0/*devIdx*/, 0/*msgIdx*/);  // ~376.56 MB/sec
+      }
+      t = milliSeconds() - t;
+      trace "xxx EncodeBench: t="+t+"ms(100 iterations) => "+(((100*bufSyx.offset*1000.0)/t)/1024)+" kbytes/sec (bufSyx.offset="+bufSyx.offset+")";
+   }
+
+   public method init(String _rsdPathName) : boolean {
+
+      // EncodeBench();
+
+      if(rsd.parseFile(_rsdPathName))
+      {
+         Global.Success("Host::init: parsed scene definition file \""+_rsdPathName+"\"");
+      }
+      else
+      {
+         Global.Error("Host::init: rsd.parseFile(\""+_rsdPathName+"\") failed");
+         return false;
+      }
+
+      in_dev <= new LocalMIDIInDevice;
+      boolean bOpen = in_dev.createLocalMIDI(SYSEX_IN_DEVICENAME);
+      if(bOpen)
+      {
+         in_dev.init(new MIDIIn);
+         Global.Debug("Host::Init: created input device \""+SYSEX_IN_DEVICENAME+"\"");
+
+         out_dev <= new LocalMIDIOutDevice;
+         bOpen = out_dev.createLocalMIDI(SYSEX_OUT_DEVICENAME);
+         if(bOpen)
+         {
+            out_dev.init(new MIDIOut);
+            Global.Debug("Host::Init: created output device \""+SYSEX_OUT_DEVICENAME+"\"");
+
+            buf_raw.size = RemoteUtils.MAX_PAYLOAD_SIZE_RAW;
+            buf_syx.size = RemoteUtils.MAX_PAYLOAD_SIZE_SYX;
+
+            in_dev.start();
+         }
+         else
+         {
+            Global.Warning("Host::Init: failed to create output device \""+SYSEX_OUT_DEVICENAME+"\".");
+         }
+      }
+      else
+      {
+         Global.Warning("Host::Init: failed to create input device \""+SYSEX_IN_DEVICENAME+"\".");
+      }
+
+      return bOpen;
+   }
+
+   public method process() {
+      // handle new connections + read message data from input port
+      out_dev.localMIDICheckForNewConnection();
+      in_dev.readLocalMIDIEvents();
+
+      MIDIIn midiIn <= in_dev.midiin;
+      int numEv = midiIn.numEvents;
+      int evIdx = 0;
+      loop(numEv)
+      {
+         Global.Debug3("Host::process: ev["+evIdx+"]");
+         evIdx++;
+      }
+   }
+
+   public method sendParameterFloat(String _pathName, float _value) {
+      buf_raw.offset = 0;
+      buf_raw.i8 = YAC_TYPE_FLOAT;
+      buf_raw.writeString(_pathName, 0,0);
+      buf_raw.f32 = _value;
+      buf_syx.offset = 0;
+      // if(b_debug_send) RemoteUtils.HexDump(buf_raw, 0, buf_raw.offset);
+      RemoteUtils.EncodeSysEx(buf_raw, buf_syx, 0/*devIdx*/, 0/*msgIdx*/);
+      if(b_debug_send) RemoteUtils.HexDump(buf_syx, 0, buf_syx.offset);
+      // trace "xxx sendParameterFloat: buf_raw.offset="+buf_raw.offset+" buf_syx.offset="+buf_syx.offset;
+      out_dev.sysEx(buf_syx);
+   }
+
+   // public method setParameter(RSObject _o, String _paramName, Value _value) {
+   // }
+
+   public method setParameterByPath(String _pathName, Object _value) : boolean {
+      RSObject o <= rsd.root;
+      if(null != o)
+      {
+         StringArray aPath <= _pathName.splitChar('.');
+         RSObject *sub;
+         RSParam *param;
+         String *sPathId;
+         foreach sPathId in aPath
+         {
+            sub <= o.findSubObjectById(sPathId);
+            if(null != sub)
+            {
+               o <= sub;
+            }
+            else
+            {
+               param <= o.findParamById(sPathId);
+               if(null != param)
+               {
+                  Value pv <= param.value;
+                  // trace "xxx pv.type="+pv.type;
+                  pv.assign(_value);
+                  // trace "xxx 2 pv.type="+pv.type+" pv.floatValue="+pv.floatValue;
+                  if(b_debug_params) Global.Debug2("Host::setParameterByPath: set \""+_pathName+"\" to "+pv+" (_value="+#(_value)+")");
+                  switch(pv.type)
+                  {
+                     case YAC_TYPE_FLOAT:
+                        sendParameterFloat(_pathName, _value);
+                        break;
+                  }
+                  return true;
+               }
+               else
+                  break;
+            }
+         }
+      }
+      Global.Error("Host::setParameterByPath: invalid pathName=\""+_pathName+"\"");
+      return false;
+   }
+
+   public method send() {
+      out_dev.send(0/*millisec*/);
+   }
+
+   public method exit() {
+      in_dev.close();
+      out_dev.exit();
+   }
+
+}

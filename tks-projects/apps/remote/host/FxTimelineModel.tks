@@ -1,0 +1,1123 @@
+// ----
+// ---- file   : FxTimelineModel.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 10Aug2026
+// ---- changed: 11Aug2026, 13Aug2026, 16Aug2026, 21Aug2026, 22Aug2026, 31Aug2026, 06Sep2026
+// ----
+// ----
+// ----
+
+module MFxTimelineModel;
+
+use namespace ui;
+namespace remote;
+
+
+// <class.png>
+class FxTimelineModelClip {
+   int     uid;
+   int     start;
+   int     end;
+   int     offset;      // units
+   String  name;
+   int     track_idx;
+   boolean b_mute;
+   int     snapshot_idx;   // index into current_project.snapshots. -1=unassigned
+   boolean b_release;      // 1=send regular note-off, 0=send allNotesOff (quick fade-out, e.g. after split)
+   float   fade_in_beats;
+   float   fade_out_beats;
+
+   module FxTimelineModelTrack *parent_model_track;
+
+
+   // <method.png>
+   public method initClip() {
+      snapshot_idx   = -1;
+      b_release      = true;
+      fade_in_beats  = 0.0f;
+      fade_out_beats = 0.0f;
+   }
+
+   // <method.png>
+   public method copyExtDataFrom(FxTimelineModelClip _o) {
+      b_mute       = _o.b_mute;
+      snapshot_idx = _o.snapshot_idx;
+      b_release    = _o.b_release;
+
+      fade_in_beats  = _o.fade_in_beats;
+      fade_out_beats = _o.fade_out_beats;
+   }
+
+   // <method.png>
+   public method copyFrom(FxTimelineModelClip _o, boolean _bCopyTrackIdx) {
+      // (note) don't copy uid
+      start      = _o.start;
+      end        = _o.end;
+      offset     = _o.offset;
+      name       = _o.name;
+      if(_bCopyTrackIdx)
+         track_idx = _o.track_idx;
+      copyExtDataFrom(_o);
+   }
+
+   // <method.png>
+   public method exportToStream(NibbleStream ofs,
+                                int     _loopStart,
+                                boolean _bTiny,
+                                boolean _b8BitIndices,
+                                Integer _lastExportIdx,
+                                Integer _lastEndQ,
+                                Integer _lastLenQ
+                                ) {
+      // (note) updates lastExportIdx, lastEndQ, lastLenQ
+      int exportIdx = current_project.exportMapSnapshotIdx(snapshot_idx);
+      int startQ;
+      int endQ;
+      int lenQ;
+      int startQ8;
+      int endQ8;
+      int fadeInQ;
+      int fadeOutQ;
+      int flags  = 0;
+      int exportIdxDelta = exportIdx - _lastExportIdx;
+      if(exportIdx == (_lastExportIdx + 1))
+         flags |= (1/*RR_CLIP_SNAPSHOT_TYPE_INC*/ << 0);
+      else if(exportIdxDelta >= -8 && exportIdxDelta <= 7)
+         flags |= (2/*RR_CLIP_SNAPSHOT_TYPE_DELTA4*/ << 0);
+      if(_bTiny)
+      {
+         // 2..7.5 bytes (16..60 bits)
+         startQ = (start - _loopStart + 128) / 256;  // 1024ppq => 4ppq (1/16th). max=4095 => 1023 beats => ~8.5min @120bpm
+         endQ   = (end - _loopStart + 128) / 256;
+         lenQ = (endQ - startQ);
+         log2 "startQ="+startQ+" lastEndQ="+_lastEndQ+"   lenQ="+lenQ+" lastLenQ="+_lastLenQ;
+         if(startQ == _lastEndQ)
+            flags |= (1 << 2)/*RR_CLIP_POS_END*/;
+         if(lenQ == _lastLenQ )
+            flags |= (1 << 3)/*RR_CLIP_LEN_REPEAT*/;
+         if(0 == (flags & (1 << 2)/*RR_CLIP_POS_END*/))
+         {
+            if(0 == ((startQ * 256) % FxTimelineModel.UNITS_PER_QUARTER))
+            {
+               startQ8 = ((startQ * 256) / FxTimelineModel.UNITS_PER_QUARTER);
+               if(startQ8 <= 255)
+                  flags |= (1 << 6)/*RR_CLIP_START_QUARTER8*/;
+            }
+         }
+         if(0 == (flags & (1 << 3)/*RR_CLIP_LEN_REPEAT*/))
+         {
+            if(0 == ((endQ * 256) % FxTimelineModel.UNITS_PER_QUARTER))
+            {
+               endQ8 = ((endQ * 256) / FxTimelineModel.UNITS_PER_QUARTER);
+               if(endQ8 <= 255)
+                  flags |= (1 << 7)/*RR_CLIP_END_QUARTER8*/;
+            }
+         }
+         fadeInQ  = int(fade_in_beats * 4); // 1/16th res, max=63.75 beats
+         fadeOutQ = int(fade_out_beats * 4);
+         flags |=
+            ((fadeInQ  > 0) << 4)/*RR_CLIP_FADE_IN*/  |
+            ((fadeOutQ > 0) << 5)/*RR_CLIP_FADE_OUT*/ ;
+         ofs.i8 = flags;
+         Integer ioXXX = flags;
+         log2 "clip start="+(start-_loopStart)+" flags="+ioXXX.printf("%02x");
+         if(0 == (flags & (1 << 2)/*RR_CLIP_POS_END*/))
+         {
+            if(0 == (flags & (1 << 6)/*RR_CLIP_START_QUARTER8*/))
+            {
+               log2 "  write clip start.12 = "+startQ;
+               ofs.i12 = startQ;
+            }
+            else
+            {
+               log2 "  write clip start.8 = "+startQ8;
+               ofs.i8 = startQ8;
+            }
+         }
+         if(0 == (flags & (1 << 3)/*RR_CLIP_LEN_REPEAT*/))
+         {
+            if(0 == (flags & (1 << 7)/*RR_CLIP_END_QUARTER8*/))
+            {
+               log2 "  write clip end.12 = "+endQ;
+               ofs.i12 = endQ;
+            }
+            else
+            {
+               log2 "  write clip end.8 = "+endQ8;
+               ofs.i8 = endQ8;
+            }
+         }
+         if(exportIdx > 4095)
+            logwarning "FxTimelineModelClip::exportToStream: snapshot_idx "+exportIdx+" out of range";
+         switch( flags & 3/*RR_CLIP_SNAPSHOT_TYPE_MASK*/ )
+         {
+            default:
+            case 0: // RR_CLIP_SNAPSHOT_TYPE_ABS
+               if(_b8BitIndices)
+                  ofs.i8 = exportIdx;
+               else
+                  ofs.i12 = exportIdx;
+               break;
+            case 1: // RR_CLIP_SNAPSHOT_TYPE_INC
+               break;
+            case 2: // RR_CLIP_SNAPSHOT_TYPE_DELTA4
+               ofs.i4 = (exportIdx - _lastExportIdx);
+               break;
+         }
+         if(fadeInQ > 0)
+            ofs.i8 = fadeInQ;
+         if(fadeOutQ > 0)
+            ofs.i8 = fadeOutQ;
+      }
+      else
+      {
+         // 4..12 bytes (32..96 bits)
+         startQ = (start - _loopStart + 32) / 64; // 1024ppq => 16ppq (1/64th). max=65535 => 1023 beats => ~8.5min @120bpm
+         endQ   = (end   - _loopStart + 32) / 64;
+         lenQ = (endQ - startQ);
+         if(startQ == _lastEndQ)
+            flags |= (1 << 2)/*RR_CLIP_POS_END*/;
+         if(lenQ == _lastLenQ)
+            flags |= (1 << 3)/*RR_CLIP_LEN_REPEAT*/;
+         fadeInQ  = int(fade_in_beats * 64);
+         fadeOutQ = int(fade_out_beats * 64);
+         flags |=
+            ((fadeInQ  > 0) << 4)/*RR_CLIP_FADE_IN*/  |
+            ((fadeOutQ > 0) << 5)/*RR_CLIP_FADE_OUT*/ ;
+         ofs.i16 = flags;
+         if(0 == (flags & (1 << 2)/*RR_CLIP_POS_END*/))
+            ofs.i16 = startQ;
+         if(0 == (flags & (1 << 3)/*RR_CLIP_LEN_REPEAT*/))
+            ofs.i16 = endQ;
+         if(exportIdx > 65535)
+            logwarning "FxTimelineModelClip::exportToStream: snapshot_idx "+exportIdx+" out of range";
+         ofs.i16 = exportIdx;
+         if(fadeInQ > 0)
+            ofs.i16 = fadeInQ;  // 1/256th res, max=1023 beats
+         if(fadeOutQ > 0)
+            ofs.i16 = fadeOutQ;
+      }
+      _lastExportIdx = exportIdx;
+      _lastEndQ = endQ;
+      _lastLenQ = lenQ;
+      current_project.tmp_export_total_num_clips++;
+   }
+
+   // <method.png>
+   public method autoGenName() {
+      local Integer io = @(this);
+      name = "clip "+uid+" "+io.printf("0x%08x");
+   }
+
+   // <method_set.png>
+   public =replay= method setSnapshotIdx(int _snapshotIdx) {
+      snapshot_idx = _snapshotIdx;
+   }
+
+   // <method_get.png>
+   public method getSnapshot() : Snapshot {
+      return current_project.getSnapshotByIdx(snapshot_idx);
+   }
+
+   // <method.png>
+   public method copyClipNameFromSnapshot() {
+      Snapshot snapshot <= getSnapshot();
+      if(null != snapshot)
+         name = snapshot.unique_name;
+      else
+         autoGenName();
+   }
+
+   // <method_get.png>
+   public method getMaxOffsetUnits() : int {
+      int r = 0;
+      Snapshot snapshot <= current_project.getSnapshotByIdx(snapshot_idx);
+      if(null != snapshot)
+      {
+         // float bpm = current_project.bpm;
+         // int numUnitsPerBeat = FxTimelineModel.DEFAULT_NUM_UNITS_PER_BEAT;
+         // FxTimelineModel model <= parent_model_track.model;
+         // if(null != model)  // should not be null
+         // {
+         //    FxTimeline parentFxTimeline <= model.parent_fx_timeline;
+         //    if(null != parentFxTimeline)
+         //    {
+         //       numUnitsPerBeat = model.num_units_per_beat;
+         //       bpm = parentFxTimeline.getCurrentEditBPM();
+         //    }
+         // }
+         // float numFramesPerBeat = Audio.mix_rate * (60.0f / bpm);
+         // float numFramesPerUnit = numFramesPerBeat / numUnitsPerBeat;
+         // int numFrames = sample.getWaveformNumFrames();
+         // return numFrames / numFramesPerUnit;
+         return snapshot.getMaxOffsetUnits();
+      }
+      return 0;
+   }
+
+   // <method_set.png>
+   public =replay= method setEnableRelease(boolean _bEnable) {
+      b_release = _bEnable;
+   }
+
+   // <method_set.png>
+   public =replay= method setFadeInBeats(float _val) {
+      fade_in_beats = _val;
+   }
+
+   // <method_set.png>
+   public =replay= method setFadeOutBeats(float _val) {
+      fade_out_beats = _val;
+   }
+
+   // <save.png>
+   public method saveState(Stream ofs) {
+      // ver
+      ofs.i16 = 1;
+
+      ofs.i32 = uid;
+      ofs.i32 = start;
+      ofs.i32 = end;
+      ofs.i32 = offset;
+      name.yacSerialize(ofs, false/*bRTTI*/);
+      ofs.i8  = b_mute;
+      ofs.i32 = snapshot_idx;
+      ofs.i8  = b_release;
+      ofs.f32 = fade_in_beats;
+      ofs.f32 = fade_out_beats;
+   }
+
+   // <load.png>
+   public method loadState(Stream ifs) : boolean {
+      // ver
+      short ver = ifs.i16;
+
+      // log2 "FxTimelineModelClip::loadState: ver="+ver;
+
+      if(ver >= 1)
+      {
+         uid    = ifs.i32;
+         start  = ifs.i32;
+         end    = ifs.i32;
+         offset = ifs.i32;
+         name.yacDeserialize(ifs, false/*bRTTI*/);
+         b_mute = ifs.b8;
+         snapshot_idx = ifs.i32;
+         b_release = ifs.b8;
+         fade_in_beats  = ifs.f32;
+         fade_out_beats = ifs.f32;
+
+         return true;
+      }
+      else
+      {
+         logerror "FxTimelineModelClip::loadState: invalid ver="+ver;
+      }
+      return false;
+   }
+}
+
+
+// <class.png>
+class FxTimelineModelTrack {
+   FxTimelineModel *model;
+   FxTimelineModelClip *[] clips;
+   int     track_idx;
+   int     replay_clip_idx_hint;
+   String  name;
+   int     play_state;
+   int     presolo_play_state;
+
+   // int preferred_namespace_idx;  // namespace hint. 0=global
+
+   // boolean b_master_volume;  // 1=apply clip volume (fade in/out) to following tracks
+
+
+   // <method_init.png>
+   public method initTrack(int _trackIdx) {
+      track_idx = _trackIdx;
+
+      play_state = TimelineTrack.STATE_PLAY;
+      presolo_play_state = TimelineTrack.STATE_PLAY;
+   }
+
+   // <method.png>
+   public method copyFrom(FxTimelineModelTrack _o) {
+      // (todo) copy clips (?)
+
+      name = _o.name;
+
+      play_state         = _o.play_state;
+      presolo_play_state = _o.presolo_play_state;
+
+      // preferred_namespace_idx = _o.preferred_namespace_idx;
+   }
+
+   // <method.png>
+   module method exportGetNumActiveClips() : int {
+      int numClips = 0;
+      FxTimelineModelClip *clip;
+      foreach clip in clips
+      {
+         if(!clip.b_mute)
+            numClips++;
+      }
+      return numClips;
+   }
+
+   // <method.png>
+   public method exportToStream(NibbleStream ofs,
+                                int     _loopStart,
+                                boolean _bTiny,
+                                boolean _b8BitIndices,
+                                int     _exportTrackIdx,
+                                int     _numTracks
+                                ) {
+      int numClips = exportGetNumActiveClips();  // caller checked that numClips is > 0
+      log1 "FxTimelineModel::exportToStream: track "+(_exportTrackIdx+1)+"/"+_numTracks+"(\""+name+"\") has "+numClips+" active clip"+Utils.GetPluralString(numClips);
+      if(_bTiny)
+         ofs.i8 = numClips;
+      else
+         ofs.i16 = numClips;
+      FxTimelineModelClip *clip;
+      local Integer lastExportIdx = -1;
+      local Integer lastEndQ = 0;
+      local Integer lastLenQ = 0;
+      foreach clip in clips
+      {
+         if(!clip.b_mute)
+            clip.exportToStream(ofs,
+                                _loopStart,
+                                _bTiny,
+                                _b8BitIndices,
+                                lastExportIdx,
+                                lastEndQ,
+                                lastLenQ
+                                );
+      }
+   }
+
+   // <method_get.png>
+   public method getClipByIndex(local int _idx) : FxTimelineModelClip {
+      return clips.get(_idx);
+   }
+
+   // <method_find.png>
+   public method findClipInRange(int _start, int _end) : FxTimelineModelClip {
+      FxTimelineModelClip *clip;
+      foreach clip in clips
+      {
+         if( (clip.start <= _start < clip.end) ||
+             (clip.start <= _end < clip.end) ||
+             ( (_start <= clip.start) && (_end >= clip.end) )
+             )
+            return clip;
+      }
+      return null;
+   }
+
+   // <method.png>
+   public method handleShiftSnapshotIds(int _idxStart, int _shift) {
+      FxTimelineModelClip *clip;
+      foreach clip in clips
+      {
+         if(clip.snapshot_idx >= _idxStart)
+            clip.snapshot_idx = clip.snapshot_idx + _shift;
+      }
+   }
+
+   // <method.png>
+   public method handleSwapSnapshots(int _snapshotIdxA, int _snapshotIdxB) {
+      FxTimelineModelClip *clip;
+      foreach clip in clips
+      {
+         if(clip.snapshot_idx == _snapshotIdxA)
+            clip.snapshot_idx = _snapshotIdxB;
+         else if(clip.snapshot_idx == _snapshotIdxB)
+            clip.snapshot_idx = _snapshotIdxA;
+      }
+   }
+
+   // <method_find.png>
+   public method findNumSnapshotRefsBySnapshotIdx(int _snapshotIdx) : int {
+      int numRefs = 0;
+      FxTimelineModelClip *clip;
+      foreach clip in clips
+      {
+         if(clip.snapshot_idx == _snapshotIdx)
+            numRefs++;
+      }
+      return numRefs;
+   }
+
+   // <method_add.png>
+   public =replay= method addClip(FxTimelineModelClip _clip) : FxTimelineModelClip {
+      _clip.track_idx = track_idx;
+      _clip.parent_model_track <= this;
+      clips.add(#(deref _clip));
+   }
+
+   // <method_new.png>
+   public =replay= method newClip() : FxTimelineModelClip {
+      FxTimelineModelClip clip <= new FxTimelineModelClip;
+      clip.initClip();
+      addClip(deref clip);
+      return clip;
+   }
+
+   // <method_new.png>
+   public method newClipInit(int _uid, int _start, int _end) : FxTimelineModelClip {
+      FxTimelineModelClip clip <= newClip();
+      clip.uid   = _uid;
+      clip.start = _start;
+      clip.end   = _end;
+      return clip;
+   }
+
+   // <method_new.png>
+   public method newClipInitAutoId(int _start, int _end) : FxTimelineModelClip {
+      FxTimelineModelClip clip <= newClip();
+      clip.uid   = model.next_clip_uid++;
+      clip.start = _start;
+      clip.end   = _end;
+      return clip;
+   }
+
+   // <method_remove.png>
+   public =replay= method unlinkClip(FxTimelineModelClip _clip) : FxTimelineModelClip {
+      return clips.unlink(_clip);
+   }
+
+   // <method.png>
+   public =replay= method sortClipsByStartPosition() {
+      local IntArray iaStart;
+      FxTimelineModelClip *clip;
+      foreach clip in clips
+      {
+         iaStart.add(clip.start);
+      }
+      local IntArray iaSorted;
+      iaStart.sortByValue(iaSorted);
+      clips.rearrange(iaSorted);
+   }
+
+   // <method_remove.png>
+   public =replay= method deleteClip(FxTimelineModelClip _clip) {
+      int idx = clips.indexOfPointer(_clip, 0);
+      if(idx >= 0)
+         clips.delete(idx);
+   }
+
+   // <method.png>
+   public method mergeClips(int _uidL, int _uidR) : boolean {
+      // (todo) mergeClips
+      return false;
+   }
+
+   // // <method_set.png>
+   // public =replay= method setEnableMasterVolume(boolean _bEnable) {
+   //    b_master_volume = _bEnable;
+   // }
+
+   // <method_get.png>
+   public method isMuted() : boolean {
+      return (TimelineTrack.STATE_MUTE == play_state);
+   }
+
+   // <save.png>
+   public method saveState(Stream ofs) {
+      // ver
+      ofs.i16 = 1;
+
+      // name
+      name.yacSerialize(ofs, false/*bRTTI*/);
+
+      // play state
+      ofs.i8 = play_state;
+
+      // presolo play state
+      ofs.i8 = presolo_play_state;
+
+      // clips
+      ofs.i16 = clips.numElements;
+      FxTimelineModelClip *clip;
+      foreach clip in clips
+      {
+         clip.saveState(ofs);
+      }
+
+      // // Preferred namespace idx (vx+)
+      // ofs.i8 = preferred_namespace_idx;
+
+      // // Master-Volume mode (vx+)
+      // ofs.i8 = b_master_volume;
+   }
+
+   // <load.png>
+   public method loadState(Stream ifs, boolean _bKeepLaneSends) : boolean {
+      // ver
+      short ver = ifs.i16;
+
+      if(ver >= 1)
+      {
+         // name
+         name.yacDeserialize(ifs, false/*bRTTI*/);
+
+         // play_state
+         play_state = ifs.i8;
+
+         // presolo play_state
+         presolo_play_state = ifs.i8;
+
+         // clips
+         clips.free();
+         int numClips = ifs.u16;
+         // log2 "FxTimelineModelTrack::loadState: numClips="+numClips;
+         int clipNr = 0;
+         loop(numClips)
+         {
+            FxTimelineModelClip clip <= newClip();
+            if(!clip.loadState(ifs))
+            {
+               logerror "FxTimelineModelTrack::loadState: failed to load clip "+clipNr+"/"+numClips;
+               return false;
+            }
+            if(clip.uid >= model.next_clip_uid)
+               model.next_clip_uid = clip.uid + 1;
+            clipNr++;
+         }
+
+         // if(ver >= x)
+         // {
+         //    // Preferred namespace idx (vx+)
+         //    preferred_namespace_idx = ifs.u8;
+         // }
+
+         // if(ver >= x)
+         // {
+         //    // Master-Volume mode (vx+)
+         //    b_master_volume = ifs.b8;
+         // }
+
+         if(1) log2 "FxTimelineModelTrack::loadState: END read track_idx="+track_idx;
+
+         return true;
+      }
+      else
+      {
+         logerror "FxTimelineModelTrack::loadState: invalid ver="+ver;
+      }
+      return false;
+   }
+}
+
+
+// <class.png>
+class FxTimelineModel {
+   define int UNITS_PER_QUARTER = 1024;  // PPQ   (1024=1 quarter)
+   define int DEFAULT_NUM_UNITS_PER_BEAT = 1024;  // PPQ   (1024=1 quarter)
+   define int DEFAULT_NUM_BEATS_PER_BAR  = 4;     // 4/4
+   define int DEFAULT_NUM_UNITS_PER_BAR  = (DEFAULT_NUM_BEATS_PER_BAR * DEFAULT_NUM_UNITS_PER_BEAT);
+   define int DEFAULT_CANVAS_SIZE = 32/*bars*/ * DEFAULT_NUM_UNITS_PER_BAR;
+
+   FxTimeline *parent_fx_timeline;
+
+   int   num_units_per_beat;
+   int   num_beats_per_bar;
+   int   canvas_size;        // grid units (mirrored to Timeline::canvas_size in timelineInitTracks())
+   float beats_per_minute;   // when FxTimeline b_use_project_bpm=maybe
+   int   loop_start;
+   int   loop_len;
+
+   String name;  // "pattern" name
+
+   FxTimelineModelTrack *[] tracks;
+   int solo_track_idx;
+
+   TimelineEditorState editor_state;
+
+   static FxTimelineModelClip *[] clipboard;
+   int clipboard_w;  // num units
+   int clipboard_h;  // num tracks
+
+   int next_clip_uid;
+
+
+   // <method_init.png>
+   public method initModel(boolean _bLoad) {
+
+      next_clip_uid = 1;
+
+      num_units_per_beat = DEFAULT_NUM_UNITS_PER_BEAT;
+      num_beats_per_bar  = DEFAULT_NUM_BEATS_PER_BAR;
+      canvas_size        = DEFAULT_CANVAS_SIZE;
+      beats_per_minute   = 120.0f;
+      loop_start         = 0;
+      loop_len           = FxTimelineModel.DEFAULT_NUM_UNITS_PER_BAR * 2;
+
+      // Debug: create random tracks + clips
+      if(0)
+      {
+         debugCreateRandomTracksAndClips();
+      }
+
+      // Create empty tracks
+      if(!_bLoad)
+      {
+         loop(4)
+            newTrack();
+      }
+
+      solo_track_idx = -1;
+   }
+
+   // <method.png>
+   protected method debugCreateRandomTracksAndClips() {
+      FxTimelineModelTrack *track;
+      FxTimelineModelClip *clip;
+
+      int numUnitsPerBar = num_units_per_beat * num_beats_per_bar;
+
+      srand(0x12345678);
+      int y = 0;
+      loop(20)
+         // loop(1)
+      {
+         int x = 0;
+         track <= newTrack();
+         // loop(400)
+         loop(10)
+         {
+            int skipX = rand(10) * numUnitsPerBar;
+            int lenX = numUnitsPerBar + rand(8)*numUnitsPerBar;
+            x += skipX;
+            if(x < canvas_size)
+            {
+               if( (x+lenX) > canvas_size )
+                  lenX = canvas_size - x;
+               clip <= track.newClipInit(next_clip_uid++, x, x + lenX);
+               clip.autoGenName();
+            }
+
+            x += lenX;
+         }
+         y++;
+      }
+   }
+
+   // <replay.png>
+   public method invalidateClipIndexHints() {
+      local FxTimelineModelTrack *track;
+      foreach track in tracks
+      {
+         track.replay_clip_idx_hint = -1;
+      }
+   }
+
+   // <method_new.png>
+   protected =replay= method newTrack() : FxTimelineModelTrack {
+      log2 "FxTimelineModel::newTrack: idx="+tracks.numElements;
+      FxTimelineModelTrack track <= new FxTimelineModelTrack;
+      track.initTrack(tracks.numElements/*trackIdx*/);
+      track.model <= this;
+      tracks.add(#(deref track));
+      return track;
+   }
+
+   // <method_new.png>
+   public =replay= method newTrackAt(int _idx) : FxTimelineModelTrack {
+      if(_idx > tracks.numElements)
+         _idx = tracks.numElements;
+      log2 "FxTimelineModel::newTrackAt: idx="+_idx;
+      FxTimelineModelTrack track <= new FxTimelineModelTrack;
+      track.initTrack(tracks.numElements/*trackIdx*/);
+      track.model <= this;
+      tracks.insert(_idx, #(deref track));
+      return track;
+   }
+
+   // <method_remove.png>
+   public =replay= method deleteTrack(int _idx) : boolean {
+      if(0 <= _idx < tracks.numElements)
+      {
+         log2 "FxTimelineModel::deleteTrack: idx="+_idx;
+         tracks.delete(_idx);
+         return true;
+      }
+      return false;
+   }
+
+   // <method_get.png>
+   public method haveAnyClips() : boolean {
+      FxTimelineModelTrack *track;
+      foreach track in tracks
+      {
+         if!(track.clips.isEmpty())
+            return true;
+      }
+      return false;
+   }
+
+   // <method_find.png>
+   public method findClipByUID(int _uid) : FxTimelineModelClip {
+      FxTimelineModelTrack *track;
+      foreach track in tracks
+      {
+         FxTimelineModelClip *clip;
+         foreach clip in track.clips
+         {
+            if(clip.uid == _uid)
+               return clip;
+         }
+      }
+      return null;
+   }
+
+   // <method.png>
+   public method copyClipSelectionToClipboard(IntArray _clipUIDs) {
+      clipboard.free();
+      int uid;
+      int minStart = (1<<30);
+      int maxEnd = 0;
+      int minTrackIdx = 9999999;
+      int maxTrackIdx = 0;
+      FxTimelineModelClip *cbClip;
+      foreach uid in _clipUIDs
+      {
+         FxTimelineModelClip clip <= findClipByUID(uid);
+         if(null != clip)
+         {
+            minTrackIdx = mathMini(minTrackIdx, clip.track_idx);
+            minStart = mathMini(minStart, clip.start);
+
+            maxTrackIdx = mathMaxi(maxTrackIdx, clip.track_idx);
+            maxEnd = mathMaxi(maxEnd, clip.end);
+
+            cbClip <= new FxTimelineModelClip;
+            cbClip.initClip();
+            cbClip.copyFrom(clip, true/*bCopyTrackIdx*/);
+            clipboard.add(#(deref cbClip));
+         }
+      }
+
+      // Adjust clip position so that left/top clip is at (units=0; track_idx=0)
+      foreach cbClip in clipboard
+      {
+         cbClip.start     = cbClip.start - minStart;
+         cbClip.end       = cbClip.end - minStart;
+         cbClip.track_idx = cbClip.track_idx - minTrackIdx;
+      }
+
+      clipboard_w = maxEnd - minStart;
+      clipboard_h = maxTrackIdx - minTrackIdx + 1;
+
+      local String sMsg <= "copy "+clipboard.numElements+" clip(s) geo=("+clipboard_w+";"+clipboard_h+")";
+      log2 "FxTimelineModel::copyClipSelectionToClipboard: "+sMsg;
+      loginfo sMsg;
+   }
+
+   // <method.png>
+   public method setClipboardToNewSnapshotClip(int _snapshotIdx, int _numUnits) {
+      clipboard.free();
+      local FxTimelineModelClip cbClip;
+      cbClip.initClip();
+      cbClip.snapshot_idx = _snapshotIdx;
+      cbClip.end = _numUnits;
+      local String sMsg <= "snapshotIdx="+_snapshotIdx+" numUnits"+_numUnits;
+      log1 "FxTimelineModel::setClipboardToNewSnapshotClip: "+sMsg;
+      loginfo sMsg;
+      clipboard.add(#(deref cbClip));
+   }
+
+   // <method_get.png>
+   public method haveClipsInRect(int _units, int _trackIdx, int _numUnits, int _numTracks) : boolean {
+      int trackIdx = _trackIdx;
+      loop(_numTracks)
+      {
+         FxTimelineModelTrack track <= tracks.get(trackIdx);
+         if(null != track)
+         {
+            FxTimelineModelClip *clip;
+            foreach clip in track.clips
+            {
+               if( (clip.start <= _units < clip.end) ||
+                   (clip.start <= (_units + _numUnits) < clip.end) ||
+                   ( (_units <= clip.start) && ((_units + _numUnits) >= clip.end) )
+                   )
+                  return true;
+            }
+         }
+
+         // Next tracks
+         trackIdx++;
+      }
+      return false;
+   }
+
+   // <method_get.png>
+   public method canPasteClipboard(int _units, int _trackIdx) : boolean {
+      if( (_units + clipboard_w) <= canvas_size )
+      {
+         if( (_trackIdx + clipboard_h) <= tracks.numElements )
+         {
+            FxTimelineModelClip *cbClip;
+            foreach cbClip in clipboard
+            {
+               int destTrackIdx = _trackIdx + cbClip.track_idx;
+               FxTimelineModelTrack track <= tracks.get(destTrackIdx);
+               int newStart = cbClip.start + _units;
+               int newEnd   = cbClip.end   + _units;
+
+               if(null != track.findClipInRange(newStart, newEnd))
+                  return false;
+            }
+            return true;
+         }
+      }
+      return false;
+   }
+
+   // <method_add.png>
+   public method pasteClipboard(int _units, int _trackIdx) : boolean {
+      if( (_units + clipboard_w) <= canvas_size )
+      {
+         if( (_trackIdx + clipboard_h) <= tracks.numElements )
+         {
+            FxTimelineModelClip *cbClip;
+            foreach cbClip in clipboard
+            {
+               int destTrackIdx = _trackIdx + cbClip.track_idx;
+               FxTimelineModelTrack track <= tracks.get(destTrackIdx);
+               FxTimelineModelClip clip <= track.newClip();
+               clip.uid = next_clip_uid++;
+               clip.copyFrom(cbClip, false/*bCopyTrackIdx*/);
+               clip.start += _units;
+               clip.end   += _units;
+               clip.autoGenName();
+            }
+            return true;
+         }
+      }
+      return false;
+   }
+
+   // <method.png>
+   public method handleShiftSnapshotIds(int _idxStart, int _shift) {
+      FxTimelineModelTrack *track;
+      foreach track in tracks
+      {
+         track.handleShiftSnapshotIds(_idxStart, _shift);
+      }
+   }
+
+   // <method.png>
+   public method handleSwapSnapshots(int _snapshotIdxA, int _snapshotIdxB) {
+      FxTimelineModelTrack *track;
+      foreach track in tracks
+      {
+         track.handleSwapSnapshots(_snapshotIdxA, _snapshotIdxB);
+      }
+   }
+
+   // <method_find.png>
+   public method findNumSnapshotRefsBySnapshotIdx(int _snapshotIdx) : int {
+      int numRefs = 0;
+      FxTimelineModelTrack *track;
+      foreach track in tracks
+      {
+         numRefs += track.findNumSnapshotRefsBySnapshotIdx(_snapshotIdx);
+      }
+      return numRefs;
+   }
+
+   // <method_get.png>
+   public method getClipboardNumUnits() : int {
+      int ret = 0;
+      if(null != clipboard)
+      {
+         if(clipboard.numElements > 0)
+         {
+            FxTimelineModelClip *modelClip;
+            int tMin = 99999999;
+            int tMax = 0;
+            foreach modelClip in clipboard
+            {
+               tMin = mathMini(tMin, modelClip.start);
+               tMax = mathMaxi(tMax, modelClip.end);
+            }
+            ret = tMax - tMin;
+         }
+      }
+      return ret;
+   }
+
+   // <method.png>
+   public method exportToStream(NibbleStream ofs, boolean _bTiny, boolean _b8BitIndices) {
+      if(_bTiny)
+      {
+         // // ofs.i12 = loop_start / 256;   // 1024ppq => 4ppq (1/16th). max=4095 => 1023 beats => ~8.5min @120bpm
+         // // ofs.i12 = (loop_start + loop_len) / 256;
+         ofs.i12 = loop_len / 256;
+      }
+      else
+      {
+         // // ofs.i16 = loop_start / 64;   // 1024ppq => 16ppq (1/64th). max=65535 => 1023 beats => ~8.5min @120bpm
+         // // ofs.i16 = (loop_start + loop_len) / 64;
+         ofs.i16 = loop_len / 64;
+      }
+      FxTimelineModelTrack *track;
+      int numTracks = 0;
+      foreach track in tracks
+      {
+         if(!track.isMuted() && track.exportGetNumActiveClips() > 0)
+            numTracks++;
+      }
+      log1 "FxTimelineModel::exportToStream: timeline \""+name+"\" has "+numTracks+" active track"+Utils.GetPluralString(numTracks);
+      if(numTracks > 0)
+      {
+         if(_bTiny)
+            ofs.i4 = numTracks - 1;
+         else
+            ofs.i8 = numTracks - 1;
+         int exportTrackIdx = 0;
+         foreach track in tracks
+         {
+            if(!track.isMuted() && track.exportGetNumActiveClips() > 0)
+            {
+               track.exportToStream(ofs, loop_start, _bTiny, _b8BitIndices, exportTrackIdx, numTracks);
+               exportTrackIdx++;
+            }
+         }
+      }
+      else
+      {
+         Global.Error("export: Timeline has no active tracks");
+      }
+   }
+
+   // <save.png>
+   public method saveState(Stream ofs) {
+      // ver
+      ofs.i16 = 1;
+
+      // num units per beat
+      ofs.i16 = num_units_per_beat;
+
+      // num beats per bar
+      ofs.i8 = num_beats_per_bar;
+
+      // solo track
+      ofs.i8 = solo_track_idx;
+
+      // canvas size
+      ofs.i32 = canvas_size;
+
+      // beats_per_minute
+      ofs.f32 = beats_per_minute;
+
+      // loop_start
+      ofs.i32 = loop_start;
+
+      // loop_len
+      ofs.i32 = loop_len;
+
+      // name
+      name.yacSerialize(ofs, false/*bRTTI*/);
+
+      // tracks
+      ofs.i16 = tracks.numElements;
+      FxTimelineModelTrack *track;
+      foreach track in tracks
+      {
+         track.saveState(ofs);
+      }
+
+      editor_state.saveState(ofs);
+   }
+
+   // <save.png>
+   public method saveStateToBuffer(Buffer _b) {
+      local DummyStream ds;
+      ds.offset = 0;
+      ds.size = 0;
+      saveState(ds);
+
+      _b.size = ds.offset;
+      _b.offset = 0;
+      saveState(_b);
+      _b.offset = 0;
+   }
+
+   // <load.png>
+   public method loadState(Stream ifs) : boolean {
+      // ver
+      short ver = ifs.i16;
+      log2 "FxTimelineModel::loadState: ver="+ver;
+
+      tracks.free();
+
+      next_clip_uid = 1;
+
+      if(ver >= 1)
+      {
+         // num units per beat
+         num_units_per_beat = ifs.u16;
+
+         // num beats per bar
+         num_beats_per_bar = ifs.u8;
+
+         // solo track
+         solo_track_idx = ifs.s8;
+
+         // canvas size
+         canvas_size = ifs.i32;
+
+         // beats_per_minute
+         beats_per_minute = ifs.f32;
+
+         // loop_start
+         loop_start = ifs.i32;
+
+         // loop_len
+         loop_len = ifs.i32;
+
+         // name
+         name.yacDeserialize(ifs, false/*bRTTI*/);
+
+         // tracks
+         tracks.free();
+         int numTracks = ifs.u16;
+         int trackNr = 0;
+         loop(numTracks)
+         {
+            FxTimelineModelTrack track <= newTrack();
+            if(!track.loadState(ifs, false/*bKeepLaneSends*/))
+            {
+               logerror "FxTimelineModel::loadState: failed to load track "+trackNr+"/"+numTracks;
+               return false;
+            }
+            trackNr++;
+         }
+
+         return editor_state.loadState(ifs);
+      }
+      else
+      {
+         logerror "FxTimelineModel::loadState: invalid ver="+ver;
+      }
+      return false;
+   }
+
+   // <load.png>
+   public =replay= method loadStateFromBuffer(Buffer _b) : boolean {
+      _b.offset = 0;
+      return loadState(_b);
+   }
+
+}

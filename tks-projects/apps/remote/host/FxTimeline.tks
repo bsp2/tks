@@ -1,0 +1,691 @@
+// ----
+// ---- file   : FxTimeline.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 10Aug2026
+// ---- changed: 11Aug2026, 12Aug2026, 13Aug2026, 14Aug2026, 15Aug2026, 27Sep2026, 03Dec2026
+// ----
+// ----
+// ----
+
+module MFxTimeline;
+
+use namespace ui;
+namespace remote;
+
+
+// <class.png>
+class FxTimeline {
+   define int MAX_REPLAY_TRACKS = 16;
+   define int MAX_TIMELINES     = 128;
+
+   FxTimelineModel *edit_model;
+   FxTimelineModel *replay_model;
+   FxTimelineModel *[] all_models;   // all (128) timelines
+
+   FxTimelineReplayTrack *[] replay_tracks;
+
+   // current play position in timeline units (1024 ticks per beat/quarter, see FxTimelineModel.DEFAULT_NUM_UNITS_PER_BEAT)
+   int   play_pos;
+   float num_tick_ms_left;  // millisec
+   int   loop_start;  // copied from last selected FxTimelineModel
+   int   loop_len;
+   int   queued_loop_start;  // -1=none queued
+   int   queued_loop_len;
+
+   float   beats_per_minute;
+   boolean b_use_project_bpm;  // false=use global timeline BPM, true=use project BPM, maybe=use timeline BPM
+
+   boolean b_playing;
+
+
+   // <method_init.png>
+   public method initFxTimeline() {
+
+      beats_per_minute = 120.0f;
+      b_use_project_bpm = true;
+
+      loop_start = 0;
+      loop_len   = FxTimelineModel.DEFAULT_NUM_UNITS_PER_BAR * 2;
+
+      queued_loop_start = -1;
+
+      all_models.alloc(MAX_TIMELINES);
+      all_models.useAll();
+
+      edit_model <= newModelAt(0, false/*bLoad*/);
+      selectReplayModelByIndex_NoSync(0);
+
+      int trackIdx = 0;
+      loop(MAX_REPLAY_TRACKS)
+      {
+         FxTimelineReplayTrack replayTrack <= new FxTimelineReplayTrack;
+         replayTrack.init(this, trackIdx++);
+         replay_tracks.add(#(deref replayTrack));
+      }
+   }
+
+   // <method_new.png>
+   public =replay= method newModelAt(int _idx, boolean _bLoad) : FxTimelineModel {
+      log2 "FxTimeline::newModelAt: idx="+_idx;
+      FxTimelineModel m <= new FxTimelineModel;
+      m.initModel(_bLoad);
+      m.parent_fx_timeline <= this;
+      all_models[_idx] = deref m;
+      return m;
+   }
+
+   // <method.png>
+   public =replay= method selectEditModelByIndex(int _idx) {
+      edit_model <= all_models.get(_idx);
+   }
+
+   // <method.png>
+   public method selectReplayModelByIndex_NoSync(local int _idx) {
+      allNotesOff(true/*bRelease*/);
+      replay_model <= all_models.get(_idx);
+      if(null != replay_model)
+      {
+         local int relPlayPos = play_pos - loop_start;
+         if(relPlayPos < 0) relPlayPos = 0;
+
+         loop_start = replay_model.loop_start;
+         loop_len   = replay_model.loop_len;
+
+         relPlayPos = (relPlayPos % loop_len);
+         play_pos = loop_start + relPlayPos;
+
+         replay_model.invalidateClipIndexHints();
+      }
+   }
+
+   // <method.png>
+   public =replay= method selectReplayModelByIndex_Sync(local int _idx) {
+      selectReplayModelByIndex_NoSync(_idx);
+   }
+
+   // <method_get.png
+   public method getModelIndex(FxTimelineModel _model) : int {
+      return all_models.indexOfPointer(_model, 0);
+   }
+
+   // <method_get.png
+   public method getEditModelIndex() : int {
+      return all_models.indexOfPointer(edit_model, 0);
+   }
+
+   // <method_get.png
+   public method getModelByIndex(int _idx) : FxTimelineModel {
+      return all_models.get(_idx);
+   }
+
+   // <method_get.png
+   public method getEditModel() : FxTimelineModel {
+      return edit_model;
+   }
+
+   // <method_exit.png>
+   public method exit() {
+      FxTimelineReplayTrack *replayTrack;
+      foreach replayTrack in replay_tracks
+      {
+         replayTrack.exit();
+      }
+      replay_tracks.free();
+   }
+
+   // <method.png>
+   public method stopVoices() {
+      FxTimelineReplayTrack *replayTrack;
+      foreach replayTrack in replay_tracks
+      {
+         replayTrack.reset();
+      }
+   }
+
+   // <method_init.png>
+   public method copyFrom(FxTimeline _o, boolean _bCopyEditIdx) {
+      play_pos         = _o.play_pos;
+      num_tick_ms_left = _o.num_tick_ms_left;
+      loop_start       = _o.loop_start;
+      loop_len         = _o.loop_len;
+
+      beats_per_minute   = _o.beats_per_minute;
+      b_use_project_bpm  = _o.b_use_project_bpm;
+
+      FxTimelineReplayTrack *replayTrack;
+      int replayTrackIdx = 0;
+      foreach replayTrack in replay_tracks
+      {
+         replayTrack.copyFrom(_o.replay_tracks.get(replayTrackIdx++));
+      }
+   }
+
+   // <method.png>
+   public method handleShiftSnapshotIds(int _idxStart, int _shift) {
+      FxTimelineModel *m;
+      foreach m in all_models
+      {
+         if(null != m)
+            m.handleShiftSnapshotIds(_idxStart, _shift);
+      }
+   }
+
+   // <method.png>
+   public method handleSwapSnapshots(int _smpIdxA, int _smpIdxB) {
+      FxTimelineModel *m;
+      foreach m in all_models
+      {
+         if(null != m)
+            m.handleSwapSnapshots(_smpIdxA, _smpIdxB);
+      }
+   }
+
+   // <method_find.png>
+   public method findNumSnapshotRefsBySnapshotIdx(int _snapshotIdx) : int {
+      int numRefs = 0;
+      FxTimelineModel *m;
+      foreach m in all_models
+      {
+         if(null != m)
+            numRefs += m.findNumSnapshotRefsBySnapshotIdx(_snapshotIdx);
+      }
+      return numRefs;
+   }
+
+   // <method_get.png>
+   public method getCurrentReplayBPM() : float {
+      if(false == b_use_project_bpm)
+         return beats_per_minute;
+      else if(maybe == b_use_project_bpm && null != replay_model)
+         return replay_model.beats_per_minute;
+      return current_project.bpm;
+   }
+
+   // <method_get.png>
+   public method getCurrentEditBPM() : float {
+      if(false == b_use_project_bpm)
+         return beats_per_minute;
+      else if(maybe == b_use_project_bpm && null != edit_model)
+         return edit_model.beats_per_minute;
+      return current_project.bpm;
+   }
+
+   // <method_get.png>
+   public =replay= getPlayPos() : int {
+      return play_pos;
+   }
+
+   // <method_set.png>
+   public method setOrQueueLoop(int _start, int _len) {
+      // called by FxTimelineEditor::timelineSetLoop() (while =replay= is locked)
+      if(b_playing)
+      {
+         // Play (and copy to loop_start/len) when current loop ends
+         if(queued_loop_start == _start)
+         {
+            // Sync to end of next bar
+            int numUnitsPerBeat =
+               (null != replay_model)
+               ? replay_model.num_units_per_beat
+               : FxTimelineModel.DEFAULT_NUM_UNITS_PER_BEAT
+               ;
+            int numBeatsPerBar =
+               (null != replay_model)
+               ? replay_model.num_beats_per_bar
+               : FxTimelineModel.DEFAULT_NUM_BEATS_PER_BAR
+               ;
+            int numUnitsPerBar = numBeatsPerBar * numUnitsPerBeat;
+            int qBeat= ((play_pos/numUnitsPerBar)+1)*numUnitsPerBar;
+            if(qBeat < (loop_start + loop_len))
+            {
+               if(play_pos < qBeat)
+               {
+                  loop_len = (qBeat - loop_start);
+               }
+            }
+         }
+         queued_loop_start = _start;
+         queued_loop_len   = _len;
+      }
+      else
+      {
+         // Set immediately
+         loop_start = _start;
+         loop_len   = _len;
+      }
+   }
+
+   // <replay.png>
+   protected method allNotesOff(local boolean _bRelease) {
+      // Start release phase
+      // // log3 "FxTimeline::allNotesOff: #rt="+replay_tracks.numElements;
+      local FxTimelineReplayTrack *replayTrack;
+      foreach replayTrack in replay_tracks
+      {
+         replayTrack.allNotesOff(_bRelease);
+      }
+   }
+
+   // <replay.png>
+   public method resetAll(local Snapshot _snapshotOrNull) {
+      // Immediately cut voices
+      local FxTimelineReplayTrack *replayTrack;
+      foreach replayTrack in replay_tracks
+      {
+         replayTrack.resetAll(_snapshotOrNull);
+      }
+   }
+
+   // <save.png>
+   public method saveState(Stream ofs) {
+
+      // Version
+      ofs.i16 = 1;
+
+      // Play pos
+      ofs.i32 = play_pos;
+
+      // Loop
+      ofs.i32 = loop_start;
+      ofs.i32 = loop_len;
+
+      // BPM
+      ofs.f32 = beats_per_minute;
+
+      // Use-Project-BPM
+      ofs.i8 = b_use_project_bpm;
+
+      // Models
+      int modelIdx = 0;
+      ofs.i8 = all_models.numElements;
+      loop(all_models.numElements)
+      {
+         FxTimelineModel m <= all_models.get(modelIdx);
+         if(null != m && m.haveAnyClips())
+         {
+            ofs.i8 = 1;  // used flag
+            m.saveState(ofs);
+         }
+         else
+         {
+            ofs.i8 = 0;  // unused flag
+         }
+         modelIdx++;
+      }
+
+      // Replay model idx
+      ofs.i8 = all_models.indexOfPointer(replay_model, 0);
+
+      // Edit model idx
+      ofs.i8 = all_models.indexOfPointer(edit_model, 0);
+   }
+
+   // <load.png>
+   public method loadState(Stream ifs) : boolean {
+      short ver;
+      boolean bDebug = 0;
+
+      // Read version
+      ver = ifs.u16;
+
+      if(ver >= 1)
+      {
+         // Play pos
+         play_pos = ifs.i32;
+
+         // Loop
+         loop_start = ifs.i32;
+         loop_len   = ifs.i32;
+         if(bDebug) log2 "FxTimeline::loadState: read loop_start="+loop_start+" loop_len="+loop_len;
+
+         // BPM
+         beats_per_minute = ifs.f32;
+
+         // Use-Project-BPM
+         b_use_project_bpm = ifs.s8;
+
+         // Models
+         int numModels = ifs.u8;
+         if(bDebug) log2 "FxTimeline::loadState: read numModels="+numModels;
+         if(MAX_TIMELINES == numModels)
+         {
+            all_models.alloc(MAX_TIMELINES);
+            all_models.useAll();
+
+            int modelIdx = 0;
+            loop(numModels)
+            {
+               if(0 != ifs.b8)  // used ?
+               {
+                  FxTimelineModel m <= newModelAt(modelIdx, true/*bLoad*/);
+                  if(bDebug) log2 "FxTimeline::loadState: read modelIdx="+modelIdx;
+                  if(!m.loadState(ifs))
+                  {
+                     logfatal "FxTimeline::loadState: failed to load modelIdx="+modelIdx;
+                     return false;
+                  }
+                  else
+                  {
+                     // unused (empty slot)
+                  }
+               }
+               else
+               {
+                  if(bDebug) log2 "FxTimeline::loadState: skip modelIdx="+modelIdx;
+               }
+               modelIdx++;
+            }
+         }
+         else
+         {
+            logfatal "FxTimeline::loadState: invalid numModels="+numModels+" (expected "+MAX_TIMELINES+")";
+            return false;
+         }
+
+         // Replay model idx
+         int replayModelIdx = ifs.u8;
+         if(bDebug) log2 "FxTimeline::loadState: read replayModelIdx="+replayModelIdx;
+         replay_model <= all_models.get(replayModelIdx);
+
+         // Edit model idx
+         int editModelIdx = ifs.u8;
+         if(bDebug) log2 "FxTimeline::loadState: read editModelIdx="+editModelIdx;
+         edit_model <= all_models.get(editModelIdx);
+
+         return true;
+      }
+      else
+      {
+         logerror "FxTimeline::loadState: invalid ver="+ver;
+      }
+
+      return false;
+   }
+
+   // <replay.png>
+   public =replay= method toggleReplay(int _playPos) {
+      // called from UI (SPACE key)
+      // log2 "toggleReplay: _playPos="+_playPos;
+
+      queued_loop_start = -1;
+
+      if(b_playing)
+      {
+         b_playing = false;
+
+         FxTimelineReplayTrack *replayTrack;
+         foreach replayTrack in replay_tracks
+         {
+            replayTrack.reset();
+         }
+
+         if(null != replay_model)
+            replay_model.invalidateClipIndexHints();
+      }
+      else
+      {
+         replay_model <= edit_model;
+         if(null != replay_model)
+            replay_model.invalidateClipIndexHints();
+         b_playing = true;
+         num_tick_ms_left = 0.0f;
+      }
+
+      play_pos = _playPos;
+
+      PageStart pgStart <= root_form.pg_start;
+      pgStart.updateAnimate();
+      pgStart.handleAnimateChanged(false/*bToggleReplay*/);
+
+      if(!b_playing)
+         process(0.0f/*deltaMS*/, true/*bSeek*/);
+
+      log2 "FxTimeline::toggleReplay: b_playing="+b_playing;
+   }
+
+   // <replay.png>
+   public method resetAllControllers(local int _replayTrackIdx) {
+      // -1==replayTrackIdx: reset all replay tracks
+      local FxTimelineReplayTrack *replayTrack;
+
+      if(_replayTrackIdx < 0)
+      {
+         // Reset all replay tracks
+         foreach replayTrack in replay_tracks
+         {
+            replayTrack.resetFadeInOut();
+         }
+      }
+      else
+      {
+         // Reset single replay track
+         replayTrack <= replay_tracks.get(_replayTrackIdx % MAX_REPLAY_TRACKS);
+         if(null != replayTrack)
+         {
+            replayTrack.resetFadeInOut();
+         }
+      }
+   }
+
+   // <replay.png>
+   public method process(float _deltaMS, boolean _bSeek) {
+      local boolean bDebug = 0;
+
+      // log2 "process(deltaMS="+_deltaMS+" bSeek="+_bSeek+") play_pos="+play_pos;
+      if(0 == _deltaMS && !_bSeek)
+         Utils.Backtrace();
+
+      local float bpm = getCurrentReplayBPM();
+      local float numFramesPerBeat = 48000.0f * (60.0f / bpm);
+      local int numUnitsPerBeat =
+         (null != replay_model)
+         ? replay_model.num_units_per_beat
+         : FxTimelineModel.DEFAULT_NUM_UNITS_PER_BEAT
+         ;
+      local float numFramesPerUnit = numFramesPerBeat / numUnitsPerBeat;
+      local float numUnitsPerMS = 48000.0f / (1000.0f * numFramesPerUnit);
+      local float numMSPerUnit = (1000.0f * numFramesPerUnit) / 48000.0f;
+
+      local FxTimelineModelTrack  *track;
+      local FxTimelineReplayTrack *replayTrack;
+      local FxTimelineModelClip   *clip;
+      local FxTimelineModelClip   *clipPrev;
+      local FxTimelineModelClip   *clipNext;
+      local int trackIdx;
+      local int clipIdx;
+      local int playPos;
+      local int playPosQ;  // quantized play pos
+      local int unitsQ;
+
+      if(_bSeek)
+         num_tick_ms_left = 0.0f;
+      else
+         num_tick_ms_left -= _deltaMS;
+
+      while(num_tick_ms_left <= 0.0f)
+      {
+         if(b_playing || _bSeek)
+         {
+            if(null != replay_model)
+            {
+               // Start / stop clips at play_pos and update volume
+               trackIdx = 0;
+               foreach track in replay_model.tracks
+               {
+                  // log2 "process trackIdx="+trackIdx+" --------------------------------------";
+                  if(_bSeek)
+                     track.replay_clip_idx_hint = -1;
+
+                  // can be null if FxTimeline.MAX_REPLAY_TRACKS is exceeded
+                  replayTrack <= replay_tracks.get(trackIdx);
+
+                  local boolean bCalcStartOffset = (-1 == track.replay_clip_idx_hint);  // after seek
+                  clipIdx = mathMaxi(0, track.replay_clip_idx_hint);
+                  local boolean bClipStarted = false;
+                  for(;;)
+                  {
+                     clip <= track.getClipByIndex(clipIdx);
+                     if(null != clip)
+                     {
+                        // log2 "clip.start="+clip.start+" end="+clip.end+" play_pos="+play_pos;
+                        if(clip.start == play_pos || (bCalcStartOffset && (clip.start <= play_pos < clip.end)))
+                        {
+                           // Start clip
+                           if(bDebug) log3 "FxTimeline: start clip uid="+clip.uid+" range=("+clip.start+","+clip.end+") track_idx="+track.track_idx;
+                           track.replay_clip_idx_hint = clipIdx;
+                           if(!clip.b_mute && !track.isMuted())
+                           {
+                              if(null != replayTrack)
+                              {
+                                 // log2 "startclip trackIdx="+trackIdx+" clipIdx="+clipIdx;
+                                 replayTrack.startClip(trackIdx,
+                                                       track,
+                                                       clip,
+                                                       numUnitsPerBeat,
+                                                       numUnitsPerMS,
+                                                       bDebug,
+                                                       play_pos,
+                                                       bCalcStartOffset,
+                                                       clip.start,
+                                                       clip.end,
+                                                       0/*extraOffsetUnits*/
+                                                       );
+                                 bClipStarted = true;
+                              }
+                           }
+                           // // if(!_bSeek)
+                           // //    break;
+                        }
+                        else if(clip.end == (play_pos+1))
+                        {
+                           // Stop clip
+                           if(bDebug) log3 "FxTimeline: stop clip uid="+clip.uid+" range=("+clip.start+","+clip.end+") track_idx="+track.track_idx;
+                           if(null != replayTrack)
+                           {
+                              replayTrack.stopClip(clip);
+                           }
+                           track.replay_clip_idx_hint++;
+                        }
+
+                        if(!clip.b_mute && !track.isMuted())
+                        {
+                           // // log2 "bSeek="+_bSeek+" track.replay_clip_idx_hint="+track.replay_clip_idx_hint;
+                           if(-1 != track.replay_clip_idx_hint)
+                           {
+                              if(clip.start <= play_pos < clip.end)
+                              {
+                                 local Snapshot snapshot <= clip.getSnapshot();
+                                 if(null != snapshot)
+                                 {
+                                    local Snapshot *snapshotPrevClip;
+                                    local Snapshot *snapshotNextClip;
+
+                                    // Previous
+                                    clipPrev <= track.getClipByIndex(clipIdx - 1);
+                                    if(null == clipPrev)
+                                    {
+                                       clipPrev <= track.findClipInRange(loop_start + loop_len - 1, loop_start + loop_len);
+                                       // // log2 "clipPrev="+#(clipPrev);
+                                    }
+                                    if(null != clipPrev)
+                                       snapshotPrevClip <= clipPrev.getSnapshot();
+                                    else
+                                       snapshotPrevClip <= null;
+
+                                    // Next
+                                    clipNext <= track.getClipByIndex(clipIdx + 1);
+                                    // log2 "within clipIdx="+clipIdx+" clipNext="+#(clipNext);
+                                    // if!(null != clipNext && clipNext.start == clip.end)
+                                    if(null == clipNext)
+                                    {
+                                       clipNext <= track.findClipInRange(loop_start, loop_start+1);
+                                       // // log2 "clipNext="+#(clipNext);
+                                    }
+                                    if(null != clipNext)
+                                       snapshotNextClip <= clipNext.getSnapshot();
+                                    else
+                                       snapshotNextClip <= null;
+
+                                    // // log2 "interpolate play_pos="+play_pos;
+                                    replayTrack.updateClipFading(clip,
+                                                                 snapshot,
+                                                                 snapshotPrevClip,
+                                                                 snapshotNextClip,
+                                                                 play_pos
+                                                                 );
+                                 }
+                                 break;
+                              }
+                           }
+
+                           if(bClipStarted && !_bSeek)
+                              break;
+                        } // if ! clip or track muted
+                     } // if clip
+                     else
+                     {
+                        break;
+                     }
+
+                     // Next track clip
+                     clipIdx++;
+
+                  } // for ;;
+
+                  // Next track
+                  trackIdx++;
+
+               } // foreach track
+
+            } // if replay_model
+
+            if(!_bSeek)
+            {
+               // Next tick
+               play_pos++;
+               if(loop_start <= play_pos <= (loop_start + loop_len))
+               {
+                  if(play_pos == (loop_start + loop_len))
+                  {
+                     if(bDebug) log3 "FxTimeline: loop (start="+loop_start+" len="+loop_len+") queued=("+queued_loop_start+","+queued_loop_len+")";
+                     if(queued_loop_start >= 0)
+                     {
+                        loop_start = queued_loop_start;
+                        loop_len   = queued_loop_len;
+                        queued_loop_start = -1;
+                     }
+                     play_pos = loop_start;
+                     if(null != replay_model)
+                        replay_model.invalidateClipIndexHints();
+                     allNotesOff(true/*bRelease*/);
+                  }
+               }
+            }
+
+            playPos = play_pos;
+         } // if b_playing
+
+         if(!b_playing && null != replay_model)
+         {
+            // // Clip-Jam mode
+            // playPos = (replay.mono_ticks * numUnitsPerBeat) / current_project.ppq;
+
+            // local PageStart pgStart <= root_form.pg_start;
+            // local FxTimelineForm   *fxTimelineForm;
+            // local FxTimelineEditor *fxTimelineEditor;
+
+         } // if !b_playing
+
+         num_tick_ms_left += numMSPerUnit;
+
+      } // while num_tick_tick_ms_left <= 0
+
+   }
+
+}

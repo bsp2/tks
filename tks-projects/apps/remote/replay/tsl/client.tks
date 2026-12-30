@@ -1,0 +1,252 @@
+// ----
+// ---- file   : client.tks
+// ---- author : Bastian Spiegel <bs@tkscript.de>
+// ---- legal  : (c) 2026 by Bastian Spiegel.
+// ----          Distributed under terms of the GNU LESSER GENERAL PUBLIC LICENSE (LGPL). See
+// ----          http://www.gnu.org/licenses/licenses.html#LGPL or COPYING for further information.
+// ----
+// ---- info   : This is part of the "remote" application.
+// ----
+// ---- created: 06Aug2026,
+// ---- changed: 09Aug2026, 03Sep2026, 04Sep2026
+// ----
+// ----
+// ----
+
+module MClient;
+
+use tkmidi;
+
+boolean b_debug_recv = 0;
+boolean b_debug_param = 0;
+
+class Client {
+
+   define String SYSEX_IN_DEVICENAME  = "remote_out";
+   define String SYSEX_OUT_DEVICENAME = "remote_in";
+
+   LocalMIDIInDevice  *in_dev;
+   LocalMIDIOutDevice *out_dev;
+
+   Buffer buf_raw;
+   Buffer buf_syx;
+   int recv_cur;
+
+   RSD rsd;
+
+   int t_init;  // debug
+   int t_last_debug;  // debug
+
+
+   public method init(String _rsdPathName) : boolean {
+
+      if(rsd.parseFile(_rsdPathName))
+      {
+         Global.Success("Client::init: parsed scene definition file \""+_rsdPathName+"\"");
+      }
+      else
+      {
+         Global.Error("Client::init: rsd.parseFile(\""+_rsdPathName+"\") failed");
+         return false;
+      }
+
+      in_dev <= new LocalMIDIInDevice;
+      boolean bOpen = in_dev.openLocalMIDI(SYSEX_IN_DEVICENAME);
+      if(bOpen)
+      {
+         in_dev.init(new MIDIIn);
+         Global.Debug("Client::Init: opened LocalMIDI input device \""+SYSEX_IN_DEVICENAME+"\"");
+
+         out_dev <= new LocalMIDIOutDevice;
+         bOpen = out_dev.openLocalMIDI(SYSEX_OUT_DEVICENAME);
+         if(bOpen)
+         {
+            out_dev.init(new MIDIOut);
+
+            buf_raw.size = RemoteUtils.MAX_PAYLOAD_SIZE_RAW;
+            buf_syx.size = RemoteUtils.MAX_PAYLOAD_SIZE_SYX;
+
+            in_dev.start();
+
+            t_init = milliSeconds();
+         }
+         else
+         {
+            Global.Warning("Client::Init: failed to open LocalMIDI output device \""+SYSEX_OUT_DEVICENAME+"\".");
+         }
+      }
+      else
+      {
+         Global.Warning("Client::Init: failed to open LocalMIDI input device \""+SYSEX_IN_DEVICENAME+"\".");
+      }
+
+      return bOpen;
+   }
+
+   protected method setParameterByPath(String _pathName, Object _value) : boolean {
+      RSObject o <= rsd.root;
+      if(null != o)
+      {
+         RSParam param <= o.findParamByPath(_pathName);
+         if(null != param)
+         {
+            Value pv <= param.value;
+            // trace "xxx pv.type="+pv.type;
+            pv.assign(_value);
+            // trace "xxx 2 pv.type="+pv.type+" pv.floatValue="+pv.floatValue;
+            if(b_debug_param) Global.Debug2("Client::setParameterByPath: set \""+_pathName+"\" to "+pv+" (_value="+#(_value)+")");
+            return true;
+         }
+         else
+            return false;
+      }
+      trace "[---] Client::setParameterByPath: invalid pathName=\""+_pathName+"\"";
+      return false;
+   }
+
+   public method getParameterByPath(String _pathName) {
+      // returns current parameter value (int/float/string) (or void if path could not be resolved)
+      RSObject o <= rsd.root;
+      if(null != o)
+      {
+         RSParam param <= o.findParamByPath(_pathName);
+         if(null != param)
+         {
+            if(null != param)
+            {
+               // Global.Debug2("Client::getParameterByPath: get \""+_pathName+"\" => "+param.value);
+               return param.value;
+            }
+            else
+               return void;
+         }
+      }
+      trace "[---] Client::getParameterByPath: invalid pathName=\""+_pathName+"\"";
+   }
+
+   public method getNumParameters() : int {
+      // debug
+      return rsd.all_params.numElements;
+   }
+
+   public method getParameterByIdx(int _idx) {
+      RSParam param <= rsd.all_params.get(_idx);
+      if(null != param)
+      {
+         // trace "xxx Client::getParameterByIdx: param="+#(param)+" return value="+#(param.value);
+         return param.value;
+      }
+      trace "[---] Client::getParameterByIdx: invalid idx="+_idx;
+      return void;
+   }
+
+   public method recvParameter(RecordedMIDIEvent _recEv) {
+      // (todo) REMOVE
+      Byte devId;
+      Byte msgId;
+      buf_syx.offset = 0;
+      _recEv.copyToStream(buf_syx);
+      if(b_debug_recv) RemoteUtils.HexDump(buf_syx, 0, buf_syx.offset);
+      if(RemoteUtils.DecodeSysEx(buf_syx, buf_raw, devId, msgId))
+      {
+         // trace "xxx recvParameterFloat: buf_raw.offset="+buf_raw.offset+" buf_syx.offset="+buf_syx.offset;
+         if(b_debug_recv) RemoteUtils.HexDump(buf_raw, 0, buf_raw.offset);
+         String paramName;
+         float paramValue;
+         buf_raw.offset = 0;
+         int paramType = buf_raw.u8;
+         if(YAC_TYPE_FLOAT == paramType)
+         {
+            buf_raw.readString(paramName, 1024/*num/max*/);
+            // trace "xxx after readstring: buf_raw.offset="+buf_raw.offset;
+            paramValue = buf_raw.f32;
+            if(b_debug_recv) trace "xxx recvParameter<float>: paramName=\""+paramName+"\" paramValue=\""+paramValue+"\"";
+            // if("composite1.x" == paramName && paramValue > 1.0f)
+            //    trace "xxx recv composite1.x paramValue="+paramValue;
+            setParameterByPath(paramName, paramValue);
+         }
+      }
+   }
+
+   public method recvParameterUpdates(RecordedMIDIEvent _recEv) {
+      Byte devId;
+      Byte msgId;
+      buf_syx.offset = 0;
+      _recEv.copyToStream(buf_syx);
+      recv_cur += buf_syx.offset;
+      if(b_debug_recv) RemoteUtils.HexDump(buf_syx, 0, buf_syx.offset);
+      if(RemoteUtils.DecodeSysEx(buf_syx, buf_raw, devId, msgId))
+      {
+         int numParams = buf_raw.offset / (2+4);
+
+         if(b_debug_recv) trace "[>>>] recvParameterUpdates: numParams="+numParams+" buf_raw.offset="+buf_raw.offset+" buf_syx.offset="+buf_syx.offset;
+         if(b_debug_recv) RemoteUtils.HexDump(buf_raw, 0, buf_raw.offset);
+
+         buf_raw.offset = 0;
+
+         loop(numParams)
+         {
+            int paramIdx = buf_raw.u16;
+            RSParam param <= rsd.all_params.get(paramIdx);
+            if(null != param)
+            {
+               Value pv <= param.value;
+               Value v;
+               if(pv.isFloat())
+                  v.floatValue = buf_raw.f32;
+               else
+                  v.intValue = buf_raw.i32;
+               pv.assign(v);
+               // // trace "xxx recv paramIdx="+paramIdx+" v="+v;
+            }
+            else
+            {
+               // Dummy read. Should not be reachable
+               trace "[~~~] recvParameterUpdates: dummy read @offset="+buf_raw.offset+" (invalid paramIdx="+paramIdx+")";
+               buf_raw.getI32();
+            }
+         }
+      }
+   }
+
+   public method process(float _dt) {
+      // read message data from input port
+      in_dev.readLocalMIDIEvents();
+
+      recv_cur = 0;
+      MIDIIn midiIn <= in_dev.midiin;
+      int numEv = midiIn.numEvents;
+      int evIdx = 0;
+      loop(numEv)
+      {
+         if(b_debug_recv) Global.Debug3("Client::process: ev["+evIdx+"]");
+         RecordedMIDIEvent recEv <= midiIn.nextEvent;
+         if(recEv.isLongMessage())
+         {
+            // // recvParameter(recEv);
+            recvParameterUpdates(recEv);
+         }
+         evIdx++;
+      }
+
+      int t = milliSeconds();
+      int tDelta = t - t_last_debug;
+      if(tDelta > 1000)
+      {
+         tDelta = (float(milliSeconds()) - t_init) / 1000.0f;
+         float numBytesPerSec = float(in_dev.recv_num_bytes) / tDelta;
+         trace "[trc] Client: tDeltaSec="+tDelta+" total_kbytes="+(int((100*in_dev.recv_num_bytes)/1024.0)/100.0f)+" => kbytes/sec="+(int((100*numBytesPerSec)/1024.0)/100.0f)+" (cur="+recv_cur+" bytes)";
+         t_last_debug = t;
+      }
+   }
+
+   public method send() {
+      out_dev.send(0/*millisec*/);
+   }
+
+   public method exit() {
+      in_dev.close();
+      out_dev.exit();
+   }
+
+}
