@@ -1,10 +1,10 @@
 `Remote` is a multi-track timeline editor (`host`) that can export size-optimized data files for use with a small and simple "C" replay.
 
-During development, applications can connect to the editor and pull real time parameter updates via `replay_client.a` (see [tests/native/test_minimal.c][] example).
+During development, applications can connect to the editor and pull real time parameter updates via `replay_client.a` (see [test_minimal.c](tests/native/test_minimal.c) example).
 
-For stand-alone deployment, timeline data can be exported / loaded and replayed by `replay.a` ([replay/replay.h][] / [replay/replay.c][]) (see [tests/native/test_minimal.c][] example. Notice that this is the same code as with the editor-connected replay, just linked with a different replay library).
+For stand-alone deployment, timeline data can be exported / loaded and replayed by `replay.a` ([replay.h](replay/replay.h) / [replay.c](replay/replay.c)) (see [test_minimal.c](tests/native/test_minimal.c) example. Notice that this is the same code as with the editor-connected replay, just linked with a different replay library).
 
-Parameter / object trees are described in structured `.rsd` (remote scene definition) text files (e.g. [remote_data/projects/test_5_fade_in/project.rsd][]).
+Parameter / object trees are described in structured `.rsd` (remote scene definition) text files (e.g. [project.rsd](remote_data/projects/test_5_fade_in/project.rsd)).
 
 (todo) describe file format and features in detail
 
