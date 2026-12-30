@@ -40,7 +40,7 @@
 // ----          10Jan2024, 13Jan2024, 14Jan2024, 15Jan2024, 16Jan2024, 19Apr2024, 04Aug2024
 // ----          15Aug2024, 28Sep2024, 30Sep2024, 01Oct2024, 03Oct2024, 05Oct2024, 13Oct2024
 // ----          14Oct2024, 08Nov2024, 09Nov2024, 11Dec2024, 03Jan2025, 09Jan2026, 10Apr2026
-// ----          14May2026, 15May2026, 24May2026, 07Sep2026, 08Sep2026, 11Sep2026
+// ----          14May2026, 15May2026, 24May2026, 07Sep2026, 08Sep2026, 11Sep2026, 29Dec2026
 // ----
 // ----
 // ----
@@ -66,6 +66,7 @@ StSample::StSample(void) {
    partial_magnitudes = NULL;
    partial_speeds     = NULL;
    partial_phases     = NULL;
+   first_partial      = 0.0f;
    num_partials       = 32.0f;
 #endif // TKSAMPLER_SKIP_ADDITIVE
 
@@ -655,6 +656,18 @@ void StSample::_setPartialPhases(YAC_Object *_fa) {
    {
       partial_phases = NULL;
    }
+}
+
+void StSample::_setFirstPartial(sF32 _off) {
+   if(_off < 0.0f)
+      _off = 0.0f;
+   else if(_off > 255.0f)
+      _off = 255.0f;
+   first_partial = _off;
+}
+
+sF32 StSample::_getFirstPartial(void) {
+   return first_partial;
 }
 
 void StSample::_setNumPartials(sF32 _num) {
@@ -6509,12 +6522,17 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
       const sBool bAdditiveStereoSpread = (0.0f != additiveStereoSpread) && (2u == _numCh);
       const sF32 fBoost = powf(2.0f, timestretch_granularity_amount * 8.0f);
 
-      sF32 numPartialsF = num_partials;
-      numPartialsF = sRANGE(numPartialsF, 1.0f, 256.0f);
-      sUI numPartials = sUI(numPartialsF);
-      sF32 lastPartialAmt = numPartialsF - numPartials;
+      sF32 firstPartialF = first_partial;
+      firstPartialF = sRANGE(firstPartialF, 0.0f, 255.0f);
+      const sUI firstPartial = sUI(firstPartialF);
+      sF32 firstPartialAmt = 1.0f - (firstPartialF - firstPartial);
 
-      Dyac_host_printf("xxx numPartials=%u lastPartialAmt=%f\n", numPartials, lastPartialAmt);
+      sF32 lastPartialF = firstPartialF + num_partials;
+      lastPartialF = sRANGE(lastPartialF, 1.0f, 256.0f);
+      const sUI lastPartial = sUI(lastPartialF);
+      const sF32 lastPartialAmt = lastPartialF - lastPartial;
+
+      Dyac_host_printf("xxx firstPartial=%u firstPartialAmt=%f  lastPartial=%u lastPartialAmt=%f\n", firstPartial, firstPartialAmt, lastPartial, lastPartialAmt);
 
       sUI k = 0u;
       sUI waveIdx = 0u;
@@ -6530,8 +6548,8 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
 
          if(b_partial_phase_0)
          {
-            memset(partialPhases16Cur, 0, sizeof(partialPhases16Cur));
-            // ::memcpy((void*)partialPhases16Cur, (const void*)partialSpeeds16, sizeof(partialSpeeds16));
+            ::memset(partialPhases16Cur, 0, sizeof(partialPhases16Cur));
+            // // ::memcpy((void*)partialPhases16Cur, (const void*)partialSpeeds16, sizeof(partialSpeeds16));
          }
          else
          {
@@ -6549,7 +6567,7 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
 
             for(sUI partialIdx = 0u; partialIdx < 256u; partialIdx++)
             {
-               // partialPhases16Fade[partialIdx] = partialPhases16Cur[partialIdx] + (partialSpeeds16[partialIdx] * _outCycleLen);  // prec. issue
+               // // partialPhases16Fade[partialIdx] = partialPhases16Cur[partialIdx] + (partialSpeeds16[partialIdx] * _outCycleLen);  // prec. issue
                partialPhases16Fade[partialIdx] =
                   partialPhases16Cur[partialIdx] +
                   sU16( partial_speeds->elements[j + partialIdx] * _outCycleLen * rateFactor )
@@ -6563,7 +6581,8 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
                   sF32 newSmpL;
                   sF32 newSmpR;
                   StSampleVoice::sum_partials_stereo_srr_br(atbl, partialPhases16Fade, partialSpeeds16, partialAmps,
-                                                            numPartials, lastPartialAmt,
+                                                            firstPartial, firstPartialAmt,
+                                                            lastPartial, lastPartialAmt,
                                                             &voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                                             (smpoff_mask<<6), br_preamp, br_mask,
                                                             newSmpL, newSmpR
@@ -6572,7 +6591,8 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
                   sF32 newSmpLB;
                   sF32 newSmpRB;
                   StSampleVoice::sum_partials_stereo_srr_br(atbl, partialPhases16Cur, partialSpeeds16, partialAmps,
-                                                            numPartials, lastPartialAmt,
+                                                            firstPartial, firstPartialAmt,
+                                                            lastPartial, lastPartialAmt,
                                                             &voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                                             (smpoff_mask<<6), br_preamp, br_mask,
                                                             newSmpLB, newSmpRB
@@ -6584,13 +6604,15 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
                else
                {
                   sF32 newSmp = StSampleVoice::sum_partials_srr_br(atbl, partialPhases16Fade, partialSpeeds16, partialAmps,
-                                                                   numPartials, lastPartialAmt,
+                                                                   firstPartial, firstPartialAmt,
+                                                                   lastPartial, lastPartialAmt,
                                                                    smpoff_mask<<6, br_preamp, br_mask
                                                                    );
 
 
                   sF32 newSmpB = StSampleVoice::sum_partials_srr_br(atbl, partialPhases16Cur, partialSpeeds16, partialAmps,
-                                                                    numPartials, lastPartialAmt,
+                                                                    firstPartial, firstPartialAmt,
+                                                                    lastPartial, lastPartialAmt,
                                                                     smpoff_mask<<6, br_preamp, br_mask
                                                                     );
 
@@ -6608,7 +6630,8 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
                sF32 newSmpLB;
                sF32 newSmpRB;
                StSampleVoice::sum_partials_stereo_srr_br(atbl, partialPhases16Cur, partialSpeeds16, partialAmps,
-                                                         numPartials, lastPartialAmt,
+                                                         firstPartial, firstPartialAmt,
+                                                         lastPartial, lastPartialAmt,
                                                          &voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                                          (smpoff_mask<<6), br_preamp, br_mask,
                                                          newSmpLB, newSmpRB
@@ -6620,7 +6643,8 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
             else
             {
                sF32 newSmpB = StSampleVoice::sum_partials_srr_br(atbl, partialPhases16Cur, partialSpeeds16, partialAmps,
-                                                                 numPartials, lastPartialAmt,
+                                                                 firstPartial, firstPartialAmt,
+                                                                 lastPartial, lastPartialAmt,
                                                                  smpoff_mask<<6, br_preamp, br_mask
                                                                  );
 
@@ -6633,7 +6657,7 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
             // [14Oct2024] X-fade last 32 frames
             if(b_partial_phase_0)
             {
-               memset(partialPhases16Fade, 0, sizeof(partialPhases16Fade));
+               ::memset(partialPhases16Fade, 0, sizeof(partialPhases16Fade));
                // ::memcpy((void*)partialPhases16Fade, (const void*)partialSpeeds16, sizeof(partialSpeeds16));
             }
             else
@@ -6661,7 +6685,8 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
                   sF32 newSmpL;
                   sF32 newSmpR;
                   StSampleVoice::sum_partials_stereo_srr_br(atbl, partialPhases16Fade, partialSpeeds16, partialAmps,
-                                                            numPartials, lastPartialAmt,
+                                                            firstPartial, firstPartialAmt,
+                                                            lastPartial, lastPartialAmt,
                                                             &voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                                             (smpoff_mask<<6), br_preamp, br_mask,
                                                             newSmpL, newSmpR
@@ -6670,7 +6695,8 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
                   sF32 newSmpLB;
                   sF32 newSmpRB;
                   StSampleVoice::sum_partials_stereo_srr_br(atbl, partialPhases16Cur, partialSpeeds16, partialAmps,
-                                                            numPartials, lastPartialAmt,
+                                                            firstPartial, firstPartialAmt,
+                                                            lastPartial, lastPartialAmt,
                                                             &voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                                             (smpoff_mask<<6), br_preamp, br_mask,
                                                             newSmpLB, newSmpRB
@@ -6682,13 +6708,15 @@ void StSample::exportAdditiveWavetable(YAC_FloatArray *_d, sUI _numCh, sUI _outC
                else
                {
                   sF32 newSmp = StSampleVoice::sum_partials_srr_br(atbl, partialPhases16Fade, partialSpeeds16, partialAmps,
-                                                                   numPartials, lastPartialAmt,
+                                                                   firstPartial, firstPartialAmt,
+                                                                   lastPartial, lastPartialAmt,
                                                                    smpoff_mask<<6, br_preamp, br_mask
                                                                    );
 
 
                   sF32 newSmpB = StSampleVoice::sum_partials_srr_br(atbl, partialPhases16Cur, partialSpeeds16, partialAmps,
-                                                                    numPartials, lastPartialAmt,
+                                                                    firstPartial, firstPartialAmt,
+                                                                    lastPartial, lastPartialAmt,
                                                                     smpoff_mask<<6, br_preamp, br_mask
                                                                     );
 

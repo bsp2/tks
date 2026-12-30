@@ -38,7 +38,7 @@
 // ----          19Sep2023, 18Nov2023, 08Jan2024, 10Jan2024, 15Jan2024, 16Jan2024, 26Apr2024
 // ----          30Sep2024, 02Oct2024, 03Jan2025, 04Jan2025, 28May2025, 16Jan2026, 09Apr2026
 // ----          10Apr2026, 23Apr2026, 24Apr2026, 24May2026, 27May2026, 07Sep2026, 08Sep2026
-// ----          11Sep2026, 04Dec2026, 11Dec2026
+// ----          11Sep2026, 04Dec2026, 11Dec2026, 24Dec2026, 29Dec2026
 // ----
 // ----
 // ----
@@ -332,6 +332,8 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
    mmdst_sampleshift  = 0.0f;
    mmdst.sampleshift_endofloop = 0.0f;
    mmdst.b_sampleshift_endofloop_valid = YAC_FALSE;
+   mmdst_sampleoff_rel_start_queued = STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET;
+   mmdst_sampleoff_rel_end_queued   = STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET;
    mmdst.looprestart  = 0.0f;
    mmdst_cyclelen     = 1.0f;
    mmdst_cyclelen_eol = 1.0f;
@@ -464,9 +466,10 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
 #endif // TKSAMPLER_SKIP_PLUGINS
 
 #ifndef TKSAMPLER_SKIP_ADDITIVE
-   mmdst_additive_cfg           = 0.0f;
-   mmdst_additive_stereo_spread = 0.0f;
-   mmdst_additive_num_partials  = 0.0f;
+   mmdst_additive_cfg            = 0.0f;
+   mmdst_additive_stereo_spread  = 0.0f;
+   mmdst_additive_partial_offset = 0.0f;
+   mmdst_additive_num_partials   = 0.0f;
 #endif // TKSAMPLER_SKIP_ADDITIVE
 
 #ifndef LIBSYNERGY_BUILD
@@ -2280,971 +2283,993 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                break;
 
                case STSAMPLE_MM_DST_FREQ:
-               if(bAutoAdd)
-                  mmdst.freq += srcValDef;
-               else if(bAutoMul)
-                  mmdst.freq *= srcValDef;
-               Delse_mm_lerp(mmdst.freq);
-               Dsignaltap(mmdst.freq);
-               break;
+                  if(bAutoAdd)
+                     mmdst.freq += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.freq *= srcValDef;
+                  Delse_mm_lerp(mmdst.freq);
+                  Dsignaltap(mmdst.freq);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_OCT:
-               if(bAutoAdd)
-                  mmdst.freq_oct += srcValDef;
-               else if(bAutoMul)
-                  mmdst.freq_oct *= srcValDef;
-               Delse_mm_lerp(mmdst.freq_oct);
-               Dsignaltap(mmdst.freq_oct);
-               break;
+                  if(bAutoAdd)
+                     mmdst.freq_oct += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.freq_oct *= srcValDef;
+                  Delse_mm_lerp(mmdst.freq_oct);
+                  Dsignaltap(mmdst.freq_oct);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_FIFTH:
-               if(bAutoAdd)
-                  mmdst.freq_fifth += srcValDef;
-               else if(bAutoMul)
-                  mmdst.freq_fifth *= srcValDef;
-               Delse_mm_lerp(mmdst.freq_fifth);
-               Dsignaltap(mmdst.freq_fifth);
-               break;
+                  if(bAutoAdd)
+                     mmdst.freq_fifth += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.freq_fifth *= srcValDef;
+                  Delse_mm_lerp(mmdst.freq_fifth);
+                  Dsignaltap(mmdst.freq_fifth);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_FOURTH:
-               if(bAutoAdd)
-                  mmdst.freq_fourth += srcValDef;
-               else if(bAutoMul)
-                  mmdst.freq_fourth *= srcValDef;
-               Delse_mm_lerp(mmdst.freq_fourth);
-               Dsignaltap(mmdst.freq_fourth);
-               break;
+                  if(bAutoAdd)
+                     mmdst.freq_fourth += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.freq_fourth *= srcValDef;
+                  Delse_mm_lerp(mmdst.freq_fourth);
+                  Dsignaltap(mmdst.freq_fourth);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_SEMI:
-               if(bAutoAdd)
-                  mmdst.freq_semi += srcValDef;
-               else if(bAutoMul)
-                  mmdst.freq_semi *= srcValDef;
-               Delse_mm_lerp(mmdst.freq_semi);
-               Dsignaltap(mmdst.freq_semi);
-               break;
+                  if(bAutoAdd)
+                     mmdst.freq_semi += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.freq_semi *= srcValDef;
+                  Delse_mm_lerp(mmdst.freq_semi);
+                  Dsignaltap(mmdst.freq_semi);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_FINE:
-               if(bAutoAdd)
-                  mmdst.freq_fine += srcValDef;
-               else if(bAutoMul)
-                  mmdst.freq_fine *= srcValDef;
-               Delse_mm_lerp(mmdst.freq_fine);
-               Dsignaltap(mmdst.freq_fine);
-               break;
+                  if(bAutoAdd)
+                     mmdst.freq_fine += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.freq_fine *= srcValDef;
+                  Delse_mm_lerp(mmdst.freq_fine);
+                  Dsignaltap(mmdst.freq_fine);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_BEAT:
-               if(bAutoAdd)
-                  mmdst.freq_beat += srcValDef * 100.0f;
-               else if(bAutoMul)
-                  mmdst.freq_beat *= srcValDef;
-               Delse_mm_lerp(mmdst.freq_beat);
-               Dsignaltap(mmdst.freq_beat);
-               break;
+                  if(bAutoAdd)
+                     mmdst.freq_beat += srcValDef * 100.0f;
+                  else if(bAutoMul)
+                     mmdst.freq_beat *= srcValDef;
+                  Delse_mm_lerp(mmdst.freq_beat);
+                  Dsignaltap(mmdst.freq_beat);
+                  break;
 
 #ifndef TKSAMPLER_SKIP_TUNING_TABLES
                case STSAMPLE_MM_DST_TUNING_TBL_ABS:
-               if(bAutoAdd)
-                  mmdst.tuning_tbl_abs += srcValDef;
-               else if(bAutoMul)
-                  mmdst.tuning_tbl_abs *= srcValDef;
-               Delse_mm_lerp(mmdst.tuning_tbl_abs);
-               Dsignaltap(mmdst.tuning_tbl_abs);
-               break;
+                  if(bAutoAdd)
+                     mmdst.tuning_tbl_abs += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.tuning_tbl_abs *= srcValDef;
+                  Delse_mm_lerp(mmdst.tuning_tbl_abs);
+                  Dsignaltap(mmdst.tuning_tbl_abs);
+                  break;
 
                case STSAMPLE_MM_DST_TUNING_TBL_REL:
-               // 0..15 selects interpolated table 1..16
-               if(bAutoRep)
-                  mmdst.tuning_tbl_rel = srcValDef;
-               else if(bAutoAdd)
-                  mmdst.tuning_tbl_rel += srcValDef;
-               else if(bAutoMul)
-                  mmdst.tuning_tbl_rel *= srcValDef;
-               Delse_mm_lerp(mmdst.tuning_tbl_rel);
-               Dsignaltap(mmdst.tuning_tbl_rel);
-               break;
+                  // 0..15 selects interpolated table 1..16
+                  if(bAutoRep)
+                     mmdst.tuning_tbl_rel = srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.tuning_tbl_rel += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.tuning_tbl_rel *= srcValDef;
+                  Delse_mm_lerp(mmdst.tuning_tbl_rel);
+                  Dsignaltap(mmdst.tuning_tbl_rel);
+                  break;
 #endif // TKSAMPLER_SKIP_TUNING_TABLES
 
                case STSAMPLE_MM_DST_NOTE_2:
-               if(bAutoAdd)
-                  mmdst.note_2 += srcValDef;
-               else if(bAutoMul)
-                  mmdst.note_2 *= srcValDef;
-               Delse_mm_lerp(mmdst.note_2);
-               Dsignaltap(mmdst.note_2);
-               break;
+                  if(bAutoAdd)
+                     mmdst.note_2 += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.note_2 *= srcValDef;
+                  Delse_mm_lerp(mmdst.note_2);
+                  Dsignaltap(mmdst.note_2);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_2:
-               if(bAutoAdd)
-                  mmdst.freq_2 += srcValDef;
-               else if(bAutoMul)
-                  mmdst.freq_2 *= srcValDef;
-               Delse_mm_lerp(mmdst.freq_2);
-               Dsignaltap(mmdst.freq_2);
-               break;
+                  if(bAutoAdd)
+                     mmdst.freq_2 += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.freq_2 *= srcValDef;
+                  Delse_mm_lerp(mmdst.freq_2);
+                  Dsignaltap(mmdst.freq_2);
+                  break;
 
                case STSAMPLE_MM_DST_VOLUME:
-               if(bAutoAdd)
-                  mmdst.vol += srcValDef;
-               else if(bAutoMul)
-                  mmdst.vol *= srcValDef;
-               Delse_mm_lerp(mmdst.vol);
-               Dsignaltap(mmdst.vol);
-               break;
+                  if(bAutoAdd)
+                     mmdst.vol += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.vol *= srcValDef;
+                  Delse_mm_lerp(mmdst.vol);
+                  Dsignaltap(mmdst.vol);
+                  break;
 
                case STSAMPLE_MM_DST_VOLUME_MUL:
-               if(bAutoMul)
-                  mmdst.vol_mul *= srcValDef;
-               else if(bAutoAdd)
-                  mmdst.vol_mul += srcValDef;
-               Delse_mm_lerp(mmdst.vol_mul);
-               Dsignaltap(mmdst.vol_mul);
-               break;
+                  if(bAutoMul)
+                     mmdst.vol_mul *= srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.vol_mul += srcValDef;
+                  Delse_mm_lerp(mmdst.vol_mul);
+                  Dsignaltap(mmdst.vol_mul);
+                  break;
 
                case STSAMPLE_MM_DST_PAN:
-               if(bAutoAdd)
-                  mmdst.pan += srcValDef;
-               else if(bAutoMul)
-                  mmdst.pan *= srcValDef;
-               Delse_mm_lerp(mmdst.pan);
-               Dsignaltap(mmdst.pan);
-               break;
+                  if(bAutoAdd)
+                     mmdst.pan += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.pan *= srcValDef;
+                  Delse_mm_lerp(mmdst.pan);
+                  Dsignaltap(mmdst.pan);
+                  break;
 
 #ifndef TKSAMPLER_SKIP_FILTER
                case STSAMPLE_MM_DST_FILTER_CUTOFF:
-               if(bAutoAdd)
-                  mmdst.flt_cutoff += srcValDef;
-               else if(bAutoMul)
-                  mmdst.flt_cutoff *= srcValDef;
-               Delse_mm_lerp(mmdst.flt_cutoff);
-               Dsignaltap(mmdst.flt_cutoff);
-               break;
+                  if(bAutoAdd)
+                     mmdst.flt_cutoff += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.flt_cutoff *= srcValDef;
+                  Delse_mm_lerp(mmdst.flt_cutoff);
+                  Dsignaltap(mmdst.flt_cutoff);
+                  break;
 
                case STSAMPLE_MM_DST_FILTER_PAN:
-               if(bAutoAdd)
-                  mmdst.flt_pan += srcValDef;
-               else if(bAutoMul)
-                  mmdst.flt_pan *= srcValDef;
-               Delse_mm_lerp(mmdst.flt_pan);
-               Dsignaltap(mmdst.flt_pan);
-               break;
+                  if(bAutoAdd)
+                     mmdst.flt_pan += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.flt_pan *= srcValDef;
+                  Delse_mm_lerp(mmdst.flt_pan);
+                  Dsignaltap(mmdst.flt_pan);
+                  break;
 
                case STSAMPLE_MM_DST_FILTER_OFFSET:
-               if(bAutoAdd)
-                  mmdst.flt_offset += srcValDef;
-               else if(bAutoMul)
-                  mmdst.flt_offset *= srcValDef;
-               Delse_mm_lerp(mmdst.flt_offset);
-               Dsignaltap(mmdst.flt_offset);
-               break;
+                  if(bAutoAdd)
+                     mmdst.flt_offset += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.flt_offset *= srcValDef;
+                  Delse_mm_lerp(mmdst.flt_offset);
+                  Dsignaltap(mmdst.flt_offset);
+                  break;
 
                case STSAMPLE_MM_DST_FILTER_RESONANCE:
-               if(bAutoAdd)
-                  mmdst.flt_res += srcValDef;
-               else if(bAutoMul)
-                  mmdst.flt_res *= srcValDef;
-               Delse_mm_lerp(mmdst.flt_res);
-               Dsignaltap(mmdst.flt_res);
-               break;
+                  if(bAutoAdd)
+                     mmdst.flt_res += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.flt_res *= srcValDef;
+                  Delse_mm_lerp(mmdst.flt_res);
+                  Dsignaltap(mmdst.flt_res);
+                  break;
 
                case STSAMPLE_MM_DST_FILTER_AUX_ENV_AMOUNT:
-               if(bAutoAdd)
-                  mmdst.flt_aux_env_amt += srcValDef;
-               else if(bAutoMul)
-                  mmdst.flt_aux_env_amt *= srcValDef;
-               Delse_mm_lerp(mmdst.flt_aux_env_amt);
-               Dsignaltap(mmdst.flt_aux_env_amt);
-               break;
+                  if(bAutoAdd)
+                     mmdst.flt_aux_env_amt += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.flt_aux_env_amt *= srcValDef;
+                  Delse_mm_lerp(mmdst.flt_aux_env_amt);
+                  Dsignaltap(mmdst.flt_aux_env_amt);
+                  break;
 #endif // TKSAMPLER_SKIP_FILTER
 
                case STSAMPLE_MM_DST_SAMPLE_OFFSET:
-               if(bAutoAdd)
-                  mmdst_sampleoff += srcValDef;
-               else if(bAutoMul)
-                  mmdst_sampleoff *= srcValDef;
-               Delse_mm_lerp(mmdst_sampleoff);
-               Dsignaltap(mmdst_sampleoff);
-               break;
+                  if(bAutoAdd)
+                     mmdst_sampleoff += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_sampleoff *= srcValDef;
+                  Delse_mm_lerp(mmdst_sampleoff);
+                  Dsignaltap(mmdst_sampleoff);
+                  break;
 
                case STSAMPLE_MM_DST_SAMPLE_SHIFT:
-               if(bAutoAdd)
-                  mmdst_sampleshift += srcValDef;
-               else if(bAutoMul)
-                  mmdst_sampleshift *= srcValDef;
-               Delse_mm_lerp(mmdst_sampleshift);
-               Dsignaltap(mmdst_sampleshift);
-               break;
+                  if(bAutoAdd)
+                     mmdst_sampleshift += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_sampleshift *= srcValDef;
+                  Delse_mm_lerp(mmdst_sampleshift);
+                  Dsignaltap(mmdst_sampleshift);
+                  break;
 
                case STSAMPLE_MM_DST_SAMPLE_SHIFT_EOL:
-               if(bAutoAdd)
-                  mmdst.sampleshift_endofloop += srcValDef;
-               else if(bAutoMul)
-                  mmdst.sampleshift_endofloop *= srcValDef;
-               Delse_mm_lerp(mmdst.sampleshift_endofloop);
-               mmdst.b_sampleshift_endofloop_valid = YAC_TRUE;
-               Dsignaltap(mmdst.sampleshift_endofloop);
-               break;
+                  if(bAutoAdd)
+                     mmdst.sampleshift_endofloop += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.sampleshift_endofloop *= srcValDef;
+                  Delse_mm_lerp(mmdst.sampleshift_endofloop);
+                  mmdst.b_sampleshift_endofloop_valid = YAC_TRUE;
+                  Dsignaltap(mmdst.sampleshift_endofloop);
+                  break;
+
+               case STSAMPLE_MM_DST_SAMPLE_REL_START:
+                  if(bAutoRep)
+                     mmdst_sampleoff_rel_start_queued = srcValDef;
+                  else if(bAutoAdd)
+                     mmdst_sampleoff_rel_start_queued = (mmdst_sampleoff_rel_start_queued > STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET) ? (mmdst_sampleoff_rel_start_queued + srcValDef) : srcValDef;
+                  else if(bAutoMul)
+                     mmdst_sampleoff_rel_start_queued = (mmdst_sampleoff_rel_start_queued > STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET) ? (mmdst_sampleoff_rel_start_queued * srcValDef) : 0.0f;
+                  Delse_mm_lerp(mmdst_sampleoff_rel_start_queued);
+                  Dsignaltap(mmdst_sampleoff_rel_start_queued);
+                  break;
+
+               case STSAMPLE_MM_DST_SAMPLE_REL_END:
+                  if(bAutoRep)
+                     mmdst_sampleoff_rel_end_queued = srcValDef;
+                  else if(bAutoAdd)
+                     mmdst_sampleoff_rel_end_queued = (mmdst_sampleoff_rel_end_queued > STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET) ? (mmdst_sampleoff_rel_end_queued + srcValDef) : (1.0f + srcValDef);
+                  else if(bAutoMul)
+                     mmdst_sampleoff_rel_end_queued = (mmdst_sampleoff_rel_end_queued > STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET) ? (mmdst_sampleoff_rel_end_queued * srcValDef) : srcValDef;
+                  Delse_mm_lerp(mmdst_sampleoff_rel_end_queued);
+                  Dsignaltap(mmdst_sampleoff_rel_end_queued);
+                  break;
 
                case STSAMPLE_MM_DST_LOOP_RESTART:
-               if(bAutoAdd)
-                  mmdst.looprestart += srcValDef;
-               else if(bAutoMul)
-                  mmdst.looprestart *= srcValDef;
-               Delse_mm_lerp(mmdst.looprestart);
-               Dsignaltap(mmdst.looprestart);
-               break;
+                  if(bAutoAdd)
+                     mmdst.looprestart += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.looprestart *= srcValDef;
+                  Delse_mm_lerp(mmdst.looprestart);
+                  Dsignaltap(mmdst.looprestart);
+                  break;
 
                case STSAMPLE_MM_DST_CYCLE_LEN:
-               if(bAutoMul)
-                  mmdst_cyclelen *= srcValDef;
-               else if(bAutoAdd)
-                  mmdst_cyclelen += srcValDef;
-               Delse_mm_lerp(mmdst_cyclelen);
-               Dsignaltap(mmdst_cyclelen);
-               break;
+                  if(bAutoMul)
+                     mmdst_cyclelen *= srcValDef;
+                  else if(bAutoAdd)
+                     mmdst_cyclelen += srcValDef;
+                  Delse_mm_lerp(mmdst_cyclelen);
+                  Dsignaltap(mmdst_cyclelen);
+                  break;
 
                case STSAMPLE_MM_DST_CYCLE_LEN_EOL:
-               b_mmdst_cyclelen_eol_valid = YAC_TRUE;
-               if(bAutoMul)
-                  mmdst_cyclelen_eol *= srcValDef;
-               else if(bAutoAdd)
-                  mmdst_cyclelen_eol += srcValDef;
-               Delse_mm_lerp(mmdst_cyclelen_eol);
-               Dsignaltap(mmdst_cyclelen_eol);
-               break;
+                  b_mmdst_cyclelen_eol_valid = YAC_TRUE;
+                  if(bAutoMul)
+                     mmdst_cyclelen_eol *= srcValDef;
+                  else if(bAutoAdd)
+                     mmdst_cyclelen_eol += srcValDef;
+                  Delse_mm_lerp(mmdst_cyclelen_eol);
+                  Dsignaltap(mmdst_cyclelen_eol);
+                  break;
 
                case STSAMPLE_MM_DST_CYCLE_LEN_SAMPLE_OFFSET:
-               if(bAutoAdd)
-                  mmdst_cyclelen_sampleoff += srcValDef;
-               else if(bAutoMul)
-                  mmdst_cyclelen_sampleoff *= srcValDef;
-               Delse_mm_lerp(mmdst_cyclelen_sampleoff);
-               Dsignaltap(mmdst_cyclelen_sampleoff);
-               break;
+                  if(bAutoAdd)
+                     mmdst_cyclelen_sampleoff += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_cyclelen_sampleoff *= srcValDef;
+                  Delse_mm_lerp(mmdst_cyclelen_sampleoff);
+                  Dsignaltap(mmdst_cyclelen_sampleoff);
+                  break;
 
                case STSAMPLE_MM_DST_WT_2D_X_ABS:
 #ifndef TKSAMPLER_SKIP_WAVETABLE
-               srcValDef = (sample->timestretch_2d_w > 0u) ? (srcValDef / sample->timestretch_2d_w) : 0.0f;
-               if(bAutoAdd)
-                  mmdst.wt2d_x += srcValDef;
-               else if(bAutoMul)
-                  mmdst.wt2d_x *= srcValDef;
-               Delse_mm_lerp(mmdst.wt2d_x);
-               Dsignaltap(mmdst.wt2d_x);
-               mmdst.b_wt2d_x_valid = YAC_TRUE;
+                  srcValDef = (sample->timestretch_2d_w > 0u) ? (srcValDef / sample->timestretch_2d_w) : 0.0f;
+                  if(bAutoAdd)
+                     mmdst.wt2d_x += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.wt2d_x *= srcValDef;
+                  Delse_mm_lerp(mmdst.wt2d_x);
+                  Dsignaltap(mmdst.wt2d_x);
+                  mmdst.b_wt2d_x_valid = YAC_TRUE;
 #endif // TKSAMPLER_SKIP_WAVETABLE
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_WT_2D_X_REL:
 #ifndef TKSAMPLER_SKIP_WAVETABLE
-               if(bAutoAdd)
-                  mmdst.wt2d_x += srcValDef;
-               else if(bAutoMul)
-                  mmdst.wt2d_x *= srcValDef;
-               Delse_mm_lerp(mmdst.wt2d_x);
-               Dsignaltap(mmdst.wt2d_x);
-               mmdst.b_wt2d_x_valid = YAC_TRUE;
+                  if(bAutoAdd)
+                     mmdst.wt2d_x += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.wt2d_x *= srcValDef;
+                  Delse_mm_lerp(mmdst.wt2d_x);
+                  Dsignaltap(mmdst.wt2d_x);
+                  mmdst.b_wt2d_x_valid = YAC_TRUE;
 #endif // TKSAMPLER_SKIP_WAVETABLE
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_WT_2D_Y_ABS:
 #ifndef TKSAMPLER_SKIP_WAVETABLE
-               srcValDef = (sample->timestretch_2d_h > 0u) ? (srcValDef / sample->timestretch_2d_h) : 0.0f;
-               if(bAutoAdd)
-                  mmdst.wt2d_y += srcValDef;
-               else if(bAutoMul)
-                  mmdst.wt2d_y *= srcValDef;
-               Delse_mm_lerp(mmdst.wt2d_y);
-               Dsignaltap(mmdst.wt2d_y);
-               mmdst.b_wt2d_y_valid = YAC_TRUE;
+                  srcValDef = (sample->timestretch_2d_h > 0u) ? (srcValDef / sample->timestretch_2d_h) : 0.0f;
+                  if(bAutoAdd)
+                     mmdst.wt2d_y += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.wt2d_y *= srcValDef;
+                  Delse_mm_lerp(mmdst.wt2d_y);
+                  Dsignaltap(mmdst.wt2d_y);
+                  mmdst.b_wt2d_y_valid = YAC_TRUE;
 #endif // TKSAMPLER_SKIP_WAVETABLE
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_WT_2D_Y_REL:
 #ifndef TKSAMPLER_SKIP_WAVETABLE
-               if(bAutoAdd)
-                  mmdst.wt2d_y += srcValDef;
-               else if(bAutoMul)
-                  mmdst.wt2d_y *= srcValDef;
-               Delse_mm_lerp(mmdst.wt2d_y);
-               Dsignaltap(mmdst.wt2d_y);
-               mmdst.b_wt2d_y_valid = YAC_TRUE;
+                  if(bAutoAdd)
+                     mmdst.wt2d_y += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.wt2d_y *= srcValDef;
+                  Delse_mm_lerp(mmdst.wt2d_y);
+                  Dsignaltap(mmdst.wt2d_y);
+                  mmdst.b_wt2d_y_valid = YAC_TRUE;
 #endif // TKSAMPLER_SKIP_WAVETABLE
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_LOOP_REPEATS_SCALE:
-               if(bAutoMul)
-                  mmdst_loop_repeats_scale *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               if(bAutoAdd)
-                  mmdst_loop_repeats_scale += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst_loop_repeats_scale);
-               Dsignaltap(mmdst_loop_repeats_scale);
-               break;
+                  if(bAutoMul)
+                     mmdst_loop_repeats_scale *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  if(bAutoAdd)
+                     mmdst_loop_repeats_scale += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst_loop_repeats_scale);
+                  Dsignaltap(mmdst_loop_repeats_scale);
+                  break;
 
                case STSAMPLE_MM_DST_JUMPTOLOOP_REL:
-               if((0u == replay_ticks) || (STSAMPLE_MM_OP_REPLACE_INIT != mm->op))
-               {
-                  if(bAutoAdd)
-                     mmdst.jumptoloop += srcValDef;
-                  else if(bAutoMul)
-                     mmdst.jumptoloop *= srcValDef;
-                  Delse_mm_lerp(mmdst.jumptoloop);
-                  mmdst.b_jumptoloop_valid = YAC_TRUE;
-                  Dsignaltap(mmdst.jumptoloop);
-               }
-               break;
+                  if((0u == replay_ticks) || (STSAMPLE_MM_OP_REPLACE_INIT != mm->op))
+                  {
+                     if(bAutoAdd)
+                        mmdst.jumptoloop += srcValDef;
+                     else if(bAutoMul)
+                        mmdst.jumptoloop *= srcValDef;
+                     Delse_mm_lerp(mmdst.jumptoloop);
+                     mmdst.b_jumptoloop_valid = YAC_TRUE;
+                     Dsignaltap(mmdst.jumptoloop);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_JUMPTOLOOP_ABS127:
-               if((0u == replay_ticks) || (STSAMPLE_MM_OP_REPLACE_INIT != mm->op))
-               {
-                  // Dyac_host_log2("STSAMPLE_MM_DST_JUMPTOLOOP_ABS: srcValDef=%f num_sample_loops=%u\n", srcValDef, num_sample_loops);
-                  // [02Dec2023] multiply value by 127 to avoid modmatrix amt scaling (should now be set to 100% instead of 12700%)
-                  srcValDef = sF32(srcValDef * 127.0f /*+ 0.5f*/) / sF32((num_sample_loops > 0) ? num_sample_loops : 1);
-                  if(bAutoAdd)
-                     mmdst.jumptoloop += srcValDef;
-                  else if(bAutoMul)
-                     mmdst.jumptoloop *= srcValDef;
-                  Delse_mm_lerp(mmdst.jumptoloop);
-                  mmdst.b_jumptoloop_valid = YAC_TRUE;
-                  Dsignaltap(mmdst.jumptoloop);
-               }
-               break;
+                  if((0u == replay_ticks) || (STSAMPLE_MM_OP_REPLACE_INIT != mm->op))
+                  {
+                     // Dyac_host_log2("STSAMPLE_MM_DST_JUMPTOLOOP_ABS: srcValDef=%f num_sample_loops=%u\n", srcValDef, num_sample_loops);
+                     // [02Dec2023] multiply value by 127 to avoid modmatrix amt scaling (should now be set to 100% instead of 12700%)
+                     srcValDef = sF32(srcValDef * 127.0f /*+ 0.5f*/) / sF32((num_sample_loops > 0) ? num_sample_loops : 1);
+                     if(bAutoAdd)
+                        mmdst.jumptoloop += srcValDef;
+                     else if(bAutoMul)
+                        mmdst.jumptoloop *= srcValDef;
+                     Delse_mm_lerp(mmdst.jumptoloop);
+                     mmdst.b_jumptoloop_valid = YAC_TRUE;
+                     Dsignaltap(mmdst.jumptoloop);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_JUMPTOLOOP_ABS:
-               if((0u == replay_ticks) || (STSAMPLE_MM_OP_REPLACE_INIT != mm->op))
-               {
-                  // Dyac_host_log2("STSAMPLE_MM_DST_JUMPTOLOOP_ABS: srcValDef=%f num_sample_loops=%u\n", srcValDef, num_sample_loops);
-                  // [02Dec2023] multiply value by 127 to avoid modmatrix amt scaling (should now be set to 100% instead of 12700%)
-                  srcValDef = sF32(srcValDef /*+ 0.5f*/) / sF32((num_sample_loops > 0) ? num_sample_loops : 1);
-                  if(bAutoAdd)
-                     mmdst.jumptoloop += srcValDef;
-                  else if(bAutoMul)
-                     mmdst.jumptoloop *= srcValDef;
-                  Delse_mm_lerp(mmdst.jumptoloop);
-                  mmdst.b_jumptoloop_valid = YAC_TRUE;
-                  Dsignaltap(mmdst.jumptoloop);
-               }
-               break;
+                  if((0u == replay_ticks) || (STSAMPLE_MM_OP_REPLACE_INIT != mm->op))
+                  {
+                     // Dyac_host_log2("STSAMPLE_MM_DST_JUMPTOLOOP_ABS: srcValDef=%f num_sample_loops=%u\n", srcValDef, num_sample_loops);
+                     // [02Dec2023] multiply value by 127 to avoid modmatrix amt scaling (should now be set to 100% instead of 12700%)
+                     srcValDef = sF32(srcValDef /*+ 0.5f*/) / sF32((num_sample_loops > 0) ? num_sample_loops : 1);
+                     if(bAutoAdd)
+                        mmdst.jumptoloop += srcValDef;
+                     else if(bAutoMul)
+                        mmdst.jumptoloop *= srcValDef;
+                     Delse_mm_lerp(mmdst.jumptoloop);
+                     mmdst.b_jumptoloop_valid = YAC_TRUE;
+                     Dsignaltap(mmdst.jumptoloop);
+                  }
+                  break;
 
 #ifndef TKSAMPLER_SKIP_LFO
                case STSAMPLE_MM_DST_FREQ_LFO_SPEED:
 #ifndef TKSAMPLER_SKIP_GLOBAL_LFOS
-               if(bFreqLFOGlobal)
-               {
-                  if(bAutoMul)
-                     sample->lfo_freq_global.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     sample->lfo_freq_global.mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(sample->lfo_freq_global.mmdst_speed);
-                  Dsignaltap(sample->lfo_freq_global.mmdst_speed);
-               }
-               else
+                  if(bFreqLFOGlobal)
+                  {
+                     if(bAutoMul)
+                        sample->lfo_freq_global.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        sample->lfo_freq_global.mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(sample->lfo_freq_global.mmdst_speed);
+                     Dsignaltap(sample->lfo_freq_global.mmdst_speed);
+                  }
+                  else
 #endif // TKSAMPLER_SKIP_GLOBAL_LFOS
-               {
-                  if(bAutoMul)
-                     lfo_freq.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     lfo_freq.mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(lfo_freq.mmdst_speed);
-                  Dsignaltap(lfo_freq.mmdst_speed);
-               }
-               break;
+                  {
+                     if(bAutoMul)
+                        lfo_freq.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        lfo_freq.mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(lfo_freq.mmdst_speed);
+                     Dsignaltap(lfo_freq.mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_LFO_SPEED_ABS:
 #ifndef TKSAMPLER_SKIP_GLOBAL_LFOS
-               if(bFreqLFOGlobal)
-               {
-                  if(bAutoMul)
-                     sample->lfo_freq_global.mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     sample->lfo_freq_global.mmdst_speed += srcValDef;
-                  Delse_mm_lerp(sample->lfo_freq_global.mmdst_speed);
-                  Dsignaltap(sample->lfo_freq_global.mmdst_speed);
-               }
-               else
+                  if(bFreqLFOGlobal)
+                  {
+                     if(bAutoMul)
+                        sample->lfo_freq_global.mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        sample->lfo_freq_global.mmdst_speed += srcValDef;
+                     Delse_mm_lerp(sample->lfo_freq_global.mmdst_speed);
+                     Dsignaltap(sample->lfo_freq_global.mmdst_speed);
+                  }
+                  else
 #endif // TKSAMPLER_SKIP_GLOBAL_LFOS
-               {
-                  if(bAutoMul)
-                     lfo_freq.mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     lfo_freq.mmdst_speed += srcValDef;
-                  Delse_mm_lerp(lfo_freq.mmdst_speed);
-                  Dsignaltap(lfo_freq.mmdst_speed);
-               }
-               break;
+                  {
+                     if(bAutoMul)
+                        lfo_freq.mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        lfo_freq.mmdst_speed += srcValDef;
+                     Delse_mm_lerp(lfo_freq.mmdst_speed);
+                     Dsignaltap(lfo_freq.mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_LFO_LEVEL:
-               if(bAutoMul)
-                  mmdst.lfo_freq_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.lfo_freq_level += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.lfo_freq_level);
-               Dsignaltap(mmdst.lfo_freq_level);
-               break;
+                  if(bAutoMul)
+                     mmdst.lfo_freq_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.lfo_freq_level += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.lfo_freq_level);
+                  Dsignaltap(mmdst.lfo_freq_level);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_LFO_FREQ_AMT:
-               if(bAutoMul)
-                  mmdst.freq_lfo_freq_amt *= srcValDef;
-               else if(bAutoAdd)
-                  mmdst.freq_lfo_freq_amt += srcValDef;
-               Delse_mm_lerp_scl(mmdst.freq_lfo_freq_amt, 1.0f);
-               Dsignaltap(mmdst.freq_lfo_freq_amt);
-               break;
+                  if(bAutoMul)
+                     mmdst.freq_lfo_freq_amt *= srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.freq_lfo_freq_amt += srcValDef;
+                  Delse_mm_lerp_scl(mmdst.freq_lfo_freq_amt, 1.0f);
+                  Dsignaltap(mmdst.freq_lfo_freq_amt);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_LFO_SPEED:
 #ifndef TKSAMPLER_SKIP_GLOBAL_LFOS
-               if(bVolLFOGlobal)
-               {
-                  if(bAutoMul)
-                     sample->lfo_vol_global.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     sample->lfo_vol_global.mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(sample->lfo_vol_global.mmdst_speed);
-                  Dsignaltap(sample->lfo_vol_global.mmdst_speed);
-               }
-               else
+                  if(bVolLFOGlobal)
+                  {
+                     if(bAutoMul)
+                        sample->lfo_vol_global.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        sample->lfo_vol_global.mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(sample->lfo_vol_global.mmdst_speed);
+                     Dsignaltap(sample->lfo_vol_global.mmdst_speed);
+                  }
+                  else
 #endif // TKSAMPLER_SKIP_GLOBAL_LFOS
-               {
-                  if(bAutoMul)
-                     lfo_vol.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     lfo_vol.mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(lfo_vol.mmdst_speed);
-                  Dsignaltap(lfo_vol.mmdst_speed);
-               }
-               break;
+                  {
+                     if(bAutoMul)
+                        lfo_vol.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        lfo_vol.mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(lfo_vol.mmdst_speed);
+                     Dsignaltap(lfo_vol.mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_VOL_LFO_SPEED_ABS:
 #ifndef TKSAMPLER_SKIP_GLOBAL_LFOS
-               if(bVolLFOGlobal)
-               {
-                  if(bAutoMul)
-                     sample->lfo_vol_global.mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     sample->lfo_vol_global.mmdst_speed += srcValDef;
-                  Delse_mm_lerp(sample->lfo_vol_global.mmdst_speed);
-                  Dsignaltap(sample->lfo_vol_global.mmdst_speed);
-               }
-               else
+                  if(bVolLFOGlobal)
+                  {
+                     if(bAutoMul)
+                        sample->lfo_vol_global.mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        sample->lfo_vol_global.mmdst_speed += srcValDef;
+                     Delse_mm_lerp(sample->lfo_vol_global.mmdst_speed);
+                     Dsignaltap(sample->lfo_vol_global.mmdst_speed);
+                  }
+                  else
 #endif // TKSAMPLER_SKIP_GLOBAL_LFOS
-               {
-                  if(bAutoMul)
-                     lfo_vol.mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     lfo_vol.mmdst_speed += srcValDef;
-                  Delse_mm_lerp(lfo_vol.mmdst_speed);
-                  Dsignaltap(lfo_vol.mmdst_speed);
-               }
-               break;
+                  {
+                     if(bAutoMul)
+                        lfo_vol.mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        lfo_vol.mmdst_speed += srcValDef;
+                     Delse_mm_lerp(lfo_vol.mmdst_speed);
+                     Dsignaltap(lfo_vol.mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_VOL_LFO_LEVEL:
-               if(bAutoMul)
-                  mmdst.lfo_vol_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.lfo_vol_level += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.lfo_vol_level);
-               Dsignaltap(mmdst.lfo_vol_level);
-               break;
+                  if(bAutoMul)
+                     mmdst.lfo_vol_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.lfo_vol_level += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.lfo_vol_level);
+                  Dsignaltap(mmdst.lfo_vol_level);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_LFO_VOL_AMT:
-               if(bAutoMul)
-                  mmdst.vol_lfo_vol_amt *= srcValDef;
-               else if(bAutoAdd)
-                  mmdst.vol_lfo_vol_amt += srcValDef;
-               Delse_mm_lerp_scl(mmdst.vol_lfo_vol_amt, 1.0f);
-               Dsignaltap(mmdst.vol_lfo_vol_amt);
-               break;
+                  if(bAutoMul)
+                     mmdst.vol_lfo_vol_amt *= srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.vol_lfo_vol_amt += srcValDef;
+                  Delse_mm_lerp_scl(mmdst.vol_lfo_vol_amt, 1.0f);
+                  Dsignaltap(mmdst.vol_lfo_vol_amt);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_LFO_SPEED:
 #ifndef TKSAMPLER_SKIP_GLOBAL_LFOS
-               if(bPanLFOGlobal)
-               {
-                  if(bAutoMul)
-                     sample->lfo_pan_global.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     sample->lfo_pan_global.mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(sample->lfo_pan_global.mmdst_speed);
-                  Dsignaltap(sample->lfo_pan_global.mmdst_speed);
-               }
-               else
+                  if(bPanLFOGlobal)
+                  {
+                     if(bAutoMul)
+                        sample->lfo_pan_global.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        sample->lfo_pan_global.mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(sample->lfo_pan_global.mmdst_speed);
+                     Dsignaltap(sample->lfo_pan_global.mmdst_speed);
+                  }
+                  else
 #endif // TKSAMPLER_SKIP_GLOBAL_LFOS
-               {
-                  if(bAutoMul)
-                     lfo_pan.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     lfo_pan.mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(lfo_pan.mmdst_speed);
-                  Dsignaltap(lfo_pan.mmdst_speed);
-               }
-               break;
+                  {
+                     if(bAutoMul)
+                        lfo_pan.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        lfo_pan.mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(lfo_pan.mmdst_speed);
+                     Dsignaltap(lfo_pan.mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_PAN_LFO_SPEED_ABS:
 #ifndef TKSAMPLER_SKIP_GLOBAL_LFOS
-               if(bPanLFOGlobal)
-               {
-                  if(bAutoMul)
-                     sample->lfo_pan_global.mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     sample->lfo_pan_global.mmdst_speed += srcValDef;
-                  Delse_mm_lerp(sample->lfo_pan_global.mmdst_speed);
-                  Dsignaltap(sample->lfo_pan_global.mmdst_speed);
-               }
-               else
+                  if(bPanLFOGlobal)
+                  {
+                     if(bAutoMul)
+                        sample->lfo_pan_global.mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        sample->lfo_pan_global.mmdst_speed += srcValDef;
+                     Delse_mm_lerp(sample->lfo_pan_global.mmdst_speed);
+                     Dsignaltap(sample->lfo_pan_global.mmdst_speed);
+                  }
+                  else
 #endif // TKSAMPLER_SKIP_GLOBAL_LFOS
-               {
-                  if(bAutoMul)
-                     lfo_pan.mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     lfo_pan.mmdst_speed += srcValDef;
-                  Delse_mm_lerp(lfo_pan.mmdst_speed);
-                  Dsignaltap(lfo_pan.mmdst_speed);
-               }
-               break;
+                  {
+                     if(bAutoMul)
+                        lfo_pan.mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        lfo_pan.mmdst_speed += srcValDef;
+                     Delse_mm_lerp(lfo_pan.mmdst_speed);
+                     Dsignaltap(lfo_pan.mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_PAN_LFO_LEVEL:
-               if(bAutoMul)
-                  mmdst.lfo_pan_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.lfo_pan_level += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.lfo_pan_level);
-               Dsignaltap(mmdst.lfo_pan_level);
-               break;
+                  if(bAutoMul)
+                     mmdst.lfo_pan_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.lfo_pan_level += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.lfo_pan_level);
+                  Dsignaltap(mmdst.lfo_pan_level);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_LFO_PAN_AMT:
-               if(bAutoMul)
-                  mmdst.pan_lfo_pan_amt *= srcValDef;
-               else if(bAutoAdd)
-                  mmdst.pan_lfo_pan_amt += srcValDef;
-               Delse_mm_lerp_scl(mmdst.pan_lfo_pan_amt, 1.0f);
-               Dsignaltap(mmdst.pan_lfo_pan_amt);
-               break;
+                  if(bAutoMul)
+                     mmdst.pan_lfo_pan_amt *= srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.pan_lfo_pan_amt += srcValDef;
+                  Delse_mm_lerp_scl(mmdst.pan_lfo_pan_amt, 1.0f);
+                  Dsignaltap(mmdst.pan_lfo_pan_amt);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_LFO_SPEED:
 #ifndef TKSAMPLER_SKIP_GLOBAL_LFOS
-               if(bAuxLFOGlobal)
-               {
-                  if(bAutoMul)
-                     sample->lfo_aux_global.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     sample->lfo_aux_global.mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(sample->lfo_aux_global.mmdst_speed);
-                  Dsignaltap(sample->lfo_aux_global.mmdst_speed);
-               }
-               else
+                  if(bAuxLFOGlobal)
+                  {
+                     if(bAutoMul)
+                        sample->lfo_aux_global.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        sample->lfo_aux_global.mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(sample->lfo_aux_global.mmdst_speed);
+                     Dsignaltap(sample->lfo_aux_global.mmdst_speed);
+                  }
+                  else
 #endif // TKSAMPLER_SKIP_GLOBAL_LFOS
-               {
-                  if(bAutoMul)
-                     lfo_aux.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     lfo_aux.mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(lfo_aux.mmdst_speed);
-                  Dsignaltap(lfo_aux.mmdst_speed);
-               }
-               break;
+                  {
+                     if(bAutoMul)
+                        lfo_aux.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        lfo_aux.mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(lfo_aux.mmdst_speed);
+                     Dsignaltap(lfo_aux.mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_AUX_LFO_SPEED_ABS:
 #ifndef TKSAMPLER_SKIP_GLOBAL_LFOS
-               if(bAuxLFOGlobal)
-               {
-                  if(bAutoMul)
-                     sample->lfo_aux_global.mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     sample->lfo_aux_global.mmdst_speed += srcValDef;
-                  Delse_mm_lerp(sample->lfo_aux_global.mmdst_speed);
-                  Dsignaltap(sample->lfo_aux_global.mmdst_speed);
-               }
-               else
+                  if(bAuxLFOGlobal)
+                  {
+                     if(bAutoMul)
+                        sample->lfo_aux_global.mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        sample->lfo_aux_global.mmdst_speed += srcValDef;
+                     Delse_mm_lerp(sample->lfo_aux_global.mmdst_speed);
+                     Dsignaltap(sample->lfo_aux_global.mmdst_speed);
+                  }
+                  else
 #endif // TKSAMPLER_SKIP_GLOBAL_LFOS
-               {
-                  if(bAutoMul)
-                     lfo_aux.mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     lfo_aux.mmdst_speed += srcValDef;
-                  Delse_mm_lerp(lfo_aux.mmdst_speed);
-                  Dsignaltap(lfo_aux.mmdst_speed);
-               }
-               break;
+                  {
+                     if(bAutoMul)
+                        lfo_aux.mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        lfo_aux.mmdst_speed += srcValDef;
+                     Delse_mm_lerp(lfo_aux.mmdst_speed);
+                     Dsignaltap(lfo_aux.mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_AUX_LFO_LEVEL:
-               if(bAutoMul)
-                  mmdst.lfo_aux_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.lfo_aux_level += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.lfo_aux_level);
-               Dsignaltap(mmdst.lfo_aux_level);
-               break;
+                  if(bAutoMul)
+                     mmdst.lfo_aux_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.lfo_aux_level += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.lfo_aux_level);
+                  Dsignaltap(mmdst.lfo_aux_level);
+                  break;
 
 #ifndef TKSAMPLER_SKIP_FILTER
                case STSAMPLE_MM_DST_AUX_LFO_FLT_AMT:
-               if(bAutoMul)
-                  mmdst.aux_lfo_flt_amt *= srcValDef;
-               else if(bAutoAdd)
-                  mmdst.aux_lfo_flt_amt += srcValDef;
-               Delse_mm_lerp_scl(mmdst.aux_lfo_flt_amt, 1.0f);
-               Dsignaltap(mmdst.aux_lfo_flt_amt);
-               break;
+                  if(bAutoMul)
+                     mmdst.aux_lfo_flt_amt *= srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.aux_lfo_flt_amt += srcValDef;
+                  Delse_mm_lerp_scl(mmdst.aux_lfo_flt_amt, 1.0f);
+                  Dsignaltap(mmdst.aux_lfo_flt_amt);
+                  break;
 #endif // TKSAMPLER_SKIP_FILTER
 #endif // TKSAMPLER_SKIP_LFO
 
                case STSAMPLE_MM_DST_FREQ_ENV_SPEED:
-               if(bAutoMul)
-                  adsr_freq.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_freq.mmdst_speed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_freq.mmdst_speed);
-               Dsignaltap(adsr_freq.mmdst_speed);
-               break;
+                  if(bAutoMul)
+                     adsr_freq.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_freq.mmdst_speed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_freq.mmdst_speed);
+                  Dsignaltap(adsr_freq.mmdst_speed);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_freq.mmdst_speed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_freq.mmdst_speed += srcValDef;
-               Delse_mm_lerp_bipolar8(adsr_freq.mmdst_speed);
-               Dsignaltap(adsr_freq.mmdst_speed);
-               break;
+                  if(bAutoMul)
+                     adsr_freq.mmdst_speed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_freq.mmdst_speed += srcValDef;
+                  Delse_mm_lerp_bipolar8(adsr_freq.mmdst_speed);
+                  Dsignaltap(adsr_freq.mmdst_speed);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_LEVEL:
-               if(bAutoMul)
-                  mmdst.env_freq_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.env_freq_level += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.env_freq_level);
-               Dsignaltap(mmdst.env_freq_level);
-               break;
+                  if(bAutoMul)
+                     mmdst.env_freq_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.env_freq_level += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.env_freq_level);
+                  Dsignaltap(mmdst.env_freq_level);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_INTENSITY:
-               if(bAutoAdd)
-                  adsr_freq.mmdst_intensity += srcValDef;
-               else if(bAutoMul)
-                  adsr_freq.mmdst_intensity *= srcValDef;
-               Delse_mm_lerp(adsr_freq.mmdst_intensity);
-               Dsignaltap(adsr_freq.mmdst_intensity);
-               break;
+                  if(bAutoAdd)
+                     adsr_freq.mmdst_intensity += srcValDef;
+                  else if(bAutoMul)
+                     adsr_freq.mmdst_intensity *= srcValDef;
+                  Delse_mm_lerp(adsr_freq.mmdst_intensity);
+                  Dsignaltap(adsr_freq.mmdst_intensity);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_ATTACK_SPEED:
-               if(bAutoMul)
-                  adsr_freq.mmdst_aspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_freq.mmdst_aspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_freq.mmdst_aspeed);
-               Dsignaltap(adsr_freq.mmdst_aspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_freq.mmdst_aspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_freq.mmdst_aspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_freq.mmdst_aspeed);
+                  Dsignaltap(adsr_freq.mmdst_aspeed);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_ATTACK_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_freq.mmdst_aspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_freq.mmdst_aspeed += srcValDef;
-               Delse_mm_lerp(adsr_freq.mmdst_aspeed);
-               Dsignaltap(adsr_freq.mmdst_aspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_freq.mmdst_aspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_freq.mmdst_aspeed += srcValDef;
+                  Delse_mm_lerp(adsr_freq.mmdst_aspeed);
+                  Dsignaltap(adsr_freq.mmdst_aspeed);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_SUSTAIN_SPEED:
-               if(bAutoMul)
-                  adsr_freq.mmdst_sspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_freq.mmdst_sspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_freq.mmdst_sspeed);
-               Dsignaltap(adsr_freq.mmdst_sspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_freq.mmdst_sspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_freq.mmdst_sspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_freq.mmdst_sspeed);
+                  Dsignaltap(adsr_freq.mmdst_sspeed);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_SUSTAIN_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_freq.mmdst_sspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_freq.mmdst_sspeed += srcValDef;
-               Delse_mm_lerp(adsr_freq.mmdst_sspeed);
-               Dsignaltap(adsr_freq.mmdst_sspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_freq.mmdst_sspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_freq.mmdst_sspeed += srcValDef;
+                  Delse_mm_lerp(adsr_freq.mmdst_sspeed);
+                  Dsignaltap(adsr_freq.mmdst_sspeed);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_RELEASE_SPEED:
-               if(bAutoMul)
-                  adsr_freq.mmdst_rspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_freq.mmdst_rspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_freq.mmdst_rspeed);
-               Dsignaltap(adsr_freq.mmdst_rspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_freq.mmdst_rspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_freq.mmdst_rspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_freq.mmdst_rspeed);
+                  Dsignaltap(adsr_freq.mmdst_rspeed);
+                  break;
 
                case STSAMPLE_MM_DST_FREQ_ENV_RELEASE_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_freq.mmdst_rspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_freq.mmdst_rspeed += srcValDef;
-               Delse_mm_lerp(adsr_freq.mmdst_rspeed);
-               Dsignaltap(adsr_freq.mmdst_rspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_freq.mmdst_rspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_freq.mmdst_rspeed += srcValDef;
+                  Delse_mm_lerp(adsr_freq.mmdst_rspeed);
+                  Dsignaltap(adsr_freq.mmdst_rspeed);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_SPEED:
-               if(bAutoMul)
-                  adsr_vol.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_vol.mmdst_speed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_vol.mmdst_speed);
-               Dsignaltap(adsr_vol.mmdst_speed);
-               break;
+                  if(bAutoMul)
+                     adsr_vol.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_vol.mmdst_speed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_vol.mmdst_speed);
+                  Dsignaltap(adsr_vol.mmdst_speed);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_vol.mmdst_speed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_vol.mmdst_speed += srcValDef;
-               Delse_mm_lerp(adsr_vol.mmdst_speed);
-               Dsignaltap(adsr_vol.mmdst_speed);
-               break;
+                  if(bAutoMul)
+                     adsr_vol.mmdst_speed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_vol.mmdst_speed += srcValDef;
+                  Delse_mm_lerp(adsr_vol.mmdst_speed);
+                  Dsignaltap(adsr_vol.mmdst_speed);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_LEVEL:
-               if(bAutoMul)
-                  mmdst.env_vol_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.env_vol_level += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.env_vol_level);
-               Dsignaltap(mmdst.env_vol_level);
-               break;
+                  if(bAutoMul)
+                     mmdst.env_vol_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.env_vol_level += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.env_vol_level);
+                  Dsignaltap(mmdst.env_vol_level);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_INTENSITY:
-               if(bAutoAdd)
-                  adsr_vol.mmdst_intensity += srcValDef;
-               else if(bAutoMul)
-                  adsr_vol.mmdst_intensity *= srcValDef;
-               Delse_mm_lerp(adsr_vol.mmdst_intensity);
-               Dsignaltap(adsr_vol.mmdst_intensity);
-               break;
+                  if(bAutoAdd)
+                     adsr_vol.mmdst_intensity += srcValDef;
+                  else if(bAutoMul)
+                     adsr_vol.mmdst_intensity *= srcValDef;
+                  Delse_mm_lerp(adsr_vol.mmdst_intensity);
+                  Dsignaltap(adsr_vol.mmdst_intensity);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_ATTACK_SPEED:
-               if(bAutoMul)
-                  adsr_vol.mmdst_aspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_vol.mmdst_aspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_vol.mmdst_aspeed);
-               Dsignaltap(adsr_vol.mmdst_aspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_vol.mmdst_aspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_vol.mmdst_aspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_vol.mmdst_aspeed);
+                  Dsignaltap(adsr_vol.mmdst_aspeed);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_ATTACK_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_vol.mmdst_aspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_vol.mmdst_aspeed += srcValDef;
-               Delse_mm_lerp(adsr_vol.mmdst_aspeed);
-               Dsignaltap(adsr_vol.mmdst_aspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_vol.mmdst_aspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_vol.mmdst_aspeed += srcValDef;
+                  Delse_mm_lerp(adsr_vol.mmdst_aspeed);
+                  Dsignaltap(adsr_vol.mmdst_aspeed);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_SUSTAIN_SPEED:
-               if(bAutoMul)
-                  adsr_vol.mmdst_sspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_vol.mmdst_sspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_vol.mmdst_sspeed);
-               Dsignaltap(adsr_vol.mmdst_sspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_vol.mmdst_sspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_vol.mmdst_sspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_vol.mmdst_sspeed);
+                  Dsignaltap(adsr_vol.mmdst_sspeed);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_SUSTAIN_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_vol.mmdst_sspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_vol.mmdst_sspeed += srcValDef;
-               Delse_mm_lerp(adsr_vol.mmdst_sspeed);
-               Dsignaltap(adsr_vol.mmdst_sspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_vol.mmdst_sspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_vol.mmdst_sspeed += srcValDef;
+                  Delse_mm_lerp(adsr_vol.mmdst_sspeed);
+                  Dsignaltap(adsr_vol.mmdst_sspeed);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_RELEASE_SPEED:
-               if(bAutoMul)
-                  adsr_vol.mmdst_rspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_vol.mmdst_rspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_vol.mmdst_rspeed);
-               Dsignaltap(adsr_vol.mmdst_rspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_vol.mmdst_rspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_vol.mmdst_rspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_vol.mmdst_rspeed);
+                  Dsignaltap(adsr_vol.mmdst_rspeed);
+                  break;
 
                case STSAMPLE_MM_DST_VOL_ENV_RELEASE_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_vol.mmdst_rspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_vol.mmdst_rspeed += srcValDef;
-               Delse_mm_lerp(adsr_vol.mmdst_rspeed);
-               Dsignaltap(adsr_vol.mmdst_rspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_vol.mmdst_rspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_vol.mmdst_rspeed += srcValDef;
+                  Delse_mm_lerp(adsr_vol.mmdst_rspeed);
+                  Dsignaltap(adsr_vol.mmdst_rspeed);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_SPEED:
-               if(bAutoMul)
-                  adsr_pan.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_pan.mmdst_speed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_pan.mmdst_speed);
-               Dsignaltap(adsr_pan.mmdst_speed);
-               break;
+                  if(bAutoMul)
+                     adsr_pan.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_pan.mmdst_speed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_pan.mmdst_speed);
+                  Dsignaltap(adsr_pan.mmdst_speed);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_pan.mmdst_speed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_pan.mmdst_speed += srcValDef;
-               Delse_mm_lerp(adsr_pan.mmdst_speed);
-               Dsignaltap(adsr_pan.mmdst_speed);
-               break;
+                  if(bAutoMul)
+                     adsr_pan.mmdst_speed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_pan.mmdst_speed += srcValDef;
+                  Delse_mm_lerp(adsr_pan.mmdst_speed);
+                  Dsignaltap(adsr_pan.mmdst_speed);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_LEVEL:
-               if(bAutoMul)
-                  mmdst.env_pan_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.env_pan_level += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.env_pan_level);
-               Dsignaltap(mmdst.env_pan_level);
-               break;
+                  if(bAutoMul)
+                     mmdst.env_pan_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.env_pan_level += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.env_pan_level);
+                  Dsignaltap(mmdst.env_pan_level);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_INTENSITY:
-               if(bAutoAdd)
-                  adsr_pan.mmdst_intensity += srcValDef;
-               else if(bAutoMul)
-                  adsr_pan.mmdst_intensity *= srcValDef;
-               Delse_mm_lerp(adsr_pan.mmdst_intensity);
-               Dsignaltap(adsr_pan.mmdst_intensity);
-               break;
+                  if(bAutoAdd)
+                     adsr_pan.mmdst_intensity += srcValDef;
+                  else if(bAutoMul)
+                     adsr_pan.mmdst_intensity *= srcValDef;
+                  Delse_mm_lerp(adsr_pan.mmdst_intensity);
+                  Dsignaltap(adsr_pan.mmdst_intensity);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_ATTACK_SPEED:
-               if(bAutoMul)
-                  adsr_pan.mmdst_aspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_pan.mmdst_aspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_pan.mmdst_aspeed);
-               Dsignaltap(adsr_pan.mmdst_aspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_pan.mmdst_aspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_pan.mmdst_aspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_pan.mmdst_aspeed);
+                  Dsignaltap(adsr_pan.mmdst_aspeed);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_ATTACK_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_pan.mmdst_aspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_pan.mmdst_aspeed += srcValDef;
-               Delse_mm_lerp(adsr_pan.mmdst_aspeed);
-               Dsignaltap(adsr_pan.mmdst_aspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_pan.mmdst_aspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_pan.mmdst_aspeed += srcValDef;
+                  Delse_mm_lerp(adsr_pan.mmdst_aspeed);
+                  Dsignaltap(adsr_pan.mmdst_aspeed);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_SUSTAIN_SPEED:
-               if(bAutoMul)
-                  adsr_pan.mmdst_sspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_pan.mmdst_sspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_pan.mmdst_sspeed);
-               Dsignaltap(adsr_pan.mmdst_sspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_pan.mmdst_sspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_pan.mmdst_sspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_pan.mmdst_sspeed);
+                  Dsignaltap(adsr_pan.mmdst_sspeed);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_SUSTAIN_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_pan.mmdst_sspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_pan.mmdst_sspeed += srcValDef;
-               Delse_mm_lerp(adsr_pan.mmdst_sspeed);
-               Dsignaltap(adsr_pan.mmdst_sspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_pan.mmdst_sspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_pan.mmdst_sspeed += srcValDef;
+                  Delse_mm_lerp(adsr_pan.mmdst_sspeed);
+                  Dsignaltap(adsr_pan.mmdst_sspeed);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_RELEASE_SPEED:
-               if(bAutoMul)
-                  adsr_pan.mmdst_rspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_pan.mmdst_rspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_pan.mmdst_rspeed);
-               Dsignaltap(adsr_pan.mmdst_rspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_pan.mmdst_rspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_pan.mmdst_rspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_pan.mmdst_rspeed);
+                  Dsignaltap(adsr_pan.mmdst_rspeed);
+                  break;
 
                case STSAMPLE_MM_DST_PAN_ENV_RELEASE_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_pan.mmdst_rspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_pan.mmdst_rspeed += srcValDef;
-               Delse_mm_lerp(adsr_pan.mmdst_rspeed);
-               Dsignaltap(adsr_pan.mmdst_rspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_pan.mmdst_rspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_pan.mmdst_rspeed += srcValDef;
+                  Delse_mm_lerp(adsr_pan.mmdst_rspeed);
+                  Dsignaltap(adsr_pan.mmdst_rspeed);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_SPEED:
-               if(bAutoMul)
-                  adsr_aux.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_aux.mmdst_speed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_aux.mmdst_speed);
-               Dsignaltap(adsr_aux.mmdst_speed);
-               break;
+                  if(bAutoMul)
+                     adsr_aux.mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_aux.mmdst_speed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_aux.mmdst_speed);
+                  Dsignaltap(adsr_aux.mmdst_speed);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_aux.mmdst_speed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_aux.mmdst_speed += srcValDef;
-               Delse_mm_lerp(adsr_aux.mmdst_speed);
-               Dsignaltap(adsr_aux.mmdst_speed);
-               break;
+                  if(bAutoMul)
+                     adsr_aux.mmdst_speed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_aux.mmdst_speed += srcValDef;
+                  Delse_mm_lerp(adsr_aux.mmdst_speed);
+                  Dsignaltap(adsr_aux.mmdst_speed);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_LEVEL:
-               if(bAutoMul)
-                  mmdst.env_aux_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.env_aux_level += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.env_aux_level);
-               Dsignaltap(mmdst.env_aux_level);
-               break;
+                  if(bAutoMul)
+                     mmdst.env_aux_level *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.env_aux_level += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.env_aux_level);
+                  Dsignaltap(mmdst.env_aux_level);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_INTENSITY:
-               if(bAutoAdd)
-                  adsr_aux.mmdst_intensity += srcValDef;
-               else if(bAutoMul)
-                  adsr_aux.mmdst_intensity *= srcValDef;
-               Delse_mm_lerp(adsr_aux.mmdst_intensity);
-               Dsignaltap(adsr_aux.mmdst_intensity);
-               break;
+                  if(bAutoAdd)
+                     adsr_aux.mmdst_intensity += srcValDef;
+                  else if(bAutoMul)
+                     adsr_aux.mmdst_intensity *= srcValDef;
+                  Delse_mm_lerp(adsr_aux.mmdst_intensity);
+                  Dsignaltap(adsr_aux.mmdst_intensity);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_ATTACK_SPEED:
-               if(bAutoMul)
-                  adsr_aux.mmdst_aspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_aux.mmdst_aspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_aux.mmdst_aspeed);
-               Dsignaltap(adsr_aux.mmdst_aspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_aux.mmdst_aspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_aux.mmdst_aspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_aux.mmdst_aspeed);
+                  Dsignaltap(adsr_aux.mmdst_aspeed);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_ATTACK_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_aux.mmdst_aspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_aux.mmdst_aspeed += srcValDef;
-               Delse_mm_lerp(adsr_aux.mmdst_aspeed);
-               Dsignaltap(adsr_aux.mmdst_aspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_aux.mmdst_aspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_aux.mmdst_aspeed += srcValDef;
+                  Delse_mm_lerp(adsr_aux.mmdst_aspeed);
+                  Dsignaltap(adsr_aux.mmdst_aspeed);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_SUSTAIN_SPEED:
-               if(bAutoMul)
-                  adsr_aux.mmdst_sspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_aux.mmdst_sspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_aux.mmdst_sspeed);
-               Dsignaltap(adsr_aux.mmdst_sspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_aux.mmdst_sspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_aux.mmdst_sspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_aux.mmdst_sspeed);
+                  Dsignaltap(adsr_aux.mmdst_sspeed);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_SUSTAIN_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_aux.mmdst_sspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_aux.mmdst_sspeed += srcValDef;
-               Delse_mm_lerp(adsr_aux.mmdst_sspeed);
-               Dsignaltap(adsr_aux.mmdst_sspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_aux.mmdst_sspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_aux.mmdst_sspeed += srcValDef;
+                  Delse_mm_lerp(adsr_aux.mmdst_sspeed);
+                  Dsignaltap(adsr_aux.mmdst_sspeed);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_RELEASE_SPEED:
-               if(bAutoMul)
-                  adsr_aux.mmdst_rspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  adsr_aux.mmdst_rspeed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(adsr_aux.mmdst_rspeed);
-               Dsignaltap(adsr_aux.mmdst_rspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_aux.mmdst_rspeed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     adsr_aux.mmdst_rspeed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(adsr_aux.mmdst_rspeed);
+                  Dsignaltap(adsr_aux.mmdst_rspeed);
+                  break;
 
                case STSAMPLE_MM_DST_AUX_ENV_RELEASE_SPEED_ABS:
-               if(bAutoMul)
-                  adsr_aux.mmdst_rspeed *= srcValDef;
-               else if(bAutoAdd)
-                  adsr_aux.mmdst_rspeed += srcValDef;
-               Delse_mm_lerp(adsr_aux.mmdst_rspeed);
-               Dsignaltap(adsr_aux.mmdst_rspeed);
-               break;
+                  if(bAutoMul)
+                     adsr_aux.mmdst_rspeed *= srcValDef;
+                  else if(bAutoAdd)
+                     adsr_aux.mmdst_rspeed += srcValDef;
+                  Delse_mm_lerp(adsr_aux.mmdst_rspeed);
+                  Dsignaltap(adsr_aux.mmdst_rspeed);
+                  break;
 
                case STSAMPLE_MM_DST_MOD_1_AMOUNT:
                case STSAMPLE_MM_DST_MOD_2_AMOUNT:
@@ -3278,227 +3303,227 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
 
 #ifndef TKSAMPLER_SKIP_GLIDE
                case STSAMPLE_MM_DST_GLIDE_SPEED:
-               if(bAutoMul)
-                  mmdst_glide_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst_glide_speed += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst_glide_speed);
-               Dsignaltap(mmdst_glide_speed);
-               break;
+                  if(bAutoMul)
+                     mmdst_glide_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst_glide_speed += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst_glide_speed);
+                  Dsignaltap(mmdst_glide_speed);
+                  break;
 #endif // TKSAMPLER_SKIP_GLIDE
 
                case STSAMPLE_MM_DST_TIMESTRETCH:
 #ifndef TKSAMPLER_SKIP_WAVETABLE
-               if(bAutoAdd)
-                  mmdst_timestretch += srcValDef;
-               else if(bAutoMul)
-                  mmdst_timestretch *= srcValDef;
-               Delse_mm_lerp(mmdst_timestretch);
-               Dsignaltap(mmdst_timestretch);
+                  if(bAutoAdd)
+                     mmdst_timestretch += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_timestretch *= srcValDef;
+                  Delse_mm_lerp(mmdst_timestretch);
+                  Dsignaltap(mmdst_timestretch);
 #endif // TKSAMPLER_SKIP_WAVETABLE
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_TIMESTRETCH_BEND:
 #ifndef TKSAMPLER_SKIP_WAVETABLE
-               if(bAutoAdd)
-                  mmdst_timestretch_bend += srcValDef;
-               else if(bAutoMul)
-                  mmdst_timestretch_bend *= srcValDef;
-               Delse_mm_lerp(mmdst_timestretch_bend);
-               Dsignaltap(mmdst_timestretch_bend);
+                  if(bAutoAdd)
+                     mmdst_timestretch_bend += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_timestretch_bend *= srcValDef;
+                  Delse_mm_lerp(mmdst_timestretch_bend);
+                  Dsignaltap(mmdst_timestretch_bend);
 #endif // TKSAMPLER_SKIP_WAVETABLE
-               break;
+                  break;
 
 #ifndef TKSAMPLER_SKIP_MODSEQ
                case STSAMPLE_MM_DST_MODSEQ1_PATCH:
-               // Dyac_host_log2("MODSEQ1_PATCH srcValDef=%f bAutoAdd=%d mmdst.modseq_patch[0]=%f\n", srcValDef, bAutoAdd, mmdst.modseq_patch[0]);
-               if(bAutoRep)
-                  mmdst.modseq_patch[0] = srcValDef;
-               else if(bAutoAdd)
-                  mmdst.modseq_patch[0] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.modseq_patch[0] *= srcValDef;
-               Delse_mm_lerp(mmdst.modseq_patch[0]);
-               Dsignaltap(mmdst.modseq_patch[0]);
-               break;
+                  // Dyac_host_log2("MODSEQ1_PATCH srcValDef=%f bAutoAdd=%d mmdst.modseq_patch[0]=%f\n", srcValDef, bAutoAdd, mmdst.modseq_patch[0]);
+                  if(bAutoRep)
+                     mmdst.modseq_patch[0] = srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.modseq_patch[0] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.modseq_patch[0] *= srcValDef;
+                  Delse_mm_lerp(mmdst.modseq_patch[0]);
+                  Dsignaltap(mmdst.modseq_patch[0]);
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ1_SPEED:
-               if(bModSeqGlobal[0])
-               {
-                  if(bAutoMul)
-                     sample->modseq_global[0].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     sample->modseq_global[0].mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(sample->modseq_global[0].mmdst_speed);
-                  Dsignaltap(sample->modseq_global[0].mmdst_speed);
-               }
-               else
-               {
-                  if(bAutoMul)
-                     modseq[0].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     modseq[0].mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(modseq[0].mmdst_speed);
-                  Dsignaltap(modseq[0].mmdst_speed);
-               }
-               break;
+                  if(bModSeqGlobal[0])
+                  {
+                     if(bAutoMul)
+                        sample->modseq_global[0].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        sample->modseq_global[0].mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(sample->modseq_global[0].mmdst_speed);
+                     Dsignaltap(sample->modseq_global[0].mmdst_speed);
+                  }
+                  else
+                  {
+                     if(bAutoMul)
+                        modseq[0].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        modseq[0].mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(modseq[0].mmdst_speed);
+                     Dsignaltap(modseq[0].mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ1_SPEED_ABS:
-               if(bModSeqGlobal[0])
-               {
-                  if(bAutoMul)
-                     sample->modseq_global[0].mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     sample->modseq_global[0].mmdst_speed += srcValDef;
-                  Delse_mm_lerp(sample->modseq_global[0].mmdst_speed);
-                  Dsignaltap(sample->modseq_global[0].mmdst_speed);
-               }
-               else
-               {
-                  if(bAutoMul)
-                     modseq[0].mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     modseq[0].mmdst_speed += srcValDef;
-                  Delse_mm_lerp(modseq[0].mmdst_speed);
-                  Dsignaltap(modseq[0].mmdst_speed);
-               }
-               break;
+                  if(bModSeqGlobal[0])
+                  {
+                     if(bAutoMul)
+                        sample->modseq_global[0].mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        sample->modseq_global[0].mmdst_speed += srcValDef;
+                     Delse_mm_lerp(sample->modseq_global[0].mmdst_speed);
+                     Dsignaltap(sample->modseq_global[0].mmdst_speed);
+                  }
+                  else
+                  {
+                     if(bAutoMul)
+                        modseq[0].mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        modseq[0].mmdst_speed += srcValDef;
+                     Delse_mm_lerp(modseq[0].mmdst_speed);
+                     Dsignaltap(modseq[0].mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ1_LEVEL:
-               if(bAutoMul)
-                  mmdst.modseq_level[0] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.modseq_level[0] += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.modseq_level[0]);
-               Dsignaltap(mmdst.modseq_level[0]);
-               break;
+                  if(bAutoMul)
+                     mmdst.modseq_level[0] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.modseq_level[0] += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.modseq_level[0]);
+                  Dsignaltap(mmdst.modseq_level[0]);
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ1_NUMSTEPS:
-               if(bModSeqGlobal[0])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[0].mmdst_numsteps += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[0].mmdst_numsteps *= srcValDef;
-                  Delse_mm_lerp_scl(sample->modseq_global[0].mmdst_numsteps, 1.0f);
-                  Dsignaltap(sample->modseq_global[0].mmdst_numsteps);
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[0].mmdst_numsteps += srcValDef;
-                  else if(bAutoMul)
-                     modseq[0].mmdst_numsteps *= srcValDef;
-                  Delse_mm_lerp_scl(modseq[0].mmdst_numsteps, 1.0f);
-                  Dsignaltap(modseq[0].mmdst_numsteps);
-               }
-               break;
+                  if(bModSeqGlobal[0])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[0].mmdst_numsteps += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[0].mmdst_numsteps *= srcValDef;
+                     Delse_mm_lerp_scl(sample->modseq_global[0].mmdst_numsteps, 1.0f);
+                     Dsignaltap(sample->modseq_global[0].mmdst_numsteps);
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[0].mmdst_numsteps += srcValDef;
+                     else if(bAutoMul)
+                        modseq[0].mmdst_numsteps *= srcValDef;
+                     Delse_mm_lerp_scl(modseq[0].mmdst_numsteps, 1.0f);
+                     Dsignaltap(modseq[0].mmdst_numsteps);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ1_ADVANCE:
-               if(bModSeqGlobal[0])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[0].mmdst_advance += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[0].mmdst_advance *= srcValDef;
-                  Delse_mm_lerp_scl(sample->modseq_global[0].mmdst_advance, 1.0f);
-                  Dsignaltap(sample->modseq_global[0].mmdst_advance);
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[0].mmdst_advance += srcValDef;
-                  else if(bAutoMul)
-                     modseq[0].mmdst_advance *= srcValDef;
-                  Delse_mm_lerp_scl(modseq[0].mmdst_advance, 1.0f);
-                  Dsignaltap(modseq[0].mmdst_advance);
-               }
-               break;
+                  if(bModSeqGlobal[0])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[0].mmdst_advance += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[0].mmdst_advance *= srcValDef;
+                     Delse_mm_lerp_scl(sample->modseq_global[0].mmdst_advance, 1.0f);
+                     Dsignaltap(sample->modseq_global[0].mmdst_advance);
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[0].mmdst_advance += srcValDef;
+                     else if(bAutoMul)
+                        modseq[0].mmdst_advance *= srcValDef;
+                     Delse_mm_lerp_scl(modseq[0].mmdst_advance, 1.0f);
+                     Dsignaltap(modseq[0].mmdst_advance);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ1_STEP:
-               if(bModSeqGlobal[0])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[0].mmdst_step += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[0].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  Delse_mm_lerp_scl(sample->modseq_global[0].mmdst_step, 1.0f);
-                  Dsignaltap(sample->modseq_global[0].mmdst_step);
-                  sample->modseq_global[0].b_mmdst_step = YAC_TRUE;
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[0].mmdst_step += srcValDef;
-                  else if(bAutoMul)
-                     modseq[0].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  Delse_mm_lerp_scl(modseq[0].mmdst_step, 1.0f);
-                  Dsignaltap(modseq[0].mmdst_step);
-                  modseq[0].b_mmdst_step = YAC_TRUE;
-               }
-               break;
+                  if(bModSeqGlobal[0])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[0].mmdst_step += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[0].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     Delse_mm_lerp_scl(sample->modseq_global[0].mmdst_step, 1.0f);
+                     Dsignaltap(sample->modseq_global[0].mmdst_step);
+                     sample->modseq_global[0].b_mmdst_step = YAC_TRUE;
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[0].mmdst_step += srcValDef;
+                     else if(bAutoMul)
+                        modseq[0].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     Delse_mm_lerp_scl(modseq[0].mmdst_step, 1.0f);
+                     Dsignaltap(modseq[0].mmdst_step);
+                     modseq[0].b_mmdst_step = YAC_TRUE;
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ2_PATCH:
-               if(bAutoRep)
-                  mmdst.modseq_patch[1] = srcValDef;
-               else if(bAutoAdd)
-                  mmdst.modseq_patch[1] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.modseq_patch[1] *= srcValDef;
-               Delse_mm_lerp(mmdst.modseq_patch[1]);
-               Dsignaltap(mmdst.modseq_patch[1]);
-               break;
+                  if(bAutoRep)
+                     mmdst.modseq_patch[1] = srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.modseq_patch[1] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.modseq_patch[1] *= srcValDef;
+                  Delse_mm_lerp(mmdst.modseq_patch[1]);
+                  Dsignaltap(mmdst.modseq_patch[1]);
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ2_SPEED:
-               if(bModSeqGlobal[1])
-               {
-                  if(bAutoMul)
-                     sample->modseq_global[1].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     sample->modseq_global[1].mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(sample->modseq_global[1].mmdst_speed);
-                  Dsignaltap(sample->modseq_global[1].mmdst_speed);
-               }
-               else
-               {
-                  if(bAutoMul)
-                     modseq[1].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     modseq[1].mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(modseq[1].mmdst_speed);
-                  Dsignaltap(modseq[1].mmdst_speed);
-               }
-               break;
+                  if(bModSeqGlobal[1])
+                  {
+                     if(bAutoMul)
+                        sample->modseq_global[1].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        sample->modseq_global[1].mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(sample->modseq_global[1].mmdst_speed);
+                     Dsignaltap(sample->modseq_global[1].mmdst_speed);
+                  }
+                  else
+                  {
+                     if(bAutoMul)
+                        modseq[1].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        modseq[1].mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(modseq[1].mmdst_speed);
+                     Dsignaltap(modseq[1].mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ2_SPEED_ABS:
-               if(bModSeqGlobal[1])
-               {
-                  if(bAutoMul)
-                     sample->modseq_global[1].mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     sample->modseq_global[1].mmdst_speed += srcValDef;
-                  Delse_mm_lerp(sample->modseq_global[1].mmdst_speed);
-                  Dsignaltap(sample->modseq_global[1].mmdst_speed);
-               }
-               else
-               {
-                  if(bAutoMul)
-                     modseq[1].mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     modseq[1].mmdst_speed += srcValDef;
-                  Delse_mm_lerp(modseq[1].mmdst_speed);
-                  Dsignaltap(modseq[1].mmdst_speed);
-               }
-               break;
+                  if(bModSeqGlobal[1])
+                  {
+                     if(bAutoMul)
+                        sample->modseq_global[1].mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        sample->modseq_global[1].mmdst_speed += srcValDef;
+                     Delse_mm_lerp(sample->modseq_global[1].mmdst_speed);
+                     Dsignaltap(sample->modseq_global[1].mmdst_speed);
+                  }
+                  else
+                  {
+                     if(bAutoMul)
+                        modseq[1].mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        modseq[1].mmdst_speed += srcValDef;
+                     Delse_mm_lerp(modseq[1].mmdst_speed);
+                     Dsignaltap(modseq[1].mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ2_LEVEL:
-               if(bAutoMul)
-                  mmdst.modseq_level[1] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.modseq_level[1] += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.modseq_level[1]);
-               Dsignaltap(mmdst.modseq_level[1]);
-               break;
+                  if(bAutoMul)
+                     mmdst.modseq_level[1] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.modseq_level[1] += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.modseq_level[1]);
+                  Dsignaltap(mmdst.modseq_level[1]);
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ2_NUMSTEPS:
                if(bModSeqGlobal[1])
@@ -3522,947 +3547,958 @@ void StSampleVoice::calcModMatrix(tksampler_mmdst_t &mmdst) {
                break;
 
                case STSAMPLE_MM_DST_MODSEQ2_ADVANCE:
-               if(bModSeqGlobal[1])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[1].mmdst_advance += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[1].mmdst_advance *= srcValDef;
-                  Delse_mm_lerp_scl(sample->modseq_global[0].mmdst_advance, 1.0f);
-                  Dsignaltap(sample->modseq_global[0].mmdst_advance);
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[1].mmdst_advance += srcValDef;
-                  else if(bAutoMul)
-                     modseq[1].mmdst_advance *= srcValDef;
-                  Delse_mm_lerp_scl(modseq[1].mmdst_advance, 1.0f);
-                  Dsignaltap(modseq[1].mmdst_advance);
-               }
-               break;
+                  if(bModSeqGlobal[1])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[1].mmdst_advance += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[1].mmdst_advance *= srcValDef;
+                     Delse_mm_lerp_scl(sample->modseq_global[0].mmdst_advance, 1.0f);
+                     Dsignaltap(sample->modseq_global[0].mmdst_advance);
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[1].mmdst_advance += srcValDef;
+                     else if(bAutoMul)
+                        modseq[1].mmdst_advance *= srcValDef;
+                     Delse_mm_lerp_scl(modseq[1].mmdst_advance, 1.0f);
+                     Dsignaltap(modseq[1].mmdst_advance);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ2_STEP:
-               if(bModSeqGlobal[1])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[1].mmdst_step += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[1].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  Delse_mm_lerp_scl(sample->modseq_global[1].mmdst_step, 1.0f);
-                  Dsignaltap(sample->modseq_global[1].mmdst_step);
-                  sample->modseq_global[1].b_mmdst_step = YAC_TRUE;
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[1].mmdst_step += srcValDef;
-                  else if(bAutoMul)
-                     modseq[1].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  Delse_mm_lerp_scl(modseq[1].mmdst_step, 1.0f);
-                  Dsignaltap(modseq[1].mmdst_step);
-                  modseq[1].b_mmdst_step = YAC_TRUE;
-               }
-               break;
+                  if(bModSeqGlobal[1])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[1].mmdst_step += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[1].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     Delse_mm_lerp_scl(sample->modseq_global[1].mmdst_step, 1.0f);
+                     Dsignaltap(sample->modseq_global[1].mmdst_step);
+                     sample->modseq_global[1].b_mmdst_step = YAC_TRUE;
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[1].mmdst_step += srcValDef;
+                     else if(bAutoMul)
+                        modseq[1].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     Delse_mm_lerp_scl(modseq[1].mmdst_step, 1.0f);
+                     Dsignaltap(modseq[1].mmdst_step);
+                     modseq[1].b_mmdst_step = YAC_TRUE;
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ3_PATCH:
-               if(bAutoRep)
-                  mmdst.modseq_patch[2] = srcValDef;
-               else if(bAutoAdd)
-                  mmdst.modseq_patch[2] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.modseq_patch[2] *= srcValDef;
-               Delse_mm_lerp(mmdst.modseq_patch[2]);
-               Dsignaltap(mmdst.modseq_patch[2]);
-               break;
+                  if(bAutoRep)
+                     mmdst.modseq_patch[2] = srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.modseq_patch[2] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.modseq_patch[2] *= srcValDef;
+                  Delse_mm_lerp(mmdst.modseq_patch[2]);
+                  Dsignaltap(mmdst.modseq_patch[2]);
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ3_SPEED:
-               if(bModSeqGlobal[2])
-               {
-                  if(bAutoMul)
-                     sample->modseq_global[2].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     sample->modseq_global[2].mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(sample->modseq_global[2].mmdst_speed);
-                  Dsignaltap(sample->modseq_global[2].mmdst_speed);
-               }
-               else
-               {
-                  if(bAutoMul)
-                     modseq[2].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     modseq[2].mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(modseq[2].mmdst_speed);
-                  Dsignaltap(modseq[2].mmdst_speed);
-               }
-               break;
+                  if(bModSeqGlobal[2])
+                  {
+                     if(bAutoMul)
+                        sample->modseq_global[2].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        sample->modseq_global[2].mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(sample->modseq_global[2].mmdst_speed);
+                     Dsignaltap(sample->modseq_global[2].mmdst_speed);
+                  }
+                  else
+                  {
+                     if(bAutoMul)
+                        modseq[2].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        modseq[2].mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(modseq[2].mmdst_speed);
+                     Dsignaltap(modseq[2].mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ3_SPEED_ABS:
-               if(bModSeqGlobal[2])
-               {
-                  if(bAutoMul)
-                     sample->modseq_global[2].mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     sample->modseq_global[2].mmdst_speed += srcValDef;
-                  Delse_mm_lerp(sample->modseq_global[2].mmdst_speed);
-                  Dsignaltap(sample->modseq_global[2].mmdst_speed);
-               }
-               else
-               {
-                  if(bAutoMul)
-                     modseq[2].mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     modseq[2].mmdst_speed += srcValDef;
-                  Delse_mm_lerp(modseq[2].mmdst_speed);
-                  Dsignaltap(modseq[2].mmdst_speed);
-               }
-               break;
+                  if(bModSeqGlobal[2])
+                  {
+                     if(bAutoMul)
+                        sample->modseq_global[2].mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        sample->modseq_global[2].mmdst_speed += srcValDef;
+                     Delse_mm_lerp(sample->modseq_global[2].mmdst_speed);
+                     Dsignaltap(sample->modseq_global[2].mmdst_speed);
+                  }
+                  else
+                  {
+                     if(bAutoMul)
+                        modseq[2].mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        modseq[2].mmdst_speed += srcValDef;
+                     Delse_mm_lerp(modseq[2].mmdst_speed);
+                     Dsignaltap(modseq[2].mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ3_LEVEL:
-               if(bAutoMul)
-                  mmdst.modseq_level[2] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.modseq_level[2] += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.modseq_level[2]);
-               Dsignaltap(mmdst.modseq_level[2]);
-               break;
+                  if(bAutoMul)
+                     mmdst.modseq_level[2] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.modseq_level[2] += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.modseq_level[2]);
+                  Dsignaltap(mmdst.modseq_level[2]);
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ3_NUMSTEPS:
-               if(bModSeqGlobal[2])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[2].mmdst_numsteps += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[2].mmdst_numsteps *= srcValDef;
-                  Delse_mm_lerp_scl(sample->modseq_global[2].mmdst_numsteps, 1.0f);
-                  Dsignaltap(sample->modseq_global[2].mmdst_numsteps);
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[2].mmdst_numsteps += srcValDef;
-                  else if(bAutoMul)
-                     modseq[2].mmdst_numsteps *= srcValDef;
-                  Delse_mm_lerp_scl(modseq[2].mmdst_numsteps, 1.0f);
-                  Dsignaltap(modseq[2].mmdst_numsteps);
-               }
-               break;
+                  if(bModSeqGlobal[2])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[2].mmdst_numsteps += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[2].mmdst_numsteps *= srcValDef;
+                     Delse_mm_lerp_scl(sample->modseq_global[2].mmdst_numsteps, 1.0f);
+                     Dsignaltap(sample->modseq_global[2].mmdst_numsteps);
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[2].mmdst_numsteps += srcValDef;
+                     else if(bAutoMul)
+                        modseq[2].mmdst_numsteps *= srcValDef;
+                     Delse_mm_lerp_scl(modseq[2].mmdst_numsteps, 1.0f);
+                     Dsignaltap(modseq[2].mmdst_numsteps);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ3_ADVANCE:
-               if(bModSeqGlobal[2])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[2].mmdst_advance += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[2].mmdst_advance *= srcValDef;
-                  Delse_mm_lerp_scl(sample->modseq_global[2].mmdst_advance, 1.0f);
-                  Dsignaltap(sample->modseq_global[2].mmdst_advance);
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[2].mmdst_advance += srcValDef;
-                  else if(bAutoMul)
-                     modseq[2].mmdst_advance *= srcValDef;
-                  Delse_mm_lerp_scl(modseq[2].mmdst_advance, 1.0f);
-                  Dsignaltap(modseq[2].mmdst_advance);
-               }
-               break;
+                  if(bModSeqGlobal[2])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[2].mmdst_advance += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[2].mmdst_advance *= srcValDef;
+                     Delse_mm_lerp_scl(sample->modseq_global[2].mmdst_advance, 1.0f);
+                     Dsignaltap(sample->modseq_global[2].mmdst_advance);
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[2].mmdst_advance += srcValDef;
+                     else if(bAutoMul)
+                        modseq[2].mmdst_advance *= srcValDef;
+                     Delse_mm_lerp_scl(modseq[2].mmdst_advance, 1.0f);
+                     Dsignaltap(modseq[2].mmdst_advance);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ3_STEP:
-               if(bModSeqGlobal[2])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[2].mmdst_step += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[2].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  Delse_mm_lerp_scl(sample->modseq_global[2].mmdst_step, 1.0f);
-                  Dsignaltap(sample->modseq_global[2].mmdst_step);
-                  sample->modseq_global[2].b_mmdst_step = YAC_TRUE;
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[2].mmdst_step += srcValDef;
-                  else if(bAutoMul)
-                     modseq[2].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  Delse_mm_lerp_scl(modseq[2].mmdst_step, 1.0f);
-                  Dsignaltap(modseq[2].mmdst_step);
-                  modseq[2].b_mmdst_step = YAC_TRUE;
-               }
-               break;
+                  if(bModSeqGlobal[2])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[2].mmdst_step += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[2].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     Delse_mm_lerp_scl(sample->modseq_global[2].mmdst_step, 1.0f);
+                     Dsignaltap(sample->modseq_global[2].mmdst_step);
+                     sample->modseq_global[2].b_mmdst_step = YAC_TRUE;
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[2].mmdst_step += srcValDef;
+                     else if(bAutoMul)
+                        modseq[2].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     Delse_mm_lerp_scl(modseq[2].mmdst_step, 1.0f);
+                     Dsignaltap(modseq[2].mmdst_step);
+                     modseq[2].b_mmdst_step = YAC_TRUE;
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ4_PATCH:
-               if(bAutoRep)
-                  mmdst.modseq_patch[3] = srcValDef;
-               else if(bAutoAdd)
-                  mmdst.modseq_patch[3] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.modseq_patch[3] *= srcValDef;
-               Delse_mm_lerp(mmdst.modseq_patch[3]);
-               Dsignaltap(mmdst.modseq_patch[3]);
-               break;
+                  if(bAutoRep)
+                     mmdst.modseq_patch[3] = srcValDef;
+                  else if(bAutoAdd)
+                     mmdst.modseq_patch[3] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.modseq_patch[3] *= srcValDef;
+                  Delse_mm_lerp(mmdst.modseq_patch[3]);
+                  Dsignaltap(mmdst.modseq_patch[3]);
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ4_SPEED:
-               if(bModSeqGlobal[3])
-               {
-                  if(bAutoMul)
-                     sample->modseq_global[3].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     sample->modseq_global[3].mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(sample->modseq_global[3].mmdst_speed);
-                  Dsignaltap(sample->modseq_global[3].mmdst_speed);
-               }
-               else
-               {
-                  if(bAutoMul)
-                     modseq[3].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  else if(bAutoAdd)
-                     modseq[3].mmdst_speed += srcValDef * 8.0f;
-                  Delse_mm_lerp_bipolar8(modseq[3].mmdst_speed);
-                  Dsignaltap(modseq[3].mmdst_speed);
-               }
-               break;
+                  if(bModSeqGlobal[3])
+                  {
+                     if(bAutoMul)
+                        sample->modseq_global[3].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        sample->modseq_global[3].mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(sample->modseq_global[3].mmdst_speed);
+                     Dsignaltap(sample->modseq_global[3].mmdst_speed);
+                  }
+                  else
+                  {
+                     if(bAutoMul)
+                        modseq[3].mmdst_speed *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     else if(bAutoAdd)
+                        modseq[3].mmdst_speed += srcValDef * 8.0f;
+                     Delse_mm_lerp_bipolar8(modseq[3].mmdst_speed);
+                     Dsignaltap(modseq[3].mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ4_SPEED_ABS:
-               if(bModSeqGlobal[3])
-               {
-                  if(bAutoMul)
-                     sample->modseq_global[3].mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     sample->modseq_global[3].mmdst_speed += srcValDef;
-                  Delse_mm_lerp(sample->modseq_global[3].mmdst_speed);
-                  Dsignaltap(sample->modseq_global[3].mmdst_speed);
-               }
-               else
-               {
-                  if(bAutoMul)
-                     modseq[3].mmdst_speed *= srcValDef;
-                  else if(bAutoAdd)
-                     modseq[3].mmdst_speed += srcValDef;
-                  Delse_mm_lerp(modseq[3].mmdst_speed);
-                  Dsignaltap(modseq[3].mmdst_speed);
-               }
-               break;
+                  if(bModSeqGlobal[3])
+                  {
+                     if(bAutoMul)
+                        sample->modseq_global[3].mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        sample->modseq_global[3].mmdst_speed += srcValDef;
+                     Delse_mm_lerp(sample->modseq_global[3].mmdst_speed);
+                     Dsignaltap(sample->modseq_global[3].mmdst_speed);
+                  }
+                  else
+                  {
+                     if(bAutoMul)
+                        modseq[3].mmdst_speed *= srcValDef;
+                     else if(bAutoAdd)
+                        modseq[3].mmdst_speed += srcValDef;
+                     Delse_mm_lerp(modseq[3].mmdst_speed);
+                     Dsignaltap(modseq[3].mmdst_speed);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ4_LEVEL:
-               if(bAutoMul)
-                  mmdst.modseq_level[3] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.modseq_level[3] += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.modseq_level[3]);
-               Dsignaltap(mmdst.modseq_level[3]);
-               break;
+                  if(bAutoMul)
+                     mmdst.modseq_level[3] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.modseq_level[3] += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.modseq_level[3]);
+                  Dsignaltap(mmdst.modseq_level[3]);
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ4_NUMSTEPS:
-               if(bModSeqGlobal[3])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[3].mmdst_numsteps += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[3].mmdst_numsteps *= srcValDef;
-                  Delse_mm_lerp_scl(sample->modseq_global[3].mmdst_numsteps, 1.0f);
-                  Dsignaltap(sample->modseq_global[3].mmdst_numsteps);
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[3].mmdst_numsteps += srcValDef;
-                  else if(bAutoMul)
-                     modseq[3].mmdst_numsteps *= srcValDef;
-                  Delse_mm_lerp_scl(modseq[3].mmdst_numsteps, 1.0f);
-                  Dsignaltap(modseq[3].mmdst_numsteps);
-               }
-               break;
+                  if(bModSeqGlobal[3])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[3].mmdst_numsteps += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[3].mmdst_numsteps *= srcValDef;
+                     Delse_mm_lerp_scl(sample->modseq_global[3].mmdst_numsteps, 1.0f);
+                     Dsignaltap(sample->modseq_global[3].mmdst_numsteps);
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[3].mmdst_numsteps += srcValDef;
+                     else if(bAutoMul)
+                        modseq[3].mmdst_numsteps *= srcValDef;
+                     Delse_mm_lerp_scl(modseq[3].mmdst_numsteps, 1.0f);
+                     Dsignaltap(modseq[3].mmdst_numsteps);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ4_ADVANCE:
-               if(bModSeqGlobal[3])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[3].mmdst_advance += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[3].mmdst_advance *= srcValDef;
-                  Delse_mm_lerp_scl(sample->modseq_global[3].mmdst_advance, 1.0f);
-                  Dsignaltap(sample->modseq_global[3].mmdst_advance);
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[3].mmdst_advance += srcValDef;
-                  else if(bAutoMul)
-                     modseq[3].mmdst_advance *= srcValDef;
-                  Delse_mm_lerp_scl(modseq[3].mmdst_advance, 1.0f);
-                  Dsignaltap(modseq[3].mmdst_advance);
-               }
-               break;
+                  if(bModSeqGlobal[3])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[3].mmdst_advance += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[3].mmdst_advance *= srcValDef;
+                     Delse_mm_lerp_scl(sample->modseq_global[3].mmdst_advance, 1.0f);
+                     Dsignaltap(sample->modseq_global[3].mmdst_advance);
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[3].mmdst_advance += srcValDef;
+                     else if(bAutoMul)
+                        modseq[3].mmdst_advance *= srcValDef;
+                     Delse_mm_lerp_scl(modseq[3].mmdst_advance, 1.0f);
+                     Dsignaltap(modseq[3].mmdst_advance);
+                  }
+                  break;
 
                case STSAMPLE_MM_DST_MODSEQ4_STEP:
-               if(bModSeqGlobal[3])
-               {
-                  if(bAutoAdd)
-                     sample->modseq_global[3].mmdst_step += srcValDef;
-                  else if(bAutoMul)
-                     sample->modseq_global[3].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  Delse_mm_lerp_scl(sample->modseq_global[3].mmdst_step, 1.0f);
-                  Dsignaltap(sample->modseq_global[3].mmdst_step);
-                  sample->modseq_global[3].b_mmdst_step = YAC_TRUE;
-               }
-               else
-               {
-                  if(bAutoAdd)
-                     modseq[3].mmdst_step += srcValDef;
-                  else if(bAutoMul)
-                     modseq[3].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-                  Delse_mm_lerp_scl(modseq[3].mmdst_step, 1.0f);
-                  Dsignaltap(modseq[3].mmdst_step);
-                  modseq[3].b_mmdst_step = YAC_TRUE;
-               }
-               break;
+                  if(bModSeqGlobal[3])
+                  {
+                     if(bAutoAdd)
+                        sample->modseq_global[3].mmdst_step += srcValDef;
+                     else if(bAutoMul)
+                        sample->modseq_global[3].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     Delse_mm_lerp_scl(sample->modseq_global[3].mmdst_step, 1.0f);
+                     Dsignaltap(sample->modseq_global[3].mmdst_step);
+                     sample->modseq_global[3].b_mmdst_step = YAC_TRUE;
+                  }
+                  else
+                  {
+                     if(bAutoAdd)
+                        modseq[3].mmdst_step += srcValDef;
+                     else if(bAutoMul)
+                        modseq[3].mmdst_step *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                     Delse_mm_lerp_scl(modseq[3].mmdst_step, 1.0f);
+                     Dsignaltap(modseq[3].mmdst_step);
+                     modseq[3].b_mmdst_step = YAC_TRUE;
+                  }
+                  break;
 #endif // TKSAMPLER_SKIP_MODSEQ
 
                case STSAMPLE_MM_DST_RETRIG_FREQ_ENV:
-               if(bAutoAdd)
-                  mmdst.retrig_freq_env += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_freq_env *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_freq_env, 1.0f);
-               Dsignaltap(mmdst.retrig_freq_env);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_freq_env += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_freq_env *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_freq_env, 1.0f);
+                  Dsignaltap(mmdst.retrig_freq_env);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_VOL_ENV:
-               if(bAutoAdd)
-                  mmdst.retrig_vol_env += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_vol_env *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_vol_env, 1.0f);
-               Dsignaltap(mmdst.retrig_vol_env);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_vol_env += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_vol_env *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_vol_env, 1.0f);
+                  Dsignaltap(mmdst.retrig_vol_env);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_PAN_ENV:
-               if(bAutoAdd)
-                  mmdst.retrig_pan_env += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_pan_env *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_pan_env, 1.0f);
-               Dsignaltap(mmdst.retrig_pan_env);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_pan_env += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_pan_env *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_pan_env, 1.0f);
+                  Dsignaltap(mmdst.retrig_pan_env);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_AUX_ENV:
-               if(bAutoAdd)
-                  mmdst.retrig_aux_env += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_aux_env *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_aux_env, 1.0f);
-               Dsignaltap(mmdst.retrig_aux_env);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_aux_env += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_aux_env *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_aux_env, 1.0f);
+                  Dsignaltap(mmdst.retrig_aux_env);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_FREQ_LFO:
-               if(bAutoAdd)
-                  mmdst.retrig_freq_lfo += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_freq_lfo *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_freq_lfo, 1.0f);
-               Dsignaltap(mmdst.retrig_freq_lfo);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_freq_lfo += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_freq_lfo *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_freq_lfo, 1.0f);
+                  Dsignaltap(mmdst.retrig_freq_lfo);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_VOL_LFO:
-               if(bAutoAdd)
-                  mmdst.retrig_vol_lfo += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_vol_lfo *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_vol_lfo, 1.0f);
-               Dsignaltap(mmdst.retrig_vol_lfo);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_vol_lfo += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_vol_lfo *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_vol_lfo, 1.0f);
+                  Dsignaltap(mmdst.retrig_vol_lfo);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_PAN_LFO:
-               if(bAutoAdd)
-                  mmdst.retrig_pan_lfo += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_pan_lfo *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_pan_lfo, 1.0f);
-               Dsignaltap(mmdst.retrig_pan_lfo);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_pan_lfo += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_pan_lfo *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_pan_lfo, 1.0f);
+                  Dsignaltap(mmdst.retrig_pan_lfo);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_AUX_LFO:
-               if(bAutoAdd)
-                  mmdst.retrig_aux_lfo += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_aux_lfo *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_aux_lfo, 1.0f);
-               Dsignaltap(mmdst.retrig_aux_lfo);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_aux_lfo += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_aux_lfo *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_aux_lfo, 1.0f);
+                  Dsignaltap(mmdst.retrig_aux_lfo);
+                  break;
 
 #ifndef TKSAMPLER_SKIP_MODSEQ
                case STSAMPLE_MM_DST_RETRIG_MODSEQ1:
-               if(bAutoAdd)
-                  mmdst.retrig_modseq[0] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_modseq[0] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_modseq[0], 1.0f);
-               Dsignaltap(mmdst.retrig_modseq[0]);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_modseq[0] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_modseq[0] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_modseq[0], 1.0f);
+                  Dsignaltap(mmdst.retrig_modseq[0]);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_MODSEQ2:
-               if(bAutoAdd)
-                  mmdst.retrig_modseq[1] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_modseq[1] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_modseq[1], 1.0f);
-               Dsignaltap(mmdst.retrig_modseq[1]);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_modseq[1] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_modseq[1] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_modseq[1], 1.0f);
+                  Dsignaltap(mmdst.retrig_modseq[1]);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_MODSEQ3:
-               if(bAutoAdd)
-                  mmdst.retrig_modseq[2] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_modseq[2] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_modseq[2], 1.0f);
-               Dsignaltap(mmdst.retrig_modseq[2]);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_modseq[2] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_modseq[2] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_modseq[2], 1.0f);
+                  Dsignaltap(mmdst.retrig_modseq[2]);
+                  break;
 
                case STSAMPLE_MM_DST_RETRIG_MODSEQ4:
-               if(bAutoAdd)
-                  mmdst.retrig_modseq[3] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.retrig_modseq[3] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.retrig_modseq[3], 1.0f);
-               Dsignaltap(mmdst.retrig_modseq[3]);
-               break;
+                  if(bAutoAdd)
+                     mmdst.retrig_modseq[3] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.retrig_modseq[3] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.retrig_modseq[3], 1.0f);
+                  Dsignaltap(mmdst.retrig_modseq[3]);
+                  break;
 #endif // TKSAMPLER_SKIP_MODSEQ
 
                case STSAMPLE_MM_DST_REG_1_ON:
-               // Dyac_host_log2("DST_REG_1_ON: mmdst_reg[0]=%f replay_ticks=%u bAutoAdd=%d bAutoMul=%d srcValDef=%f\n", mmdst_reg[0], replay_ticks, bAutoAdd, bAutoMul, srcValDef);
-               if(0u == replay_ticks)
-               {
+                  // Dyac_host_log2("DST_REG_1_ON: mmdst_reg[0]=%f replay_ticks=%u bAutoAdd=%d bAutoMul=%d srcValDef=%f\n", mmdst_reg[0], replay_ticks, bAutoAdd, bAutoMul, srcValDef);
+                  if(0u == replay_ticks)
+                  {
+                     if(bAutoAdd)
+                        mmdst_reg[0] += srcValDef;
+                     else if(bAutoMul)
+                        mmdst_reg[0] *= srcValDef;
+                     Delse_mm_lerp_scl(mmdst_reg[0], 1.0f);
+                     Dsignaltap(mmdst_reg[0]);
+                  }
+                  break;
+
+               case STSAMPLE_MM_DST_REG_2_ON:
+                  if(0u == replay_ticks)
+                  {
+                     if(bAutoAdd)
+                        mmdst_reg[1] += srcValDef;
+                     else if(bAutoMul)
+                        mmdst_reg[1] *= srcValDef;
+                     Delse_mm_lerp_scl(mmdst_reg[1], 1.0f);
+                     Dsignaltap(mmdst_reg[1]);
+                  }
+                  break;
+
+               case STSAMPLE_MM_DST_REG_3_ON:
+                  if(0u == replay_ticks)
+                  {
+                     if(bAutoAdd)
+                        mmdst_reg[2] += srcValDef;
+                     else if(bAutoMul)
+                        mmdst_reg[2] *= srcValDef;
+                     Delse_mm_lerp_scl(mmdst_reg[2], 1.0f);
+                     Dsignaltap(mmdst_reg[2]);
+                  }
+                  break;
+
+               case STSAMPLE_MM_DST_REG_4_ON:
+                  if(0u == replay_ticks)
+                  {
+                     if(bAutoAdd)
+                        mmdst_reg[3] += srcValDef;
+                     else if(bAutoMul)
+                        mmdst_reg[3] *= srcValDef;
+                     Delse_mm_lerp_scl(mmdst_reg[3], 1.0f);
+                     Dsignaltap(mmdst_reg[3]);
+                  }
+                  break;
+
+               case STSAMPLE_MM_DST_REG_1:
                   if(bAutoAdd)
                      mmdst_reg[0] += srcValDef;
                   else if(bAutoMul)
                      mmdst_reg[0] *= srcValDef;
                   Delse_mm_lerp_scl(mmdst_reg[0], 1.0f);
                   Dsignaltap(mmdst_reg[0]);
-               }
-               break;
+                  break;
 
-               case STSAMPLE_MM_DST_REG_2_ON:
-               if(0u == replay_ticks)
-               {
+               case STSAMPLE_MM_DST_REG_2:
                   if(bAutoAdd)
                      mmdst_reg[1] += srcValDef;
                   else if(bAutoMul)
                      mmdst_reg[1] *= srcValDef;
                   Delse_mm_lerp_scl(mmdst_reg[1], 1.0f);
                   Dsignaltap(mmdst_reg[1]);
-               }
-               break;
+                  break;
 
-               case STSAMPLE_MM_DST_REG_3_ON:
-               if(0u == replay_ticks)
-               {
+               case STSAMPLE_MM_DST_REG_3:
                   if(bAutoAdd)
                      mmdst_reg[2] += srcValDef;
                   else if(bAutoMul)
                      mmdst_reg[2] *= srcValDef;
                   Delse_mm_lerp_scl(mmdst_reg[2], 1.0f);
                   Dsignaltap(mmdst_reg[2]);
-               }
-               break;
+                  break;
 
-               case STSAMPLE_MM_DST_REG_4_ON:
-               if(0u == replay_ticks)
-               {
+               case STSAMPLE_MM_DST_REG_4:
                   if(bAutoAdd)
                      mmdst_reg[3] += srcValDef;
                   else if(bAutoMul)
                      mmdst_reg[3] *= srcValDef;
                   Delse_mm_lerp_scl(mmdst_reg[3], 1.0f);
                   Dsignaltap(mmdst_reg[3]);
-               }
-               break;
-
-               case STSAMPLE_MM_DST_REG_1:
-               if(bAutoAdd)
-                  mmdst_reg[0] += srcValDef;
-               else if(bAutoMul)
-                  mmdst_reg[0] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst_reg[0], 1.0f);
-               Dsignaltap(mmdst_reg[0]);
-               break;
-
-               case STSAMPLE_MM_DST_REG_2:
-               if(bAutoAdd)
-                  mmdst_reg[1] += srcValDef;
-               else if(bAutoMul)
-                  mmdst_reg[1] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst_reg[1], 1.0f);
-               Dsignaltap(mmdst_reg[1]);
-               break;
-
-               case STSAMPLE_MM_DST_REG_3:
-               if(bAutoAdd)
-                  mmdst_reg[2] += srcValDef;
-               else if(bAutoMul)
-                  mmdst_reg[2] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst_reg[2], 1.0f);
-               Dsignaltap(mmdst_reg[2]);
-               break;
-
-               case STSAMPLE_MM_DST_REG_4:
-               if(bAutoAdd)
-                  mmdst_reg[3] += srcValDef;
-               else if(bAutoMul)
-                  mmdst_reg[3] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst_reg[3], 1.0f);
-               Dsignaltap(mmdst_reg[3]);
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_LIVEREC_START:
 #ifndef TKSAMPLER_SKIP_LIVEREC
-               if(bAutoAdd)
-                  mmdst.liverec_start += srcValDef;
-               else if(bAutoMul)
-                  mmdst.liverec_start *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.liverec_start, 1.0f);
-               Dsignaltap(mmdst.liverec_start);
+                  if(bAutoAdd)
+                     mmdst.liverec_start += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.liverec_start *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.liverec_start, 1.0f);
+                  Dsignaltap(mmdst.liverec_start);
 #endif // TKSAMPLER_SKIP_LIVEREC
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_LIVEREC_CONTINUE:
 #ifndef TKSAMPLER_SKIP_LIVEREC
-               if(bAutoAdd)
-                  mmdst.liverec_continue += srcValDef;
-               else if(bAutoMul)
-                  mmdst.liverec_continue *= srcValDef;
-               Delse_mm_lerp(mmdst.liverec_continue);
-               Dsignaltap(mmdst.liverec_continue);
+                  if(bAutoAdd)
+                     mmdst.liverec_continue += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.liverec_continue *= srcValDef;
+                  Delse_mm_lerp(mmdst.liverec_continue);
+                  Dsignaltap(mmdst.liverec_continue);
 #endif // TKSAMPLER_SKIP_LIVEREC
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_LIVEREC_STOP:
 #ifndef TKSAMPLER_SKIP_LIVEREC
-               if(bAutoAdd)
-                  mmdst.liverec_stop += srcValDef;
-               else if(bAutoMul)
-                  mmdst.liverec_stop *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.liverec_stop, 1.0f);
-               Dsignaltap(mmdst.liverec_stop);
+                  if(bAutoAdd)
+                     mmdst.liverec_stop += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.liverec_stop *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.liverec_stop, 1.0f);
+                  Dsignaltap(mmdst.liverec_stop);
 #endif // TKSAMPLER_SKIP_LIVEREC
-               break;
+                  break;
 
 #ifndef TKSAMPLER_SKIP_PLUGINS
                case STSAMPLE_MM_DST_PLUGIN_1_MOD_1:
-               if(bAutoAdd)
-                  mmdst.plugins[0][0] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[0][0] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[0][0], 1.0f);
-               Dsignaltap(mmdst.plugins[0][0]);
-               mmdst.plugin_mod_mask |= (1u << (8u*0 + 0u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[0][0] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[0][0] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[0][0], 1.0f);
+                  Dsignaltap(mmdst.plugins[0][0]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*0 + 0u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_1_MOD_2:
-               if(bAutoAdd)
-                  mmdst.plugins[0][1] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[0][1] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[0][1], 1.0f);
-               Dsignaltap(mmdst.plugins[0][1]);
-               mmdst.plugin_mod_mask |= (1u << (8u*0 + 1u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[0][1] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[0][1] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[0][1], 1.0f);
+                  Dsignaltap(mmdst.plugins[0][1]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*0 + 1u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_1_MOD_3:
-               if(bAutoAdd)
-                  mmdst.plugins[0][2] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[0][2] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[0][2], 1.0f);
-               Dsignaltap(mmdst.plugins[0][2]);
-               mmdst.plugin_mod_mask |= (1u << (8u*0 + 2u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[0][2] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[0][2] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[0][2], 1.0f);
+                  Dsignaltap(mmdst.plugins[0][2]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*0 + 2u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_1_MOD_4:
-               if(bAutoAdd)
-                  mmdst.plugins[0][3] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[0][3] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[0][3], 1.0f);
-               Dsignaltap(mmdst.plugins[0][3]);
-               mmdst.plugin_mod_mask |= (1u << (8u*0 + 3u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[0][3] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[0][3] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[0][3], 1.0f);
+                  Dsignaltap(mmdst.plugins[0][3]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*0 + 3u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_1_MOD_5:
-               if(bAutoAdd)
-                  mmdst.plugins[0][4] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[0][4] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[0][4], 1.0f);
-               Dsignaltap(mmdst.plugins[0][4]);
-               mmdst.plugin_mod_mask |= (1u << (8u*0 + 4u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[0][4] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[0][4] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[0][4], 1.0f);
+                  Dsignaltap(mmdst.plugins[0][4]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*0 + 4u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_1_MOD_6:
-               if(bAutoAdd)
-                  mmdst.plugins[0][5] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[0][5] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[0][5], 1.0f);
-               Dsignaltap(mmdst.plugins[0][5]);
-               mmdst.plugin_mod_mask |= (1u << (8u*0 + 5u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[0][5] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[0][5] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[0][5], 1.0f);
+                  Dsignaltap(mmdst.plugins[0][5]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*0 + 5u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_1_MOD_7:
-               if(bAutoAdd)
-                  mmdst.plugins[0][6] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[0][6] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[0][6], 1.0f);
-               Dsignaltap(mmdst.plugins[0][6]);
-               mmdst.plugin_mod_mask |= (1u << (8u*0 + 6u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[0][6] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[0][6] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[0][6], 1.0f);
+                  Dsignaltap(mmdst.plugins[0][6]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*0 + 6u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_1_MOD_8:
-               if(bAutoAdd)
-                  mmdst.plugins[0][7] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[0][7] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[0][7], 1.0f);
-               Dsignaltap(mmdst.plugins[0][7]);
-               mmdst.plugin_mod_mask |= (1u << (8u*0 + 7u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[0][7] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[0][7] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[0][7], 1.0f);
+                  Dsignaltap(mmdst.plugins[0][7]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*0 + 7u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_MOD_1:
-               if(bAutoAdd)
-                  mmdst.plugins[1][0] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[1][0] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[1][0], 1.0f);
-               Dsignaltap(mmdst.plugins[1][0]);
-               mmdst.plugin_mod_mask |= (1u << (8u*1 + 0u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[1][0] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[1][0] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[1][0], 1.0f);
+                  Dsignaltap(mmdst.plugins[1][0]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*1 + 0u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_MOD_2:
-               if(bAutoAdd)
-                  mmdst.plugins[1][1] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[1][1] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[1][1], 1.0f);
-               Dsignaltap(mmdst.plugins[1][1]);
-               mmdst.plugin_mod_mask |= (1u << (8u*1 + 1u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[1][1] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[1][1] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[1][1], 1.0f);
+                  Dsignaltap(mmdst.plugins[1][1]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*1 + 1u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_MOD_3:
-               if(bAutoAdd)
-                  mmdst.plugins[1][2] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[1][2] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[1][2], 1.0f);
-               Dsignaltap(mmdst.plugins[1][2]);
-               mmdst.plugin_mod_mask |= (1u << (8u*1 + 2u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[1][2] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[1][2] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[1][2], 1.0f);
+                  Dsignaltap(mmdst.plugins[1][2]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*1 + 2u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_MOD_4:
-               if(bAutoAdd)
-                  mmdst.plugins[1][3] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[1][3] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[1][3], 1.0f);
-               Dsignaltap(mmdst.plugins[1][3]);
-               mmdst.plugin_mod_mask |= (1u << (8u*1 + 3u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[1][3] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[1][3] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[1][3], 1.0f);
+                  Dsignaltap(mmdst.plugins[1][3]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*1 + 3u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_MOD_5:
-               if(bAutoAdd)
-                  mmdst.plugins[1][4] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[1][4] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[1][4], 1.0f);
-               Dsignaltap(mmdst.plugins[1][4]);
-               mmdst.plugin_mod_mask |= (1u << (8u*1 + 4u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[1][4] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[1][4] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[1][4], 1.0f);
+                  Dsignaltap(mmdst.plugins[1][4]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*1 + 4u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_MOD_6:
-               if(bAutoAdd)
-                  mmdst.plugins[1][5] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[1][5] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[1][5], 1.0f);
-               Dsignaltap(mmdst.plugins[1][5]);
-               mmdst.plugin_mod_mask |= (1u << (8u*1 + 5u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[1][5] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[1][5] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[1][5], 1.0f);
+                  Dsignaltap(mmdst.plugins[1][5]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*1 + 5u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_MOD_7:
-               if(bAutoAdd)
-                  mmdst.plugins[1][6] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[1][6] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[1][6], 1.0f);
-               Dsignaltap(mmdst.plugins[1][6]);
-               mmdst.plugin_mod_mask |= (1u << (8u*1 + 6u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[1][6] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[1][6] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[1][6], 1.0f);
+                  Dsignaltap(mmdst.plugins[1][6]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*1 + 6u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_MOD_8:
-               if(bAutoAdd)
-                  mmdst.plugins[1][7] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[1][7] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[1][7], 1.0f);
-               Dsignaltap(mmdst.plugins[1][7]);
-               mmdst.plugin_mod_mask |= (1u << (8u*1 + 7u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[1][7] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[1][7] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[1][7], 1.0f);
+                  Dsignaltap(mmdst.plugins[1][7]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*1 + 7u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_MOD_1:
-               if(bAutoAdd)
-                  mmdst.plugins[2][0] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[2][0] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[2][0], 1.0f);
-               Dsignaltap(mmdst.plugins[2][0]);
-               mmdst.plugin_mod_mask |= (1u << (8u*2 + 0u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[2][0] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[2][0] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[2][0], 1.0f);
+                  Dsignaltap(mmdst.plugins[2][0]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*2 + 0u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_MOD_2:
-               if(bAutoAdd)
-                  mmdst.plugins[2][1] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[2][1] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[2][1], 1.0f);
-               Dsignaltap(mmdst.plugins[2][1]);
-               mmdst.plugin_mod_mask |= (1u << (8u*2 + 1u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[2][1] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[2][1] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[2][1], 1.0f);
+                  Dsignaltap(mmdst.plugins[2][1]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*2 + 1u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_MOD_3:
-               if(bAutoAdd)
-                  mmdst.plugins[2][2] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[2][2] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[2][2], 1.0f);
-               Dsignaltap(mmdst.plugins[2][2]);
-               mmdst.plugin_mod_mask |= (1u << (8u*2 + 2u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[2][2] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[2][2] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[2][2], 1.0f);
+                  Dsignaltap(mmdst.plugins[2][2]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*2 + 2u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_MOD_4:
-               if(bAutoAdd)
-                  mmdst.plugins[2][3] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[2][3] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[2][3], 1.0f);
-               Dsignaltap(mmdst.plugins[2][3]);
-               mmdst.plugin_mod_mask |= (1u << (8u*2 + 3u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[2][3] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[2][3] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[2][3], 1.0f);
+                  Dsignaltap(mmdst.plugins[2][3]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*2 + 3u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_MOD_5:
-               if(bAutoAdd)
-                  mmdst.plugins[2][4] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[2][4] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[2][4], 1.0f);
-               Dsignaltap(mmdst.plugins[2][4]);
-               mmdst.plugin_mod_mask |= (1u << (8u*2 + 4u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[2][4] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[2][4] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[2][4], 1.0f);
+                  Dsignaltap(mmdst.plugins[2][4]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*2 + 4u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_MOD_6:
-               if(bAutoAdd)
-                  mmdst.plugins[2][5] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[2][5] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[2][5], 1.0f);
-               Dsignaltap(mmdst.plugins[2][5]);
-               mmdst.plugin_mod_mask |= (1u << (8u*2 + 5u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[2][5] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[2][5] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[2][5], 1.0f);
+                  Dsignaltap(mmdst.plugins[2][5]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*2 + 5u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_MOD_7:
-               if(bAutoAdd)
-                  mmdst.plugins[2][6] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[2][6] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[2][6], 1.0f);
-               Dsignaltap(mmdst.plugins[2][6]);
-               mmdst.plugin_mod_mask |= (1u << (8u*2 + 6u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[2][6] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[2][6] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[2][6], 1.0f);
+                  Dsignaltap(mmdst.plugins[2][6]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*2 + 6u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_MOD_8:
-               if(bAutoAdd)
-                  mmdst.plugins[2][7] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[2][7] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[2][7], 1.0f);
-               Dsignaltap(mmdst.plugins[2][7]);
-               mmdst.plugin_mod_mask |= (1u << (8u*2 + 7u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[2][7] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[2][7] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[2][7], 1.0f);
+                  Dsignaltap(mmdst.plugins[2][7]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*2 + 7u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_MOD_1:
-               if(bAutoAdd)
-                  mmdst.plugins[3][0] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[3][0] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[3][0], 1.0f);
-               Dsignaltap(mmdst.plugins[3][0]);
-               mmdst.plugin_mod_mask |= (1u << (8u*3 + 0u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[3][0] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[3][0] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[3][0], 1.0f);
+                  Dsignaltap(mmdst.plugins[3][0]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*3 + 0u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_MOD_2:
-               if(bAutoAdd)
-                  mmdst.plugins[3][1] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[3][1] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[3][1], 1.0f);
-               Dsignaltap(mmdst.plugins[3][1]);
-               mmdst.plugin_mod_mask |= (1u << (8u*3 + 1u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[3][1] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[3][1] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[3][1], 1.0f);
+                  Dsignaltap(mmdst.plugins[3][1]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*3 + 1u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_MOD_3:
-               if(bAutoAdd)
-                  mmdst.plugins[3][2] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[3][2] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[3][2], 1.0f);
-               Dsignaltap(mmdst.plugins[3][2]);
-               mmdst.plugin_mod_mask |= (1u << (8u*3 + 2u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[3][2] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[3][2] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[3][2], 1.0f);
+                  Dsignaltap(mmdst.plugins[3][2]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*3 + 2u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_MOD_4:
-               if(bAutoAdd)
-                  mmdst.plugins[3][3] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[3][3] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[3][3], 1.0f);
-               Dsignaltap(mmdst.plugins[3][3]);
-               mmdst.plugin_mod_mask |= (1u << (8u*3 + 3u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[3][3] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[3][3] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[3][3], 1.0f);
+                  Dsignaltap(mmdst.plugins[3][3]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*3 + 3u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_MOD_5:
-               if(bAutoAdd)
-                  mmdst.plugins[3][4] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[3][4] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[3][4], 1.0f);
-               Dsignaltap(mmdst.plugins[3][4]);
-               mmdst.plugin_mod_mask |= (1u << (8u*3 + 4u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[3][4] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[3][4] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[3][4], 1.0f);
+                  Dsignaltap(mmdst.plugins[3][4]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*3 + 4u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_MOD_6:
-               if(bAutoAdd)
-                  mmdst.plugins[3][5] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[3][5] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[3][5], 1.0f);
-               Dsignaltap(mmdst.plugins[3][5]);
-               mmdst.plugin_mod_mask |= (1u << (8u*3 + 5u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[3][5] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[3][5] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[3][5], 1.0f);
+                  Dsignaltap(mmdst.plugins[3][5]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*3 + 5u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_MOD_7:
-               if(bAutoAdd)
-                  mmdst.plugins[3][6] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[3][6] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[3][6], 1.0f);
-               Dsignaltap(mmdst.plugins[3][6]);
-               mmdst.plugin_mod_mask |= (1u << (8u*3 + 6u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[3][6] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[3][6] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[3][6], 1.0f);
+                  Dsignaltap(mmdst.plugins[3][6]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*3 + 6u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_MOD_8:
-               if(bAutoAdd)
-                  mmdst.plugins[3][7] += srcValDef;
-               else if(bAutoMul)
-                  mmdst.plugins[3][7] *= srcValDef;
-               Delse_mm_lerp_scl(mmdst.plugins[3][7], 1.0f);
-               Dsignaltap(mmdst.plugins[3][7]);
-               mmdst.plugin_mod_mask |= (1u << (8u*3 + 7u));
-               break;
+                  if(bAutoAdd)
+                     mmdst.plugins[3][7] += srcValDef;
+                  else if(bAutoMul)
+                     mmdst.plugins[3][7] *= srcValDef;
+                  Delse_mm_lerp_scl(mmdst.plugins[3][7], 1.0f);
+                  Dsignaltap(mmdst.plugins[3][7]);
+                  mmdst.plugin_mod_mask |= (1u << (8u*3 + 7u));
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_1_LEVEL:
-               if(bAutoMul)
-                  mmdst.plugin_levels[0] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.plugin_levels[0] += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.plugin_levels[0]);
-               Dsignaltap(mmdst.plugin_levels[0]);
-               break;
+                  if(bAutoMul)
+                     mmdst.plugin_levels[0] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.plugin_levels[0] += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.plugin_levels[0]);
+                  Dsignaltap(mmdst.plugin_levels[0]);
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_2_LEVEL:
-               if(bAutoMul)
-                  mmdst.plugin_levels[1] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.plugin_levels[1] += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.plugin_levels[1]);
-               Dsignaltap(mmdst.plugin_levels[1]);
-               break;
+                  if(bAutoMul)
+                     mmdst.plugin_levels[1] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.plugin_levels[1] += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.plugin_levels[1]);
+                  Dsignaltap(mmdst.plugin_levels[1]);
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_3_LEVEL:
-               if(bAutoMul)
-                  mmdst.plugin_levels[2] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.plugin_levels[2] += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.plugin_levels[2]);
-               Dsignaltap(mmdst.plugin_levels[2]);
-               break;
+                  if(bAutoMul)
+                     mmdst.plugin_levels[2] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.plugin_levels[2] += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.plugin_levels[2]);
+                  Dsignaltap(mmdst.plugin_levels[2]);
+                  break;
 
                case STSAMPLE_MM_DST_PLUGIN_4_LEVEL:
-               if(bAutoMul)
-                  mmdst.plugin_levels[3] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
-               else if(bAutoAdd)
-                  mmdst.plugin_levels[3] += srcValDef * 8.0f;
-               Delse_mm_lerp_bipolar8(mmdst.plugin_levels[3]);
-               Dsignaltap(mmdst.plugin_levels[3]);
-               break;
+                  if(bAutoMul)
+                     mmdst.plugin_levels[3] *= stsamplevoice_bipolar_to_scale(srcValDef, 8.0f/*div*/, 8.0f/*mul*/);
+                  else if(bAutoAdd)
+                     mmdst.plugin_levels[3] += srcValDef * 8.0f;
+                  Delse_mm_lerp_bipolar8(mmdst.plugin_levels[3]);
+                  Dsignaltap(mmdst.plugin_levels[3]);
+                  break;
 #endif // TKSAMPLER_SKIP_PLUGINS
 
                case STSAMPLE_MM_DST_SYNC_SPEED:
-               if(bAutoAdd)
-                  mmdst_sync_speed += srcValDef;
-               else if(bAutoMul)
-                  mmdst_sync_speed *= srcValDef;
-               Delse_mm_lerp(mmdst_sync_speed);
-               Dsignaltap(mmdst_sync_speed);
-               break;
+                  if(bAutoAdd)
+                     mmdst_sync_speed += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_sync_speed *= srcValDef;
+                  Delse_mm_lerp(mmdst_sync_speed);
+                  Dsignaltap(mmdst_sync_speed);
+                  break;
 
                case STSAMPLE_MM_DST_SYNC_SLEW:
-               if(bAutoMul)
-                  mmdst_sync_slew *= srcValDef;
-               else if(bAutoAdd)
-                  mmdst_sync_slew += srcValDef;
-               Delse_mm_lerp(mmdst_sync_slew);
-               Dsignaltap(mmdst_sync_slew);
-               break;
+                  if(bAutoMul)
+                     mmdst_sync_slew *= srcValDef;
+                  else if(bAutoAdd)
+                     mmdst_sync_slew += srcValDef;
+                  Delse_mm_lerp(mmdst_sync_slew);
+                  Dsignaltap(mmdst_sync_slew);
+                  break;
 
                case STSAMPLE_MM_DST_SAMPLE_RATE_REDUCTION:
-               if(bAutoAdd)
-                  mmdst_srr += srcValDef;
-               else if(bAutoMul)
-                  mmdst_srr *= srcValDef;
-               Delse_mm_lerp(mmdst_srr);
-               Dsignaltap(mmdst_srr);
-               break;
+                  if(bAutoAdd)
+                     mmdst_srr += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_srr *= srcValDef;
+                  Delse_mm_lerp(mmdst_srr);
+                  Dsignaltap(mmdst_srr);
+                  break;
 
                case STSAMPLE_MM_DST_BIT_REDUCTION:
-               if(bAutoAdd)
-                  mmdst_br += srcValDef;
-               else if(bAutoMul)
-                  mmdst_br *= srcValDef;
-               Delse_mm_lerp(mmdst_br);
-               Dsignaltap(mmdst_br);
-               break;
+                  if(bAutoAdd)
+                     mmdst_br += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_br *= srcValDef;
+                  Delse_mm_lerp(mmdst_br);
+                  Dsignaltap(mmdst_br);
+                  break;
 
                case STSAMPLE_MM_DST_WT_ADDITIVE_CFG:
 #ifndef TKSAMPLER_SKIP_ADDITIVE
-               if(bAutoAdd)
-                  mmdst_additive_cfg += srcValDef;
-               else if(bAutoMul)
-                  mmdst_additive_cfg *= srcValDef;
-               Delse_mm_lerp(mmdst_additive_cfg);
-               Dsignaltap(mmdst_additive_cfg);
+                  if(bAutoAdd)
+                     mmdst_additive_cfg += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_additive_cfg *= srcValDef;
+                  Delse_mm_lerp(mmdst_additive_cfg);
+                  Dsignaltap(mmdst_additive_cfg);
 #endif // TKSAMPLER_SKIP_ADDITIVE
-               break;
+                  break;
 
                case STSAMPLE_MM_DST_WT_ADDITIVE_STEREO_SPREAD:
 #ifndef TKSAMPLER_SKIP_ADDITIVE
-               if(bAutoAdd)
-                  mmdst_additive_stereo_spread += srcValDef;
-               else if(bAutoMul)
-                  mmdst_additive_stereo_spread *= srcValDef;
-               Delse_mm_lerp(mmdst_additive_stereo_spread);
-               Dsignaltap(mmdst_additive_stereo_spread);
+                  if(bAutoAdd)
+                     mmdst_additive_stereo_spread += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_additive_stereo_spread *= srcValDef;
+                  Delse_mm_lerp(mmdst_additive_stereo_spread);
+                  Dsignaltap(mmdst_additive_stereo_spread);
 #endif // TKSAMPLER_SKIP_ADDITIVE
-               break;
+                  break;
+
+               case STSAMPLE_MM_DST_WT_ADDITIVE_PARTIAL_OFFSET:
+#ifndef TKSAMPLER_SKIP_ADDITIVE
+                  if(bAutoAdd)
+                     mmdst_additive_partial_offset += srcValDef;
+                  else if(bAutoMul)
+                     mmdst_additive_partial_offset *= srcValDef;
+                  Delse_mm_lerp(mmdst_additive_partial_offset);
+                  Dsignaltap(mmdst_additive_partial_offset);
+#endif // TKSAMPLER_SKIP_ADDITIVE
+                  break;
 
                case STSAMPLE_MM_DST_WT_ADDITIVE_PARTIALS:
 #ifndef TKSAMPLER_SKIP_ADDITIVE

@@ -32,7 +32,7 @@
 // ----          31Oct2024, 03Nov2024, 08Nov2024, 09Nov2024, 11Dec2024, 03Jan2025, 04Jan2025
 // ----          12Jan2025, 09Jan2026, 11Jan2026, 10Apr2026, 08May2026, 09May2026, 14May2026
 // ----          15May2026, 24May2026, 27May2026, 11Jul2026, 12Jul2026, 07Sep2026, 08Sep2026
-// ----          10Sep2026, 11Sep2026, 12Sep2026, 04Dec2026
+// ----          10Sep2026, 11Sep2026, 12Sep2026, 04Dec2026, 24Dec2026, 25Dec2026, 29Dec2026
 // ----
 // ----
 // ----
@@ -59,7 +59,6 @@ static sUI stat_opt_innermix = 0;
 static sUI stat_opt_lastmix  = 0;
 static sUI stat_opt_generic  = 0;
 #endif // USE_STATS
-
 
 #define VOLRAMP_NUMSTEPS STSAMPLEVOICE_VOLRAMP_NUMSTEPS
 
@@ -419,6 +418,7 @@ void StSampleVoice::_resetVoice(void) {
    current_block_offset  = 0u;
    last_relsmpoff        = 0.0f;
    current_sample_offset = 0u;
+   current_orig_sample_offset = 0u;
    current_sample_len    = 0u;
    current_clipend_off   = 0u;
    current_smpdat_shift  = 0;
@@ -570,6 +570,7 @@ void StSampleVoice::_resetVoice(void) {
    last_additive_cfg = -1.0f;
    mmdst_additive_cfg = 0.0f;
    mmdst_additive_stereo_spread = 0.0f;
+   mmdst_additive_partial_offset = 0.0f;
    mmdst_additive_num_partials = 0.0f;
 
    // // ::memset((void*)slew_partial_phases, 0, sizeof(slew_partial_phases));
@@ -1063,6 +1064,8 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
    smpoff_mask = sample->smpoff_mask;
    br_mask     = sample->br_mask;
 
+   play_mode = sample->play_mode;
+
 #ifndef TKSAMPLER_SKIP_GLIDE
    if(!b_glide || sample->b_glide_retrig_sample)
 #endif // TKSAMPLER_SKIP_GLIDE
@@ -1264,32 +1267,36 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
    if(!b_glide)
 #endif // TKSAMPLER_SKIP_GLIDE
    {
-      mod_vol                  = _params->_vol;
-      mod_vol2                 = _params->_vol2;
-      mod_pan                  = _params->_pan;
-      mod_pan2                 = _params->_pan2;
-      mod_freq                 = _params->_freq;
-      mod_freq2                = _params->_freq2;
-      mod_mod                  = _params->_mod;
+      mod_vol                   = _params->_vol;
+      mod_vol2                  = _params->_vol2;
+      mod_pan                   = _params->_pan;
+      mod_pan2                  = _params->_pan2;
+      mod_freq                  = _params->_freq;
+      mod_freq2                 = _params->_freq2;
+      mod_mod                   = _params->_mod;
 #ifndef TKSAMPLER_SKIP_WAVETABLE
-      mod_timestretch          = _params->_timestretch;
-      mmdst_timestretch        = 0.0f;
-      mod_timestretch_bend     = _params->_timestretch_bend;
-      mmdst_timestretch_bend   = 0.0f;
+      mod_timestretch           = _params->_timestretch;
+      mmdst_timestretch         = 0.0f;
+      mod_timestretch_bend      = _params->_timestretch_bend;
+      mmdst_timestretch_bend    = 0.0f;
 #endif // TKSAMPLER_SKIP_WAVETABLE
-      mod_sampleoff            = _params->_sampleoff;
-      mod_sampleoff2           = _params->_sampleoff2;
-      mmdst_sampleoff          = 0.0f;
-      mmdst_cyclelen_sampleoff = 0.0f;
-      b_queued_delayed_loop    = YAC_FALSE;
-      b_queued_wt2d            = YAC_FALSE;
-      wt2d_x                   = 0.0f;
-      wt2d_y                   = 0.0f;
-      mod_sampleoff_wt2d       = 0.0f;
-      mmdst_sync_speed         = 0.0f;
-      mmdst_sync_slew          = 1.0f;
-      mmdst_srr                = 0.0f;
-      mmdst_br                 = 0.0f;
+      mod_sampleoff             = _params->_sampleoff;
+      mod_sampleoff2            = _params->_sampleoff2;
+      mmdst_sampleoff           = 0.0f;
+      mmdst_cyclelen_sampleoff  = 0.0f;
+      mmdst_sampleoff_rel_start_queued = STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET;
+      mmdst_sampleoff_rel_end_queued   = STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET;
+      mmdst_sampleoff_rel_start = STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET;
+      mmdst_sampleoff_rel_end   = STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET;
+      b_queued_delayed_loop     = YAC_FALSE;
+      b_queued_wt2d             = YAC_FALSE;
+      wt2d_x                    = 0.0f;
+      wt2d_y                    = 0.0f;
+      mod_sampleoff_wt2d        = 0.0f;
+      mmdst_sync_speed          = 0.0f;
+      mmdst_sync_slew           = 1.0f;
+      mmdst_srr                 = 0.0f;
+      mmdst_br                  = 0.0f;
 
       for(sUI i = 0u; i < STSAMPLEVOICE_NUM_REGS; i++)
       {
@@ -1444,7 +1451,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
       else
       {
          // Absolute sample offset
-         current_sample_offset = sample->sample_offset;
+         current_sample_offset = current_orig_sample_offset = sample->sample_offset;
          // Dyac_host_log2("retrig current_sample_offset = %u\n", current_sample_offset);
       }
 
@@ -1472,6 +1479,7 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
 #endif // TKSAMPLER_SKIP_WAVETABLE
 
       calcCurrentOffset();
+      calcCurrentSampleLenAndOffsetFromRelStartEnd();
 
 #ifdef TKSAMPLER_WAVEPATH
       if(sample->b_wavepath)
@@ -1864,6 +1872,9 @@ void StSampleVoice::reallyStartVoice(const StSampleVoiceNoteOnParams *_params,
    }
 
    // Dyac_host_log2("reallystartvoice: 4 startadsr adsr_vol.current_env=%p elements=%p\n", adsr_vol.current_env, adsr_vol.current_env->elements);
+
+   mmdst_sampleoff_rel_start = mmdst_sampleoff_rel_start_queued;
+   mmdst_sampleoff_rel_end   = mmdst_sampleoff_rel_end_queued;
 
    calcNextBlockState(YAC_TRUE/*bNext*/); // Calc "next" state
 
@@ -4598,7 +4609,7 @@ void StSampleVoice::handleEndOfLoopOver(const sF32  *_smpDatCur,
    *_smpDatNew   = zero_samples;
    *_frameOffNew = 0u;
 
-   if(STSAMPLE_PLAY_MODE_FWDNOLOOP == sample->play_mode)
+   if(STSAMPLE_PLAY_MODE_FWDNOLOOP == play_mode)
    {
       return;
    }
@@ -4740,7 +4751,7 @@ void StSampleVoice::handleEndOfLoopOver(const sF32  *_smpDatCur,
 sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                                      sF32**smpDat,
 #ifndef TKSAMPLER_SKIP_LIVEREC
-                                     sF32 **smpDatLRX,
+                                     sF32**smpDatLRX,
 #endif // TKSAMPLER_SKIP_LIVEREC
                                      sBool _bFromStart,
                                      sBool _bAllowCOffReset
@@ -4750,6 +4761,9 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
    //
 
    // Dyac_host_log2("handleEndOfLoop: bFromStart=%d bAllowCOffReset=%d current_loop_countdown=%d\n", _bFromStart, _bAllowCOffReset, current_loop_countdown);
+
+   mmdst_sampleoff_rel_start = mmdst_sampleoff_rel_start_queued;
+   mmdst_sampleoff_rel_end   = mmdst_sampleoff_rel_end_queued;
 
    sBool bCycleLenEOL = (queued_cyclelen_eol >= 0.0f);
    if(bCycleLenEOL || _bFromStart/*voice start*/)
@@ -4788,7 +4802,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
       // Timeout loop mode
       // Dyac_host_log2("handleEndOfLoop: timedloop, samples_until_end_of_loopstep=%d mod_jumptoloop=%d\n", samples_until_end_of_loopstep, mod_jumptoloop);
 
-      if((samples_until_end_of_loopstep > 0) && (-1 == mod_jumptoloop))
+      if(samples_until_end_of_loopstep > 0 && -1 == mod_jumptoloop)
       {
          // Repeat same loop again
          calcSmpDat(*smpDat,
@@ -4799,7 +4813,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                     current_orig_sample_len,
                     current_sample_len
                     );
-         *cOff = 0;
+         *cOff = 0.0;
          return YAC_TRUE;
       }
       else
@@ -4854,7 +4868,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
          // Dyac_host_log2("2c1 sample=0x%p num_sample_loops=%d\n", sample, num_sample_loops);
          // Dyac_host_log2("2c1 sample->sample_loops=0x%p\n", sample->sample_loops);
          // Dyac_host_log2("loop last loop forever: current_loop_idx=%d\n", current_loop_idx);
-         sUI sloff = 3u * current_loop_idx;
+         const sUI sloff = 3u * current_loop_idx;
          YAC_IntArray *sampleLoops = getCurrentSampleLoops();
          current_sample_offset   = *(sUI*)&sampleLoops->elements[sloff + 0];
          current_orig_sample_len = *(sUI*)&sampleLoops->elements[sloff + 1];
@@ -4886,6 +4900,8 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                }
             }
          }
+
+         current_orig_sample_offset = current_sample_offset;
 
          if(sample->ui_sync_first_loop_index)
          {
@@ -5000,7 +5016,7 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
       mod_jumptoloop = -1;
    }
 
-   if(STSAMPLE_PLAY_MODE_FWDNOLOOP == sample->play_mode)
+   if(STSAMPLE_PLAY_MODE_FWDNOLOOP == play_mode)
    {
       if(!queued_noteon.b_valid && b_playing && !bNextStep)
       {
@@ -5166,6 +5182,8 @@ sBool StSampleVoice::handleEndOfLoop(sF64 *cOff,
                   }
                }
             }
+
+            current_orig_sample_offset = current_sample_offset;
 
             calcCurrentSampleLen();
 
@@ -6065,6 +6083,7 @@ void StSampleVoice::calcCurrentSampleLen(void) {
                   current_sample_len = 2u;
             }
             current_orig_sample_len = current_sample_len;
+            current_orig_sample_offset = current_sample_offset;
          }
          else
          {
@@ -6074,6 +6093,8 @@ void StSampleVoice::calcCurrentSampleLen(void) {
             // Dyac_host_log2("liverec read from live buffer: off=%u len=%u\n", current_sample_offset, current_sample_len);
             if(current_sample_len < 2u)
                current_sample_len = 2u;
+            current_orig_sample_len = current_sample_len;
+            current_orig_sample_offset = current_sample_offset;
          }
          if(current_play_offset >= current_sample_len)
             current_play_offset = 0;
@@ -6172,7 +6193,7 @@ void StSampleVoice::calcCurrentOffset(void) {
       }
 #endif // TKSAMPLER_SKIP_WAVETABLE
 
-      current_play_offset  = (sF64) (relSmpOff * current_sample_len);
+      current_play_offset = (sF64) (relSmpOff * current_sample_len);
       // Dyac_host_log2("mod_sampleoff=%f relSmpOff=%f\n", mod_sampleoff, relSmpOff);
       // Dyac_host_log2("recalc current_play_offset=%f relSmpOff=%f\n", current_play_offset, relSmpOff);
 
@@ -6245,6 +6266,57 @@ void StSampleVoice::calcCurrentOffset(void) {
       last_relsmpoff = relSmpOff;
    }
    // else: continue playing at current_play_offset
+}
+
+void StSampleVoice::calcCurrentSampleLenAndOffsetFromRelStartEnd(void) {
+   // calcCurrentSampleLen() and calcCurrentOffset() must be called prior to this
+   play_mode = sample->play_mode;
+   sBool bHaveStart = (mmdst_sampleoff_rel_start > STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET);
+   sBool bHaveEnd   = (mmdst_sampleoff_rel_end   > STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET);
+   if(bHaveStart || bHaveEnd)
+   {
+      sF32 start = bHaveStart ? mmdst_sampleoff_rel_start : 0.0f;
+      sF32 end   = bHaveEnd   ? mmdst_sampleoff_rel_end   : 1.0f;
+      const sBool bRev = (start > end);
+      if(bRev)
+      {
+         sF32 t = start;
+         start = end;
+         end = t;
+
+         if(STSAMPLE_PLAY_MODE_FORWARD == sample->play_mode)
+            play_mode = STSAMPLE_PLAY_MODE_BACKWARD;
+         else if(STSAMPLE_PLAY_MODE_BACKWARD == sample->play_mode)
+            play_mode = STSAMPLE_PLAY_MODE_FORWARD;
+      }
+      sSI off = sSI(start * current_sample_len);
+      sSI len = sSI((end - start) * current_sample_len);
+
+      off += sSI(current_orig_sample_offset);
+
+      const sSI waveNumFrames = sSI(sample->waveform->_getNumFrames());
+
+      if(len < 256)
+         len = 256;
+      else if(len > waveNumFrames)
+         len = waveNumFrames;
+
+      if(off < 0)
+         off = 0;
+      else if( (off + 1) > waveNumFrames )
+      {
+         off = waveNumFrames - 1;
+         len = 1;
+      }
+
+      if( (off + len) > waveNumFrames )
+      {
+         len = waveNumFrames - off;
+      }
+
+      current_sample_offset = sUI(off);
+      current_sample_len    = sUI(len);
+   }
 }
 
 void StSampleVoice::calcCurrentCycleLen(sF32 &ts) {
@@ -6627,11 +6699,17 @@ void StSampleVoice::handleReorderVoicePlugins(const sUI *_ia) {
 
 #ifndef TKSAMPLER_SKIP_ADDITIVE
 sF32 StSampleVoice::sum_partials(const sF32 *_tbl, sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                 const sUI _numPartials, const sF32 _lastPartialAmt
+                                 const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                 const sUI _lastPartial, const sF32 _lastPartialAmt
                                  ) {
    sF32 r = 0.0f;
-   sUI i = 0u;
-   for(; i < _numPartials; i++)
+   sUI i = _firstPartial;
+   if(_firstPartialAmt > 0.0f)
+   {
+      r += _tbl[_phases[i] >> 4] * _amps[i] * _firstPartialAmt;
+      _phases[i] += _speeds[i];
+   }
+   for(; ++i < _lastPartial;)
    {
       r += _tbl[_phases[i] >> 4] * _amps[i];
       _phases[i] += _speeds[i];
@@ -6645,12 +6723,18 @@ sF32 StSampleVoice::sum_partials(const sF32 *_tbl, sU16 *_phases, const sU16 *_s
 }
 
 sF32 StSampleVoice::sum_partials_srr(const sF32 *_tbl, sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                     const sUI _numPartials, const sF32 _lastPartialAmt,
+                                     const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                     const sUI _lastPartial, const sF32 _lastPartialAmt,
                                      const sUI _srMask
                                      ) {
    sF32 r = 0.0f;
-   sUI i = 0u;
-   for(; i < _numPartials; i++)
+   sUI i = _firstPartial;
+   if(_firstPartialAmt > 0.0f)
+   {
+      r += _tbl[(_phases[i] & _srMask) >> 4] * _amps[i] * _firstPartialAmt;
+      _phases[i] += _speeds[i];
+   }
+   for(; ++i < _lastPartial; )
    {
       r += _tbl[(_phases[i] & _srMask) >> 4] * _amps[i];
       _phases[i] += _speeds[i];
@@ -6664,12 +6748,18 @@ sF32 StSampleVoice::sum_partials_srr(const sF32 *_tbl, sU16 *_phases, const sU16
 }
 
 sF32 StSampleVoice::sum_partials_srr_br(const sF32 *_tbl, sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                        const sUI _numPartials, const sF32 _lastPartialAmt,
+                                        const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                        const sUI _lastPartial, const sF32 _lastPartialAmt,
                                         const sUI _srMask, const sF32 _brPreAmp, const sU16 _brMask
                                         ) {
    sF32 r = 0.0f;
-   sUI i = 0u;
-   for(; i < _numPartials; i++)
+   sUI i = _firstPartial;
+   if(_firstPartialAmt > 0.0f)
+   {
+      r += BitReduce(_tbl[(_phases[i] & _srMask) >> 4] * _amps[i] * _firstPartialAmt, _brPreAmp, _brMask);
+      _phases[i] += _speeds[i];
+   }
+   for(; ++i < _lastPartial; )
    {
       r += BitReduce(_tbl[(_phases[i] & _srMask) >> 4] * _amps[i], _brPreAmp, _brMask);
       _phases[i] += _speeds[i];
@@ -6684,14 +6774,25 @@ sF32 StSampleVoice::sum_partials_srr_br(const sF32 *_tbl, sU16 *_phases, const s
 
 void StSampleVoice::sum_partials_stereo(const sF32 *_tbl,
                                         sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                        const sUI _numPartials, const sF32 _lastPartialAmt,
+                                        const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                        const sUI _lastPartial, const sF32 _lastPartialAmt,
                                         const sF32 *_vcalPan, const sF32 _stereoSpread,
                                         sF32 &retL, sF32 &retR
                                         ) {
    retL = 0.0f;
    retR = 0.0f;
-   sUI i = 0u;
-   for(; i < _numPartials; i++)
+   sUI i = _firstPartial;
+   if(_firstPartialAmt > 0.0f)
+   {
+      const float pan    = _vcalPan[i & 7u] * _stereoSpread;
+      const float levelL = ( (pan < 0.0f) ? 1.0f : (1.0f - pan) );
+      const float levelR = ( (pan > 0.0f) ? 1.0f : (1.0f + pan) );
+      sF32 f = _tbl[_phases[i] >> 4] * _amps[i] * _firstPartialAmt;
+      retL += f * levelL;
+      retR += f * levelR;
+      _phases[i] += _speeds[i];
+   }
+   for(; ++i < _lastPartial;)
    {
       const float pan    = _vcalPan[i & 7u] * _stereoSpread;
       const float levelL = ( (pan < 0.0f) ? 1.0f : (1.0f - pan) );
@@ -6715,15 +6816,26 @@ void StSampleVoice::sum_partials_stereo(const sF32 *_tbl,
 
 void StSampleVoice::sum_partials_stereo_srr_br(const sF32 *_tbl,
                                                sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                               const sUI _numPartials, const sF32 _lastPartialAmt,
+                                               const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                               const sUI _lastPartial, const sF32 _lastPartialAmt,
                                                const sF32 *_vcalPan, const sF32 _stereoSpread,
                                                const sUI _srMask, const sF32 _brPreAmp, const sU16 _brMask,
                                                sF32 &retL, sF32 &retR
                                                ) {
    retL = 0.0f;
    retR = 0.0f;
-   sUI i = 0u;
-   for(; i < _numPartials; i++)
+   sUI i = _firstPartial;
+   if(_firstPartialAmt > 0.0f)
+   {
+      const float pan    = _vcalPan[i & 7u] * _stereoSpread;
+      const float levelL = ( (pan < 0.0f) ? 1.0f : (1.0f - pan) );
+      const float levelR = ( (pan > 0.0f) ? 1.0f : (1.0f + pan) );
+      sF32 f = BitReduce(_tbl[(_phases[i] & _srMask) >> 4] * _amps[i] * _firstPartialAmt, _brPreAmp, _brMask);
+      retL += f * levelL;
+      retR += f * levelR;
+      _phases[i] += _speeds[i];
+   }
+   for(; ++i < _lastPartial; )
    {
       const float pan    = _vcalPan[i & 7u] * _stereoSpread;
       const float levelL = ( (pan < 0.0f) ? 1.0f : (1.0f - pan) );
@@ -6866,10 +6978,16 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
    sU16 *partialPhases16A;
    sU16 *partialSpeeds16A;
 
-   sF32 numPartialsF = sample->num_partials + mmdst_additive_num_partials;
-   numPartialsF = sRANGE(numPartialsF, 1.0f, 256.0f);
-   sUI numPartials = sUI(numPartialsF);
-   sF32 lastPartialAmt = numPartialsF - numPartials;
+   sF32 firstPartialF = sample->first_partial + mmdst_additive_partial_offset;
+   firstPartialF = sRANGE(firstPartialF, 0.0f, 255.0f);
+   const sUI firstPartial = sUI(firstPartialF);
+   sF32 firstPartialAmt = 1.0f - (firstPartialF - firstPartial);
+
+   sF32 lastPartialF = firstPartialF + sample->num_partials + mmdst_additive_num_partials;
+   lastPartialF = sRANGE(lastPartialF, 1.0f, 256.0f);
+   const sUI lastPartial = sUI(lastPartialF);
+   const sUI lastPartialInc = sMIN(256u, lastPartial+1u);
+   sF32 lastPartialAmt = lastPartialF - lastPartial;
 
    sF32 slewAmt = sample->timestretch_bend + mod_timestretch_bend + sample_player->mod_timestretch_bend + mmdst_timestretch_bend;
    if(slewAmt <= 0.0f)
@@ -6904,7 +7022,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
 
       if(sample->b_timestretch_xfade)
       {
-         for(sUI i = 0u; i < numPartials; i++)
+         for(sUI i = firstPartial; i < lastPartialInc; i++)
          {
             slew_partial_speeds[i]     = slew_partial_speeds[i]     + (partialSpeedsA[i] - slew_partial_speeds[i])     * slewAmt;
             slew_partial_magnitudes[i] = slew_partial_magnitudes[i] + (partialAmpsA[i]   - slew_partial_magnitudes[i]) * slewAmt;
@@ -6912,7 +7030,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
       }
       else
       {
-         for(sUI i = 0u; i < numPartials; i++)
+         for(sUI i = firstPartial; i < lastPartialInc; i++)
          {
             slew_partial_speeds[i]     = partialSpeedsA[i];
             slew_partial_magnitudes[i] = slew_partial_magnitudes[i] + (partialAmpsA[i]   - slew_partial_magnitudes[i]) * slewAmt;
@@ -6923,7 +7041,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
       partialSpeedsA = slew_partial_speeds;
    }
 
-   for(sUI i = 0u; i < numPartials; i++)
+   for(sUI i = firstPartial; i < lastPartialInc; i++)
    {
       partialSpeeds16A[i] = (sU16) (partialSpeedsA[i] * rateFactor + 0.5f);
    }
@@ -6986,7 +7104,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
          // // partialPhases16B = partial_phases + (256u * waveIdxB);
          partialSpeeds16B = partial_speeds + 256u;
 
-         for(sUI i = 0u; i < numPartials; i++)
+         for(sUI i = firstPartial; i < lastPartialInc; i++)
          {
             partialSpeeds16B[i] = (sU16) (partialSpeedsB[i] * rateFactor + 0.5f);
          }
@@ -7041,7 +7159,9 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
       {
          if(br_mask || (~0u != smpoff_mask))
          {
-            sum_partials_stereo_srr_br(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt,
+            sum_partials_stereo_srr_br(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA,
+                                       firstPartial, firstPartialAmt,
+                                       lastPartial, lastPartialAmt,
                                        &sample->voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                        (smpoff_mask<<6), sample->br_preamp, br_mask,
                                        newSmpL, newSmpR
@@ -7050,7 +7170,9 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
             {
                sF32 newSmpLFade;
                sF32 newSmpRFade;
-               sum_partials_stereo_srr_br(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt,
+               sum_partials_stereo_srr_br(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA,
+                                          firstPartial, firstPartialAmt,
+                                          lastPartial, lastPartialAmt,
                                           &sample->voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                           (smpoff_mask<<6), sample->br_preamp, br_mask,
                                           newSmpLFade, newSmpRFade
@@ -7061,7 +7183,9 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
          }
          else
          {
-            sum_partials_stereo(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt,
+            sum_partials_stereo(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA,
+                                firstPartial, firstPartialAmt,
+                                lastPartial, lastPartialAmt,
                                 &sample->voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                 newSmpL, newSmpR
                                 );
@@ -7069,7 +7193,9 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
             {
                sF32 newSmpLFade;
                sF32 newSmpRFade;
-               sum_partials_stereo(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt,
+               sum_partials_stereo(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA,
+                                   firstPartial, firstPartialAmt,
+                                   lastPartial, lastPartialAmt,
                                    &sample->voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                    newSmpLFade, newSmpRFade
                                    );
@@ -7080,12 +7206,16 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
       }
       else if(br_mask)
       {
-         newSmpL = sum_partials_srr_br(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt,
+         newSmpL = sum_partials_srr_br(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA,
+                                       firstPartial, firstPartialAmt,
+                                       lastPartial, lastPartialAmt,
                                        (smpoff_mask<<6), sample->br_preamp, br_mask
                                        );
          if(fade_partial_amt > 0.0f)
          {
-            sF32 newSmpLFade = sum_partials_srr_br(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt,
+            sF32 newSmpLFade = sum_partials_srr_br(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA,
+                                                   firstPartial, firstPartialAmt,
+                                                   lastPartial, lastPartialAmt,
                                                    (smpoff_mask<<6), sample->br_preamp, br_mask
                                                    );
             newSmpL = newSmpL + (newSmpLFade - newSmpL) * fade_partial_amt;
@@ -7093,12 +7223,16 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
       }
       else if(~0u != smpoff_mask)
       {
-         newSmpL = sum_partials_srr(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt,
+         newSmpL = sum_partials_srr(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA,
+                                    firstPartial, firstPartialAmt,
+                                    lastPartial, lastPartialAmt,
                                     smpoff_mask<<6
                                     );
          if(fade_partial_amt > 0.0f)
          {
-            sF32 newSmpLFade = sum_partials_srr(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt,
+            sF32 newSmpLFade = sum_partials_srr(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA,
+                                                firstPartial, firstPartialAmt,
+                                                lastPartial, lastPartialAmt,
                                                 smpoff_mask<<6
                                                 );
             newSmpL = newSmpL + (newSmpLFade - newSmpL) * fade_partial_amt;
@@ -7106,10 +7240,16 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
       }
       else
       {
-         newSmpL = sum_partials(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt);
+         newSmpL = sum_partials(atbl, partialPhases16A, partialSpeeds16A, partialAmpsA,
+                                firstPartial, firstPartialAmt,
+                                lastPartial, lastPartialAmt
+                                );
          if(fade_partial_amt > 0.0f)
          {
-            sF32 newSmpLFade = sum_partials(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA, numPartials, lastPartialAmt);
+            sF32 newSmpLFade = sum_partials(atbl, &fade_partial_phases[0], partialSpeeds16A, partialAmpsA,
+                                            firstPartial, firstPartialAmt,
+                                            lastPartial, lastPartialAmt
+                                            );
             newSmpL = newSmpL + (newSmpLFade - newSmpL) * fade_partial_amt;
          }
       }
@@ -7123,7 +7263,8 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
             if(br_mask || (~0u != smpoff_mask))
             {
                sum_partials_stereo_srr_br(atbl, partialPhases16B, partialSpeeds16B, partialAmpsB,
-                                          numPartials, lastPartialAmt,
+                                          firstPartial, firstPartialAmt,
+                                          lastPartial, lastPartialAmt,
                                           &sample->voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                           (smpoff_mask<<6), sample->br_preamp, br_mask,
                                           newSmpLB, newSmpRB
@@ -7133,7 +7274,8 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
                   sF32 newSmpLFade;
                   sF32 newSmpRFade;
                   sum_partials_stereo_srr_br(atbl, &fade_partial_phases[256], partialSpeeds16B, partialAmpsB,
-                                             numPartials, lastPartialAmt,
+                                             firstPartial, firstPartialAmt,
+                                             lastPartial, lastPartialAmt,
                                              &sample->voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                              (smpoff_mask<<6), sample->br_preamp, br_mask,
                                              newSmpLFade, newSmpRFade
@@ -7144,7 +7286,8 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
             else
             {
                sum_partials_stereo(atbl, partialPhases16B, partialSpeeds16B, partialAmpsB,
-                                   numPartials, lastPartialAmt,
+                                   firstPartial, firstPartialAmt,
+                                   lastPartial, lastPartialAmt,
                                    &sample->voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                    newSmpLB, newSmpRB
                                    );
@@ -7153,7 +7296,8 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
                   sF32 newSmpLFade;
                   sF32 newSmpRFade;
                   sum_partials_stereo(atbl, &fade_partial_phases[256], partialSpeeds16B, partialAmpsB,
-                                      numPartials, lastPartialAmt,
+                                      firstPartial, firstPartialAmt,
+                                      lastPartial, lastPartialAmt,
                                       &sample->voice_calibration[1/*pan*/][0], additiveStereoSpread,
                                       newSmpLFade, newSmpRFade
                                       );
@@ -7163,12 +7307,16 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
          }
          else if(br_mask)
          {
-            newSmpLB = sum_partials_srr_br(atbl, partialPhases16B, partialSpeeds16B, partialAmpsB, numPartials, lastPartialAmt,
+            newSmpLB = sum_partials_srr_br(atbl, partialPhases16B, partialSpeeds16B, partialAmpsB,
+                                           firstPartial, firstPartialAmt,
+                                           lastPartial, lastPartialAmt,
                                            smpoff_mask<<6, sample->br_preamp, br_mask
                                            );
             if(fade_partial_amt > 0.0f)
             {
-               sF32 newSmpLFade = sum_partials_srr_br(atbl, &fade_partial_phases[256], partialSpeeds16B, partialAmpsB, numPartials, lastPartialAmt,
+               sF32 newSmpLFade = sum_partials_srr_br(atbl, &fade_partial_phases[256], partialSpeeds16B, partialAmpsB,
+                                                      firstPartial, firstPartialAmt,
+                                                      lastPartial, lastPartialAmt,
                                                       smpoff_mask<<6, sample->br_preamp, br_mask
                                                       );
                newSmpLB = newSmpLB + (newSmpLFade - newSmpLB) * fade_partial_amt;
@@ -7177,13 +7325,15 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
          else if(~0u != smpoff_mask)
          {
             newSmpLB = sum_partials_srr(atbl, partialPhases16B, partialSpeeds16B, partialAmpsB,
-                                        numPartials, lastPartialAmt,
+                                        firstPartial, firstPartialAmt,
+                                        lastPartial, lastPartialAmt,
                                         smpoff_mask<<6
                                         );
             if(fade_partial_amt > 0.0f)
             {
                sF32 newSmpLFade = sum_partials_srr(atbl, &fade_partial_phases[256], partialSpeeds16B, partialAmpsB,
-                                                   numPartials, lastPartialAmt,
+                                                   firstPartial, firstPartialAmt,
+                                                   lastPartial, lastPartialAmt,
                                                    smpoff_mask<<6
                                                    );
                newSmpLB = newSmpLB + (newSmpLFade - newSmpLB) * fade_partial_amt;
@@ -7192,12 +7342,14 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
          else
          {
             newSmpLB = sum_partials(atbl, partialPhases16B, partialSpeeds16B, partialAmpsB,
-                                    numPartials, lastPartialAmt
+                                    firstPartial, firstPartialAmt,
+                                    lastPartial, lastPartialAmt
                                     );
             if(fade_partial_amt > 0.0f)
             {
                sF32 newSmpLFade = sum_partials(atbl, &fade_partial_phases[256], partialSpeeds16B, partialAmpsB,
-                                               numPartials, lastPartialAmt
+                                               firstPartial, firstPartialAmt,
+                                               lastPartial, lastPartialAmt
                                                );
                newSmpLB = newSmpLB + (newSmpLFade - newSmpLB) * fade_partial_amt;
             }
@@ -7318,9 +7470,9 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
 #else
             partial_phase_offset = 0.0f;
 #endif
-            // for(sUI i = 0u; i < numPartials; i++)
-            //    partialPhases16A[i] = sU16(partialPhases16A[i] - (partial_phase_offset/fRate) * partialSpeeds16A[i]);
-            // memset(partialPhases16A, 0, sizeof(sU16)*256u);  // (todo) restore original partial phases ?
+            // // for(sUI i = 0u; i < numPartials; i++)
+            // //    partialPhases16A[i] = sU16(partialPhases16A[i] - (partial_phase_offset/fRate) * partialSpeeds16A[i]);
+            // // memset(partialPhases16A, 0, sizeof(sU16)*256u);  // (todo) restore original partial phases ?
 
             if(sample->b_absolute_timestretch) // 'fdrst' in UI
             {
@@ -7333,30 +7485,30 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
             if(sample->b_partial_phase_0)
             {
                // start all partials at phase 0
-               for(sUI i = 0u; i < numPartials; i++)
+               for(sUI i = firstPartial; i < lastPartialInc; i++)
                   partialPhases16A[i] = sU16( (partial_phase_offset/fRate) * partialSpeeds16A[i] );
                if(bLerp)
                {
-                  // memset(partialPhases16B, 0, sizeof(sU16)*256u);  // (todo) restore original partial phases ?
-                  // for(sUI i = 0u; i < numPartials; i++)
-                  //    partialPhases16B[i] = sU16(partialPhases16B[i] - (partial_phase_offset/fRate) * partialSpeeds16B[i]);
+                  // // memset(partialPhases16B, 0, sizeof(sU16)*256u);  // (todo) restore original partial phases ?
+                  // // for(sUI i = 0u; i < numPartials; i++)
+                  // //    partialPhases16B[i] = sU16(partialPhases16B[i] - (partial_phase_offset/fRate) * partialSpeeds16B[i]);
                   j = waveIdxB * 256u;
-                  for(sUI i = 0u; i < numPartials; i++)
+                  for(sUI i = firstPartial; i < lastPartialInc; i++)
                      partialPhases16B[i] = sU16( (partial_phase_offset/fRate) * partialSpeeds16B[i] );
                }
             }
             else
             {
                // use start phases from FFT
-               for(sUI i = 0u; i < numPartials; i++)
+               for(sUI i = firstPartial; i < lastPartialInc; i++)
                   partialPhases16A[i] = sU16( (sample->partial_phases->elements[j++]*65536) +  (partial_phase_offset/fRate) * partialSpeeds16A[i]);
                if(bLerp)
                {
-                  // memset(partialPhases16B, 0, sizeof(sU16)*256u);  // (todo) restore original partial phases ?
-                  // for(sUI i = 0u; i < numPartials; i++)
-                  //    partialPhases16B[i] = sU16(partialPhases16B[i] - (partial_phase_offset/fRate) * partialSpeeds16B[i]);
+                  // // memset(partialPhases16B, 0, sizeof(sU16)*256u);  // (todo) restore original partial phases ?
+                  // // for(sUI i = 0u; i < numPartials; i++)
+                  // //    partialPhases16B[i] = sU16(partialPhases16B[i] - (partial_phase_offset/fRate) * partialSpeeds16B[i]);
                   j = waveIdxB * 256u;
-                  for(sUI i = 0u; i < numPartials; i++)
+                  for(sUI i = firstPartial; i < lastPartialInc; i++)
                      partialPhases16B[i] = sU16( (sample->partial_phases->elements[j++]*65536) + (partial_phase_offset/fRate) * partialSpeeds16B[i]);
                }
             }
@@ -7382,7 +7534,7 @@ void StSampleVoice::renderBlockAdditive(sF32 *    _buf,
          cOff = 0;
       // TODO: handle negative sample rate + loops (reverse play)
    }
-   if( ((sUI)cOff) >= current_sample_len )
+   if( sUI(cOff) >= current_sample_len )
    {
       // Dyac_host_log2("TS handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
       if(!handleEndOfLoop(&cOff,
@@ -7631,6 +7783,8 @@ sBool StSampleVoice::updateWt2dOffset(void) {
          last_relsmpoff = -1.0f;
 #endif
          calcCurrentOffset();
+         calcCurrentSampleLenAndOffsetFromRelStartEnd();
+
          // Dyac_host_log2("new wt2d mod_sampleoff_wt2d=%f (abs=%f)\n", mod_sampleoff_wt2d, absOff);
          ret = YAC_TRUE;
       }
@@ -7907,6 +8061,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
                   // Re-calculate current/next play offsets
                   last_relsmpoff = -1.0f;
                   calcCurrentOffset();
+                  calcCurrentSampleLenAndOffsetFromRelStartEnd();
 
                   winOff = (sUI) current_play_offset;
                   cOff = current_play_offset;
@@ -7933,6 +8088,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
                // Re-calculate current/next play offsets
                last_relsmpoff = -1.0f;
                calcCurrentOffset();
+               calcCurrentSampleLenAndOffsetFromRelStartEnd();
 
                winOff = (sUI) current_play_offset;
                cOff = current_play_offset;
@@ -8308,7 +8464,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
          cOff += (sF64) current_sample_len;
          // TODO: handle negative sample rate + loops (reverse play)
       }
-      while( ((sUI)cOff) >= current_sample_len )
+      while( sUI(cOff) >= current_sample_len )
       {
          if(!handleEndOfLoop(&cOff,
                              &smpDat,
@@ -8333,7 +8489,7 @@ void StSampleVoice::renderBlockTimestretch(sF32 *    _buf,
             cOff = 0;
          // TODO: handle negative sample rate + loops (reverse play)
       }
-      if( ((sUI)cOff) >= current_sample_len )
+      if( sUI(cOff) >= current_sample_len )
       {
          // Dyac_host_log2("TS handleEndOfLoop cOff=%f current_sample_len=%u\n", cOff, current_sample_len);
          if(!handleEndOfLoop(&cOff,
@@ -8615,7 +8771,7 @@ sUI StSampleVoice::renderFragmentOptFwdMonoSimple(sF32 *&    buf,
       }
    }
 
-   if( ((sUI)cOff) >= current_sample_len )
+   if( sUI(cOff) >= current_sample_len )
    {
       // Begin next loop(-iteration)
       //DP("1 handleEndOfLoop pre cOff=%f\n", cOff);
@@ -8863,7 +9019,7 @@ sF32 StSampleVoice::readSample1(const sF32 *smpDat,
    // don't fade oneshot loops, don't fade "attack section" of "from start" infinite loop
    sBool bAllowXfade = b_allow_xfade && (0u == current_loop_countdown);
 
-   switch(sample->play_mode)
+   switch(play_mode)
    {
       default:
 #ifdef TKSAMPLER_SKIP_PLAY_XFADE
@@ -9255,7 +9411,7 @@ sF32 StSampleVoice::readSample1(const sF32 *smpDat,
          break;
 #endif // TKSAMPLER_SKIP_PLAY_XFADE
 
-   } // switch sample->play_mode
+   } // switch play_mode
 
    return r;
 }
@@ -9445,7 +9601,7 @@ sF32 StSampleVoice::readSample2(const sF32 *smpDat,
    // don't fade oneshot loops, don't fade "attack section" of "from start" infinite loop
    sBool bAllowXfade = b_allow_xfade && (0u == current_loop_countdown);
 
-   switch(sample->play_mode)
+   switch(play_mode)
    {
       default:
 #ifdef TKSAMPLER_SKIP_PLAY_XFADE
@@ -11217,7 +11373,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
                }
                else
                {
-                  if( ((sUI)cOff) >= current_sample_len )
+                  if( sUI(cOff) >= current_sample_len )
                   {
                      // End of loop cycle, start new loop
                      if(!handleEndOfLoop(&cOff,
@@ -11324,7 +11480,7 @@ sUI StSampleVoice::renderFragmentGeneric(sF32 *&    buf,
             }
 #endif // TKSAMPLER_SKIP_TIMED_LOOP
 
-            if( ((sUI)cOff) >= current_sample_len )
+            if( sUI(cOff) >= current_sample_len )
             {
                if( (fetchCycleOff > 0.0) && (startEndFadeNumFrames >= 64) && (current_sample_len >= 64) )
                {
@@ -11763,7 +11919,7 @@ sUI StSampleVoice::renderBlockNormal(sF32 *     buf,
 #ifndef TKSAMPLER_SKIP_LIVEREC
             !sample->b_liverec &&
 #endif // TKSAMPLER_SKIP_LIVEREC
-            ((STSAMPLE_PLAY_MODE_FORWARD == sample->play_mode) || (STSAMPLE_PLAY_MODE_FWDNOLOOP == sample->play_mode)) &&
+            ((STSAMPLE_PLAY_MODE_FORWARD == play_mode) || (STSAMPLE_PLAY_MODE_FWDNOLOOP == play_mode)) &&
 #ifndef TKSAMPLER_SKIP_PLUGINS
             !sample->hasPlugins() &&
 #endif // TKSAMPLER_SKIP_PLUGINS
@@ -11997,6 +12153,7 @@ sUI StSampleVoice::renderBlock(sF32 *buf, sUI blkSz, sF32 a, sF32 b, sF32 _volSc
 #endif // TKSAMPLER_SKIP_WAVETABLE
 
    calcCurrentOffset();
+   calcCurrentSampleLenAndOffsetFromRelStartEnd();
 
    // Dyac_host_log2("1 current_sample_offset=%u current_orig_sample_len=%u current_sample_len=%u\n", current_sample_offset, current_orig_sample_len, current_sample_len);
 
@@ -12371,7 +12528,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
             // Show copied area
             if(sample->b_liverec_osc_sustain && (STSAMPLE_LIVEREC_OSC_MODE_OFF != sample->liverec_osc_mode))
             {
-               if(b_fwd || (STSAMPLE_PLAY_MODE_PINGPONG != sample->play_mode))
+               if(b_fwd || (STSAMPLE_PLAY_MODE_PINGPONG != play_mode))
                   sample->waveform->ui_last_played_offset = sF32(uiLiveRecDblBufOff + smpShift + current_play_offset + liverec_copy_loop_offset);
                else
                   sample->waveform->ui_last_played_offset = uiLiveRecDblBufOff + smpShift + sF32(current_sample_len - 1 - current_play_offset) + liverec_copy_loop_offset;
@@ -12380,7 +12537,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
             }
             else
             {
-               if(b_fwd || (STSAMPLE_PLAY_MODE_PINGPONG != sample->play_mode))
+               if(b_fwd || (STSAMPLE_PLAY_MODE_PINGPONG != play_mode))
                   sample->waveform->ui_last_played_offset = sF32(uiLiveRecDblBufOff + (smpShift-_curSampleOffset+liverec_copy_loop_offset) + current_play_offset);
                else
                   sample->waveform->ui_last_played_offset = sF32(uiLiveRecDblBufOff + (smpShift-_curSampleOffset+liverec_copy_loop_offset) + current_sample_len - 1 - current_play_offset);
@@ -12404,7 +12561,7 @@ void StSampleVoice::calcSmpDat(sF32*&smpDat,
             }
             else
             {
-               if(b_fwd || (STSAMPLE_PLAY_MODE_PINGPONG != sample->play_mode))
+               if(b_fwd || (STSAMPLE_PLAY_MODE_PINGPONG != play_mode))
                   sample->waveform->ui_last_played_offset = sF32(waveOff + current_play_offset);
                else
                   sample->waveform->ui_last_played_offset = waveOff + sF32(current_sample_len - 1 - current_play_offset);

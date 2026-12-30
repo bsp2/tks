@@ -24,7 +24,8 @@
 // ----          16Aug2023, 14Sep2023, 10Jan2024, 11Jan2024, 13Jan2024, 14Jan2024, 15Jan2024
 // ----          16Jan2024, 05Aug2024, 28Sep2024, 01Oct2024, 02Oct2024, 03Oct2024, 03Nov2024
 // ----          03Jan2025, 04Jan2025, 09Jan2026, 16Jan2026, 14May2026, 16May2026, 24May2026
-// ----          27May2026, 11Jul2026, 07Sep2026, 10Sep2026, 11Sep2026
+// ----          27May2026, 11Jul2026, 07Sep2026, 10Sep2026, 11Sep2026, 24Dec2026, 25Dec2026
+// ----          29Dec2026
 // ----
 // ----
 // ----
@@ -57,6 +58,7 @@ typedef void(StSampleVoice::*stsamplevoice_process_alg_fxn_t)(void);
 
 #define STSAMPLEVOICE_AI_MAX_POLES  8
 
+#define STSAMPLEVOICE_INVALID_REL_SAMPLE_OFFSET  -99999.0f
 
 
 class StSampleVoiceNoteOnParams {
@@ -347,6 +349,8 @@ YC class StSampleVoice : public YAC_Object {
 
    tksampler_lfsr_t lfsr;
 
+   sUI play_mode;  // see StSample::STSAMPLE_PLAY_MODE_xxx
+
    sBool b_used;       // 1=voice is currently active, 0=voice may still be retriggered but is free for allocation
    sBool b_playing;    // 1:voice is active and initialized/playing, 0=voice -may- be active or unused
    sBool b_trig_pulse; // 1 for 1 tick when voice is started (also in glide mode)
@@ -384,6 +388,7 @@ YC class StSampleVoice : public YAC_Object {
    sUI  current_sample_offset;
    sUI  current_sample_len;  // calc'd each frame, modulated by mod_cyclelen if granular mode is disabled
    sUI  current_orig_sample_len;
+   sUI  current_orig_sample_offset;
    sSI  current_loop_idx;
    sSI  current_loop_countdown; // 0=inf
    sUI  current_clipend_off;  // in "clip sampleend to loopend" mode. 0=initial (no clipping)
@@ -432,6 +437,10 @@ YC class StSampleVoice : public YAC_Object {
    sF32 wt2d_y;    // 0..1 => 0..2DHeight-1
    sF32 mod_sampleoff_wt2d;
    sBool b_queued_wt2d;
+   sF32 mmdst_sampleoff_rel_start_queued;
+   sF32 mmdst_sampleoff_rel_end_queued;
+   sF32 mmdst_sampleoff_rel_start;
+   sF32 mmdst_sampleoff_rel_end;
 
    sUI  samples_since_cycle;
    sF32 fragment_interpol;
@@ -634,6 +643,7 @@ YC class StSampleVoice : public YAC_Object {
    sF32  last_additive_cfg;  // for checking whether additive_tbl_mix needs to be updated. -1 initially.
    sF32 *additive_tbl;  // initially null. allocated when using per-voice additive wt osc modulation.
    sF32  mmdst_additive_stereo_spread;
+   sF32  mmdst_additive_partial_offset;
    sF32  mmdst_additive_num_partials;
 #endif // TKSAMPLER_SKIP_ADDITIVE
 
@@ -702,28 +712,33 @@ YC class StSampleVoice : public YAC_Object {
 
 #ifndef TKSAMPLER_SKIP_ADDITIVE
    static sF32 sum_partials (const sF32 *_tbl, sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                             const sUI _numPartials, const sF32 _lastPartialAmt
+                             const sUI _firstPartial, const sF32 _firstPartialAmt,
+                             const sUI _lastPartial, const sF32 _lastPartialAmt
                              );
 
    static sF32 sum_partials_srr (const sF32 *_tbl, sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                 const sUI _numPartials, const sF32 _lastPartialAmt,
+                                 const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                 const sUI _lastPartial, sF32 _lastPartialAmt,
                                  const sUI _srMask
                                  );
 
    static sF32 sum_partials_srr_br (const sF32 *_tbl, sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                    const sUI _numPartials, const sF32 _lastPartialAmt,
+                                    const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                    const sUI _lastPartial, const sF32 _lastPartialAmt,
                                     const sUI _srMask, const sF32 _brPreAmp, const sU16 _brMask
                                     );
 
    static void sum_partials_stereo (const sF32 *_tbl,
                                     sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                    const sUI _numPartials, const sF32 _lastPartialAmt,
+                                    const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                    const sUI _lastPartial, const sF32 _lastPartialAmt,
                                     const sF32 *_vcalPan, const sF32 _stereoSpread,
                                     sF32 &retL, sF32 &retR
                                     );
 
    static void sum_partials_stereo_srr_br (const sF32 *_tbl,  sU16 *_phases, const sU16 *_speeds, const sF32 *_amps,
-                                           const sUI _numPartials, const sF32 _lastPartialAmt,
+                                           const sUI _firstPartial, const sF32 _firstPartialAmt,
+                                           const sUI _lastPartial, const sF32 _lastPartialAmt,
                                            const sF32 *_vcalPan, const sF32 _stereoSpread,
                                            const sUI _srMask, const sF32 _brPreAmp, const sU16 _brMask,
                                            sF32 &retL, sF32 &retR
@@ -863,6 +878,7 @@ YC class StSampleVoice : public YAC_Object {
    void calcCurrentSampleLen (void);
    void alignSampleLenToCyclelen (sUI &_sampleLen);
    void calcCurrentOffset (void);
+   void calcCurrentSampleLenAndOffsetFromRelStartEnd (void);
 
 #ifndef TKSAMPLER_SKIP_LIVEREC
    void liveRecCopyToOverride (sF32 *_smpDatBase, sUI _waveOff);

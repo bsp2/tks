@@ -1,4 +1,4 @@
-// auto-generated on 20261214-004053
+// auto-generated on 20261229-190811
 
 //         name: sine off=0 num=24000
 //  sample_rate: 48000
@@ -52,6 +52,7 @@ static inline int mulsw(short b,short c) {
 }
 #endif // AMIGA
 #define Dmulsw_shr(A,B) (mulsw(A, B) >> 11)
+#define Dmulsw(A,B) mulsw(A, B)
 
 
 
@@ -170,9 +171,7 @@ static void calc_cycle_bd_sat_b_0_bd(float *_d) {
       // ======== lane "out"// ========
       tmp1/*out_i*/ = (short)(out * 2048);
       {
-         // ======== lofi lane "out"  modIdx=0 modString=int
-         
-         // -- mod="int" dstVar=tmp1/*out_i*/
+         // ======== lofi lane "out"  modIdx=0 modString=sin
          
          // -- mod="sin" dstVar=tmp1/*out_i*/
          
@@ -238,6 +237,8 @@ static void calc_cycle_bd_sat_b_0_bd(float *_d) {
          
          // -- mod="$SIN_AMP" dstVar=tmp1/*out_i*/
          tmp1/*out_i*/ = Dmulsw_shr(tmp1/*out_i*/, 1753);
+         
+         // ======== lofi lane "out"  modIdx=1 modString=nos
          
          // -- mod="nos" dstVar=tmp1/*out_i*/
          tmp3/*seq*/ = tmp1/*out_i*/;
@@ -666,7 +667,7 @@ static void calc_fm_choir_1_cycle_export_1b_0_(float *_d) {
 extern void sr_handle_cycle_sample_calc_finished (unsigned int _sampleIdx);
 #define HSCF(a)  sr_handle_cycle_sample_calc_finished(a)
 
-void cycle_calc_waveform_simple3(float *_wfAddr) {
+void cycle_calc_waveform_simple(float *_wfAddr) {
    // smp: "sine" sz=24000 (23.43k) bProc=1
    calc_sine_0_                                 (_wfAddr +      0);  // total= 24000 (93.75k)
    HSCF(0);

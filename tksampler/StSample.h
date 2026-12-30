@@ -42,7 +42,7 @@
 // ----          15Jan2024, 16Jan2024, 19Apr2024, 04Aug2024, 15Aug2024, 28Sep2024, 30Sep2024
 // ----          02Oct2024, 03Oct2024, 13Oct2024, 09Nov2024, 03Jan2025, 09Jan2026, 16Jan2026
 // ----          26Jan2026, 10Apr2026, 14May2026, 15May2026, 24May2026, 27May2026, 07Sep2026
-// ----          10Sep2026, 11Sep2026
+// ----          10Sep2026, 11Sep2026, 24Dec2026, 25Dec2026, 29Dec2026
 // ----
 // ----
 // ----
@@ -118,10 +118,11 @@ YC class StSample : public YAC_Object {
 #endif // LIBSYNERGY_BUILD
 
 #ifndef TKSAMPLER_SKIP_ADDITIVE
-   YAC_FloatArray     *partial_magnitudes;
-   YAC_FloatArray     *partial_speeds;
-   YAC_FloatArray     *partial_phases;
-   sF32                num_partials;
+   YAC_FloatArray     *partial_magnitudes;  // reference to Sample::partial_magnitudes
+   YAC_FloatArray     *partial_speeds;      // reference to Sample::partial_speeds
+   YAC_FloatArray     *partial_phases;      // reference to Sample::partial_phases
+   sF32                first_partial;       // 
+   sF32                num_partials;        // (first_partial <= idx < (first_partial + num_partials)
    sF32                partial_cyclelen_reset;  // typically equals cyclelen but may differ. <8=free run
    sBool               b_partial_phase_0;
 #endif // TKSAMPLER_SKIP_ADDITIVE
@@ -766,197 +767,200 @@ YC class StSample : public YAC_Object {
 #define STSAMPLE_MM_DST_SAMPLE_OFFSET               YCI   20
 #define STSAMPLE_MM_DST_SAMPLE_SHIFT                YCI   21
 #define STSAMPLE_MM_DST_SAMPLE_SHIFT_EOL            YCI   22
-#define STSAMPLE_MM_DST_LOOP_RESTART                YCI   23  // v7+
-#define STSAMPLE_MM_DST_CYCLE_LEN                   YCI   24
-#define STSAMPLE_MM_DST_CYCLE_LEN_EOL               YCI   25  // v26+
-#define STSAMPLE_MM_DST_CYCLE_LEN_SAMPLE_OFFSET     YCI   26  // v17+
-#define STSAMPLE_MM_DST_WT_2D_X_ABS                 YCI   27  // v21+
-#define STSAMPLE_MM_DST_WT_2D_X_REL                 YCI   28  // v21+
-#define STSAMPLE_MM_DST_WT_2D_Y_ABS                 YCI   29  // v21+
-#define STSAMPLE_MM_DST_WT_2D_Y_REL                 YCI   30  // v21+
-#define STSAMPLE_MM_DST_LOOP_REPEATS_SCALE          YCI   31  // v15+
-#define STSAMPLE_MM_DST_JUMPTOLOOP_REL              YCI   32
-#define STSAMPLE_MM_DST_JUMPTOLOOP_ABS127           YCI   33  // v6+   [02Dec2023]: *127 prescaling now done in modmatrix code (modamt should now be 100%)
-#define STSAMPLE_MM_DST_JUMPTOLOOP_ABS              YCI   34  // v34+  [26Apr2024]: re-add unscaled (non-127-scaled) destination
-#define STSAMPLE_MM_DST_FREQ_LFO_SPEED              YCI   35
-#define STSAMPLE_MM_DST_FREQ_LFO_SPEED_ABS          YCI   36
-#define STSAMPLE_MM_DST_FREQ_LFO_LEVEL              YCI   37
-#define STSAMPLE_MM_DST_FREQ_LFO_FREQ_AMT           YCI   38  // v4+
-#define STSAMPLE_MM_DST_VOL_LFO_SPEED               YCI   39
-#define STSAMPLE_MM_DST_VOL_LFO_SPEED_ABS           YCI   40
-#define STSAMPLE_MM_DST_VOL_LFO_LEVEL               YCI   41
-#define STSAMPLE_MM_DST_VOL_LFO_VOL_AMT             YCI   42  // v4+
-#define STSAMPLE_MM_DST_PAN_LFO_SPEED               YCI   43
-#define STSAMPLE_MM_DST_PAN_LFO_SPEED_ABS           YCI   44
-#define STSAMPLE_MM_DST_PAN_LFO_LEVEL               YCI   45
-#define STSAMPLE_MM_DST_PAN_LFO_PAN_AMT             YCI   46  // v4+
-#define STSAMPLE_MM_DST_AUX_LFO_SPEED               YCI   47
-#define STSAMPLE_MM_DST_AUX_LFO_SPEED_ABS           YCI   48
-#define STSAMPLE_MM_DST_AUX_LFO_LEVEL               YCI   49
-#define STSAMPLE_MM_DST_AUX_LFO_FLT_AMT             YCI   50  // v4+
-#define STSAMPLE_MM_DST_FREQ_ENV_SPEED              YCI   51
-#define STSAMPLE_MM_DST_FREQ_ENV_SPEED_ABS          YCI   52
-#define STSAMPLE_MM_DST_FREQ_ENV_LEVEL              YCI   53
-#define STSAMPLE_MM_DST_FREQ_ENV_INTENSITY          YCI   54
-#define STSAMPLE_MM_DST_FREQ_ENV_ATTACK_SPEED       YCI   55
-#define STSAMPLE_MM_DST_FREQ_ENV_ATTACK_SPEED_ABS   YCI   56
-#define STSAMPLE_MM_DST_FREQ_ENV_SUSTAIN_SPEED      YCI   57
-#define STSAMPLE_MM_DST_FREQ_ENV_SUSTAIN_SPEED_ABS  YCI   58
-#define STSAMPLE_MM_DST_FREQ_ENV_RELEASE_SPEED      YCI   59
-#define STSAMPLE_MM_DST_FREQ_ENV_RELEASE_SPEED_ABS  YCI   60
-#define STSAMPLE_MM_DST_VOL_ENV_SPEED               YCI   61
-#define STSAMPLE_MM_DST_VOL_ENV_SPEED_ABS           YCI   62
-#define STSAMPLE_MM_DST_VOL_ENV_LEVEL               YCI   63
-#define STSAMPLE_MM_DST_VOL_ENV_INTENSITY           YCI   64
-#define STSAMPLE_MM_DST_VOL_ENV_ATTACK_SPEED        YCI   65
-#define STSAMPLE_MM_DST_VOL_ENV_ATTACK_SPEED_ABS    YCI   66
-#define STSAMPLE_MM_DST_VOL_ENV_SUSTAIN_SPEED       YCI   67
-#define STSAMPLE_MM_DST_VOL_ENV_SUSTAIN_SPEED_ABS   YCI   68
-#define STSAMPLE_MM_DST_VOL_ENV_RELEASE_SPEED       YCI   69
-#define STSAMPLE_MM_DST_VOL_ENV_RELEASE_SPEED_ABS   YCI   70
-#define STSAMPLE_MM_DST_PAN_ENV_SPEED               YCI   71
-#define STSAMPLE_MM_DST_PAN_ENV_SPEED_ABS           YCI   72
-#define STSAMPLE_MM_DST_PAN_ENV_LEVEL               YCI   73
-#define STSAMPLE_MM_DST_PAN_ENV_INTENSITY           YCI   74
-#define STSAMPLE_MM_DST_PAN_ENV_ATTACK_SPEED        YCI   75
-#define STSAMPLE_MM_DST_PAN_ENV_ATTACK_SPEED_ABS    YCI   76
-#define STSAMPLE_MM_DST_PAN_ENV_SUSTAIN_SPEED       YCI   77
-#define STSAMPLE_MM_DST_PAN_ENV_SUSTAIN_SPEED_ABS   YCI   78
-#define STSAMPLE_MM_DST_PAN_ENV_RELEASE_SPEED       YCI   79
-#define STSAMPLE_MM_DST_PAN_ENV_RELEASE_SPEED_ABS   YCI   80
-#define STSAMPLE_MM_DST_AUX_ENV_SPEED               YCI   81
-#define STSAMPLE_MM_DST_AUX_ENV_SPEED_ABS           YCI   82
-#define STSAMPLE_MM_DST_AUX_ENV_LEVEL               YCI   83
-#define STSAMPLE_MM_DST_AUX_ENV_INTENSITY           YCI   84
-#define STSAMPLE_MM_DST_AUX_ENV_ATTACK_SPEED        YCI   85
-#define STSAMPLE_MM_DST_AUX_ENV_ATTACK_SPEED_ABS    YCI   86
-#define STSAMPLE_MM_DST_AUX_ENV_SUSTAIN_SPEED       YCI   87
-#define STSAMPLE_MM_DST_AUX_ENV_SUSTAIN_SPEED_ABS   YCI   88
-#define STSAMPLE_MM_DST_AUX_ENV_RELEASE_SPEED       YCI   89
-#define STSAMPLE_MM_DST_AUX_ENV_RELEASE_SPEED_ABS   YCI   90
-#define STSAMPLE_MM_DST_MOD_1_AMOUNT                YCI   91
-#define STSAMPLE_MM_DST_MOD_2_AMOUNT                YCI   92
-#define STSAMPLE_MM_DST_MOD_3_AMOUNT                YCI   93
-#define STSAMPLE_MM_DST_MOD_4_AMOUNT                YCI   94
-#define STSAMPLE_MM_DST_MOD_5_AMOUNT                YCI   95
-#define STSAMPLE_MM_DST_MOD_6_AMOUNT                YCI   96
-#define STSAMPLE_MM_DST_MOD_7_AMOUNT                YCI   97
-#define STSAMPLE_MM_DST_MOD_8_AMOUNT                YCI   98
-#define STSAMPLE_MM_DST_MOD_9_AMOUNT                YCI   99
-#define STSAMPLE_MM_DST_MOD_10_AMOUNT               YCI   100
-#define STSAMPLE_MM_DST_MOD_11_AMOUNT               YCI   101
-#define STSAMPLE_MM_DST_MOD_12_AMOUNT               YCI   102
-#define STSAMPLE_MM_DST_MOD_13_AMOUNT               YCI   103
-#define STSAMPLE_MM_DST_MOD_14_AMOUNT               YCI   104
-#define STSAMPLE_MM_DST_MOD_15_AMOUNT               YCI   105
-#define STSAMPLE_MM_DST_MOD_16_AMOUNT               YCI   106
-#define STSAMPLE_MM_DST_GLIDE_SPEED                 YCI   107
-#define STSAMPLE_MM_DST_TIMESTRETCH                 YCI   108
-#define STSAMPLE_MM_DST_TIMESTRETCH_BEND            YCI   109
-#define STSAMPLE_MM_DST_MODSEQ1_PATCH               YCI   110
-#define STSAMPLE_MM_DST_MODSEQ1_SPEED               YCI   111
-#define STSAMPLE_MM_DST_MODSEQ1_SPEED_ABS           YCI   112
-#define STSAMPLE_MM_DST_MODSEQ1_LEVEL               YCI   113
-#define STSAMPLE_MM_DST_MODSEQ1_NUMSTEPS            YCI   114
-#define STSAMPLE_MM_DST_MODSEQ1_ADVANCE             YCI   115
-#define STSAMPLE_MM_DST_MODSEQ1_STEP                YCI   116
-#define STSAMPLE_MM_DST_MODSEQ2_PATCH               YCI   117
-#define STSAMPLE_MM_DST_MODSEQ2_SPEED               YCI   118
-#define STSAMPLE_MM_DST_MODSEQ2_SPEED_ABS           YCI   119
-#define STSAMPLE_MM_DST_MODSEQ2_LEVEL               YCI   120
-#define STSAMPLE_MM_DST_MODSEQ2_NUMSTEPS            YCI   121
-#define STSAMPLE_MM_DST_MODSEQ2_ADVANCE             YCI   122
-#define STSAMPLE_MM_DST_MODSEQ2_STEP                YCI   123
-#define STSAMPLE_MM_DST_MODSEQ3_PATCH               YCI   124
-#define STSAMPLE_MM_DST_MODSEQ3_SPEED               YCI   125
-#define STSAMPLE_MM_DST_MODSEQ3_SPEED_ABS           YCI   126
-#define STSAMPLE_MM_DST_MODSEQ3_LEVEL               YCI   127
-#define STSAMPLE_MM_DST_MODSEQ3_NUMSTEPS            YCI   128
-#define STSAMPLE_MM_DST_MODSEQ3_ADVANCE             YCI   129
-#define STSAMPLE_MM_DST_MODSEQ3_STEP                YCI   130
-#define STSAMPLE_MM_DST_MODSEQ4_PATCH               YCI   131
-#define STSAMPLE_MM_DST_MODSEQ4_SPEED               YCI   132
-#define STSAMPLE_MM_DST_MODSEQ4_SPEED_ABS           YCI   133
-#define STSAMPLE_MM_DST_MODSEQ4_LEVEL               YCI   134
-#define STSAMPLE_MM_DST_MODSEQ4_NUMSTEPS            YCI   135
-#define STSAMPLE_MM_DST_MODSEQ4_ADVANCE             YCI   136
-#define STSAMPLE_MM_DST_MODSEQ4_STEP                YCI   137
-#define STSAMPLE_MM_DST_RETRIG_FREQ_ENV             YCI   138
-#define STSAMPLE_MM_DST_RETRIG_VOL_ENV              YCI   139
-#define STSAMPLE_MM_DST_RETRIG_PAN_ENV              YCI   140
-#define STSAMPLE_MM_DST_RETRIG_AUX_ENV              YCI   141
-#define STSAMPLE_MM_DST_RETRIG_FREQ_LFO             YCI   142
-#define STSAMPLE_MM_DST_RETRIG_VOL_LFO              YCI   143
-#define STSAMPLE_MM_DST_RETRIG_PAN_LFO              YCI   144
-#define STSAMPLE_MM_DST_RETRIG_AUX_LFO              YCI   145
-#define STSAMPLE_MM_DST_RETRIG_MODSEQ1              YCI   146
-#define STSAMPLE_MM_DST_RETRIG_MODSEQ2              YCI   147
-#define STSAMPLE_MM_DST_RETRIG_MODSEQ3              YCI   148
-#define STSAMPLE_MM_DST_RETRIG_MODSEQ4              YCI   149
-#define STSAMPLE_MM_DST_REG_1_ON                    YCI   150  // updates register only on first tick (0 == replay_ticks, reset at note on, also in glide mode)
-#define STSAMPLE_MM_DST_REG_2_ON                    YCI   151
-#define STSAMPLE_MM_DST_REG_3_ON                    YCI   152
-#define STSAMPLE_MM_DST_REG_4_ON                    YCI   153
-#define STSAMPLE_MM_DST_REG_1                       YCI   154
-#define STSAMPLE_MM_DST_REG_2                       YCI   155
-#define STSAMPLE_MM_DST_REG_3                       YCI   156
-#define STSAMPLE_MM_DST_REG_4                       YCI   157
-#define STSAMPLE_MM_DST_LIVEREC_START               YCI   158
-#define STSAMPLE_MM_DST_LIVEREC_CONTINUE            YCI   159
-#define STSAMPLE_MM_DST_LIVEREC_STOP                YCI   160
-#define STSAMPLE_MM_DST_PLUGIN_1_MOD_1              YCI   161
-#define STSAMPLE_MM_DST_PLUGIN_1_MOD_2              YCI   162
-#define STSAMPLE_MM_DST_PLUGIN_1_MOD_3              YCI   163
-#define STSAMPLE_MM_DST_PLUGIN_1_MOD_4              YCI   164
-#define STSAMPLE_MM_DST_PLUGIN_1_MOD_5              YCI   165
-#define STSAMPLE_MM_DST_PLUGIN_1_MOD_6              YCI   166
-#define STSAMPLE_MM_DST_PLUGIN_1_MOD_7              YCI   167
-#define STSAMPLE_MM_DST_PLUGIN_1_MOD_8              YCI   168
-#define STSAMPLE_MM_DST_PLUGIN_2_MOD_1              YCI   169
-#define STSAMPLE_MM_DST_PLUGIN_2_MOD_2              YCI   170
-#define STSAMPLE_MM_DST_PLUGIN_2_MOD_3              YCI   171
-#define STSAMPLE_MM_DST_PLUGIN_2_MOD_4              YCI   172
-#define STSAMPLE_MM_DST_PLUGIN_2_MOD_5              YCI   173
-#define STSAMPLE_MM_DST_PLUGIN_2_MOD_6              YCI   174
-#define STSAMPLE_MM_DST_PLUGIN_2_MOD_7              YCI   175
-#define STSAMPLE_MM_DST_PLUGIN_2_MOD_8              YCI   176
-#define STSAMPLE_MM_DST_PLUGIN_3_MOD_1              YCI   177
-#define STSAMPLE_MM_DST_PLUGIN_3_MOD_2              YCI   178
-#define STSAMPLE_MM_DST_PLUGIN_3_MOD_3              YCI   179
-#define STSAMPLE_MM_DST_PLUGIN_3_MOD_4              YCI   180
-#define STSAMPLE_MM_DST_PLUGIN_3_MOD_5              YCI   181
-#define STSAMPLE_MM_DST_PLUGIN_3_MOD_6              YCI   182
-#define STSAMPLE_MM_DST_PLUGIN_3_MOD_7              YCI   183
-#define STSAMPLE_MM_DST_PLUGIN_3_MOD_8              YCI   184
-#define STSAMPLE_MM_DST_PLUGIN_4_MOD_1              YCI   185
-#define STSAMPLE_MM_DST_PLUGIN_4_MOD_2              YCI   186
-#define STSAMPLE_MM_DST_PLUGIN_4_MOD_3              YCI   187
-#define STSAMPLE_MM_DST_PLUGIN_4_MOD_4              YCI   188
-#define STSAMPLE_MM_DST_PLUGIN_4_MOD_5              YCI   189
-#define STSAMPLE_MM_DST_PLUGIN_4_MOD_6              YCI   190
-#define STSAMPLE_MM_DST_PLUGIN_4_MOD_7              YCI   191
-#define STSAMPLE_MM_DST_PLUGIN_4_MOD_8              YCI   192
-#define STSAMPLE_MM_DST_PLUGIN_1_LEVEL              YCI   193  // DST:level AM:intensity
-#define STSAMPLE_MM_DST_PLUGIN_2_LEVEL              YCI   194
-#define STSAMPLE_MM_DST_PLUGIN_3_LEVEL              YCI   195
-#define STSAMPLE_MM_DST_PLUGIN_4_LEVEL              YCI   196
-#define STSAMPLE_MM_DST_SYNC_SPEED                  YCI   197  // e.g. 25% (0.25) via SRC_CONST_1
-#define STSAMPLE_MM_DST_SYNC_SLEW                   YCI   198  // e.g. 50% (0.50) via SRC_CONST_1
-#define STSAMPLE_MM_DST_SAMPLE_RATE_REDUCTION       YCI   199
-#define STSAMPLE_MM_DST_BIT_REDUCTION               YCI   200
-#define STSAMPLE_MM_DST_WT_ADDITIVE_CFG             YCI   201
-#define STSAMPLE_MM_DST_WT_ADDITIVE_STEREO_SPREAD   YCI   202
-#define STSAMPLE_MM_DST_WT_ADDITIVE_PARTIALS        YCI   203
-#define STSAMPLE_MM_DST_VARIATION                   YCI   204  // should be first MM entry (when StSample::b_mmvar_enable=1)
-#define STSAMPLE_MM_DST_GLOBAL_REG1_INC             YCI   205
-#define STSAMPLE_MM_DST_GLOBAL_REG1_DCY             YCI   206
-#define STSAMPLE_MM_DST_GLOBAL_REG2_INC             YCI   207
-#define STSAMPLE_MM_DST_GLOBAL_REG2_DCY             YCI   208
-#define STSAMPLE_MM_DST_GLOBAL_REG3_INC             YCI   209
-#define STSAMPLE_MM_DST_GLOBAL_REG3_DCY             YCI   210
-#define STSAMPLE_MM_DST_GLOBAL_REG4_INC             YCI   211
-#define STSAMPLE_MM_DST_GLOBAL_REG4_DCY             YCI   212
-#define STSAMPLE_MM_NUM_DST                         YCI   213
+#define STSAMPLE_MM_DST_SAMPLE_REL_START            YCI   23  // v44+
+#define STSAMPLE_MM_DST_SAMPLE_REL_END              YCI   24  // v44+
+#define STSAMPLE_MM_DST_LOOP_RESTART                YCI   25  // v7+
+#define STSAMPLE_MM_DST_CYCLE_LEN                   YCI   26    
+#define STSAMPLE_MM_DST_CYCLE_LEN_EOL               YCI   27  // v26+
+#define STSAMPLE_MM_DST_CYCLE_LEN_SAMPLE_OFFSET     YCI   28  // v17+
+#define STSAMPLE_MM_DST_WT_2D_X_ABS                 YCI   29  // v21+
+#define STSAMPLE_MM_DST_WT_2D_X_REL                 YCI   30  // v21+
+#define STSAMPLE_MM_DST_WT_2D_Y_ABS                 YCI   31  // v21+
+#define STSAMPLE_MM_DST_WT_2D_Y_REL                 YCI   32  // v21+
+#define STSAMPLE_MM_DST_LOOP_REPEATS_SCALE          YCI   33  // v15+
+#define STSAMPLE_MM_DST_JUMPTOLOOP_REL              YCI   34 
+#define STSAMPLE_MM_DST_JUMPTOLOOP_ABS127           YCI   35  // v6+   [02Dec2023]: *127 prescaling now done in modmatrix code (modamt should now be 100%)
+#define STSAMPLE_MM_DST_JUMPTOLOOP_ABS              YCI   36  // v34+  [26Apr2024]: re-add unscaled (non-127-scaled) destination
+#define STSAMPLE_MM_DST_FREQ_LFO_SPEED              YCI   37 
+#define STSAMPLE_MM_DST_FREQ_LFO_SPEED_ABS          YCI   38 
+#define STSAMPLE_MM_DST_FREQ_LFO_LEVEL              YCI   39 
+#define STSAMPLE_MM_DST_FREQ_LFO_FREQ_AMT           YCI   40  // v4+
+#define STSAMPLE_MM_DST_VOL_LFO_SPEED               YCI   41 
+#define STSAMPLE_MM_DST_VOL_LFO_SPEED_ABS           YCI   42 
+#define STSAMPLE_MM_DST_VOL_LFO_LEVEL               YCI   43 
+#define STSAMPLE_MM_DST_VOL_LFO_VOL_AMT             YCI   44  // v4+
+#define STSAMPLE_MM_DST_PAN_LFO_SPEED               YCI   45 
+#define STSAMPLE_MM_DST_PAN_LFO_SPEED_ABS           YCI   46 
+#define STSAMPLE_MM_DST_PAN_LFO_LEVEL               YCI   47 
+#define STSAMPLE_MM_DST_PAN_LFO_PAN_AMT             YCI   48  // v4+
+#define STSAMPLE_MM_DST_AUX_LFO_SPEED               YCI   49 
+#define STSAMPLE_MM_DST_AUX_LFO_SPEED_ABS           YCI   50 
+#define STSAMPLE_MM_DST_AUX_LFO_LEVEL               YCI   51 
+#define STSAMPLE_MM_DST_AUX_LFO_FLT_AMT             YCI   52  // v4+
+#define STSAMPLE_MM_DST_FREQ_ENV_SPEED              YCI   53 
+#define STSAMPLE_MM_DST_FREQ_ENV_SPEED_ABS          YCI   54 
+#define STSAMPLE_MM_DST_FREQ_ENV_LEVEL              YCI   55 
+#define STSAMPLE_MM_DST_FREQ_ENV_INTENSITY          YCI   56 
+#define STSAMPLE_MM_DST_FREQ_ENV_ATTACK_SPEED       YCI   57 
+#define STSAMPLE_MM_DST_FREQ_ENV_ATTACK_SPEED_ABS   YCI   58 
+#define STSAMPLE_MM_DST_FREQ_ENV_SUSTAIN_SPEED      YCI   59 
+#define STSAMPLE_MM_DST_FREQ_ENV_SUSTAIN_SPEED_ABS  YCI   60 
+#define STSAMPLE_MM_DST_FREQ_ENV_RELEASE_SPEED      YCI   61 
+#define STSAMPLE_MM_DST_FREQ_ENV_RELEASE_SPEED_ABS  YCI   62 
+#define STSAMPLE_MM_DST_VOL_ENV_SPEED               YCI   63 
+#define STSAMPLE_MM_DST_VOL_ENV_SPEED_ABS           YCI   64 
+#define STSAMPLE_MM_DST_VOL_ENV_LEVEL               YCI   65 
+#define STSAMPLE_MM_DST_VOL_ENV_INTENSITY           YCI   66 
+#define STSAMPLE_MM_DST_VOL_ENV_ATTACK_SPEED        YCI   67 
+#define STSAMPLE_MM_DST_VOL_ENV_ATTACK_SPEED_ABS    YCI   68 
+#define STSAMPLE_MM_DST_VOL_ENV_SUSTAIN_SPEED       YCI   69 
+#define STSAMPLE_MM_DST_VOL_ENV_SUSTAIN_SPEED_ABS   YCI   70 
+#define STSAMPLE_MM_DST_VOL_ENV_RELEASE_SPEED       YCI   71 
+#define STSAMPLE_MM_DST_VOL_ENV_RELEASE_SPEED_ABS   YCI   72 
+#define STSAMPLE_MM_DST_PAN_ENV_SPEED               YCI   73 
+#define STSAMPLE_MM_DST_PAN_ENV_SPEED_ABS           YCI   74 
+#define STSAMPLE_MM_DST_PAN_ENV_LEVEL               YCI   75 
+#define STSAMPLE_MM_DST_PAN_ENV_INTENSITY           YCI   76 
+#define STSAMPLE_MM_DST_PAN_ENV_ATTACK_SPEED        YCI   77 
+#define STSAMPLE_MM_DST_PAN_ENV_ATTACK_SPEED_ABS    YCI   78 
+#define STSAMPLE_MM_DST_PAN_ENV_SUSTAIN_SPEED       YCI   79 
+#define STSAMPLE_MM_DST_PAN_ENV_SUSTAIN_SPEED_ABS   YCI   80 
+#define STSAMPLE_MM_DST_PAN_ENV_RELEASE_SPEED       YCI   81 
+#define STSAMPLE_MM_DST_PAN_ENV_RELEASE_SPEED_ABS   YCI   82 
+#define STSAMPLE_MM_DST_AUX_ENV_SPEED               YCI   83 
+#define STSAMPLE_MM_DST_AUX_ENV_SPEED_ABS           YCI   84 
+#define STSAMPLE_MM_DST_AUX_ENV_LEVEL               YCI   85 
+#define STSAMPLE_MM_DST_AUX_ENV_INTENSITY           YCI   86 
+#define STSAMPLE_MM_DST_AUX_ENV_ATTACK_SPEED        YCI   87 
+#define STSAMPLE_MM_DST_AUX_ENV_ATTACK_SPEED_ABS    YCI   88 
+#define STSAMPLE_MM_DST_AUX_ENV_SUSTAIN_SPEED       YCI   89 
+#define STSAMPLE_MM_DST_AUX_ENV_SUSTAIN_SPEED_ABS   YCI   90 
+#define STSAMPLE_MM_DST_AUX_ENV_RELEASE_SPEED       YCI   91 
+#define STSAMPLE_MM_DST_AUX_ENV_RELEASE_SPEED_ABS   YCI   92 
+#define STSAMPLE_MM_DST_MOD_1_AMOUNT                YCI   93 
+#define STSAMPLE_MM_DST_MOD_2_AMOUNT                YCI   94 
+#define STSAMPLE_MM_DST_MOD_3_AMOUNT                YCI   95 
+#define STSAMPLE_MM_DST_MOD_4_AMOUNT                YCI   96 
+#define STSAMPLE_MM_DST_MOD_5_AMOUNT                YCI   97 
+#define STSAMPLE_MM_DST_MOD_6_AMOUNT                YCI   98 
+#define STSAMPLE_MM_DST_MOD_7_AMOUNT                YCI   99 
+#define STSAMPLE_MM_DST_MOD_8_AMOUNT                YCI   100
+#define STSAMPLE_MM_DST_MOD_9_AMOUNT                YCI   101
+#define STSAMPLE_MM_DST_MOD_10_AMOUNT               YCI   102
+#define STSAMPLE_MM_DST_MOD_11_AMOUNT               YCI   103
+#define STSAMPLE_MM_DST_MOD_12_AMOUNT               YCI   104
+#define STSAMPLE_MM_DST_MOD_13_AMOUNT               YCI   105
+#define STSAMPLE_MM_DST_MOD_14_AMOUNT               YCI   106
+#define STSAMPLE_MM_DST_MOD_15_AMOUNT               YCI   107
+#define STSAMPLE_MM_DST_MOD_16_AMOUNT               YCI   108
+#define STSAMPLE_MM_DST_GLIDE_SPEED                 YCI   109
+#define STSAMPLE_MM_DST_TIMESTRETCH                 YCI   110
+#define STSAMPLE_MM_DST_TIMESTRETCH_BEND            YCI   111
+#define STSAMPLE_MM_DST_MODSEQ1_PATCH               YCI   112
+#define STSAMPLE_MM_DST_MODSEQ1_SPEED               YCI   113
+#define STSAMPLE_MM_DST_MODSEQ1_SPEED_ABS           YCI   114
+#define STSAMPLE_MM_DST_MODSEQ1_LEVEL               YCI   115
+#define STSAMPLE_MM_DST_MODSEQ1_NUMSTEPS            YCI   116
+#define STSAMPLE_MM_DST_MODSEQ1_ADVANCE             YCI   117
+#define STSAMPLE_MM_DST_MODSEQ1_STEP                YCI   118
+#define STSAMPLE_MM_DST_MODSEQ2_PATCH               YCI   119
+#define STSAMPLE_MM_DST_MODSEQ2_SPEED               YCI   120
+#define STSAMPLE_MM_DST_MODSEQ2_SPEED_ABS           YCI   121
+#define STSAMPLE_MM_DST_MODSEQ2_LEVEL               YCI   122
+#define STSAMPLE_MM_DST_MODSEQ2_NUMSTEPS            YCI   123
+#define STSAMPLE_MM_DST_MODSEQ2_ADVANCE             YCI   124
+#define STSAMPLE_MM_DST_MODSEQ2_STEP                YCI   125
+#define STSAMPLE_MM_DST_MODSEQ3_PATCH               YCI   126
+#define STSAMPLE_MM_DST_MODSEQ3_SPEED               YCI   127
+#define STSAMPLE_MM_DST_MODSEQ3_SPEED_ABS           YCI   128
+#define STSAMPLE_MM_DST_MODSEQ3_LEVEL               YCI   129
+#define STSAMPLE_MM_DST_MODSEQ3_NUMSTEPS            YCI   130
+#define STSAMPLE_MM_DST_MODSEQ3_ADVANCE             YCI   131
+#define STSAMPLE_MM_DST_MODSEQ3_STEP                YCI   132
+#define STSAMPLE_MM_DST_MODSEQ4_PATCH               YCI   133
+#define STSAMPLE_MM_DST_MODSEQ4_SPEED               YCI   134
+#define STSAMPLE_MM_DST_MODSEQ4_SPEED_ABS           YCI   135
+#define STSAMPLE_MM_DST_MODSEQ4_LEVEL               YCI   136
+#define STSAMPLE_MM_DST_MODSEQ4_NUMSTEPS            YCI   137
+#define STSAMPLE_MM_DST_MODSEQ4_ADVANCE             YCI   138
+#define STSAMPLE_MM_DST_MODSEQ4_STEP                YCI   139
+#define STSAMPLE_MM_DST_RETRIG_FREQ_ENV             YCI   140
+#define STSAMPLE_MM_DST_RETRIG_VOL_ENV              YCI   141
+#define STSAMPLE_MM_DST_RETRIG_PAN_ENV              YCI   142
+#define STSAMPLE_MM_DST_RETRIG_AUX_ENV              YCI   143
+#define STSAMPLE_MM_DST_RETRIG_FREQ_LFO             YCI   144
+#define STSAMPLE_MM_DST_RETRIG_VOL_LFO              YCI   145
+#define STSAMPLE_MM_DST_RETRIG_PAN_LFO              YCI   146
+#define STSAMPLE_MM_DST_RETRIG_AUX_LFO              YCI   147
+#define STSAMPLE_MM_DST_RETRIG_MODSEQ1              YCI   148
+#define STSAMPLE_MM_DST_RETRIG_MODSEQ2              YCI   149
+#define STSAMPLE_MM_DST_RETRIG_MODSEQ3              YCI   150
+#define STSAMPLE_MM_DST_RETRIG_MODSEQ4              YCI   151
+#define STSAMPLE_MM_DST_REG_1_ON                    YCI   152  // updates register only on first tick (0 == replay_ticks, reset at note on, also in glide mode)
+#define STSAMPLE_MM_DST_REG_2_ON                    YCI   153
+#define STSAMPLE_MM_DST_REG_3_ON                    YCI   154
+#define STSAMPLE_MM_DST_REG_4_ON                    YCI   155
+#define STSAMPLE_MM_DST_REG_1                       YCI   156
+#define STSAMPLE_MM_DST_REG_2                       YCI   157
+#define STSAMPLE_MM_DST_REG_3                       YCI   158
+#define STSAMPLE_MM_DST_REG_4                       YCI   159
+#define STSAMPLE_MM_DST_LIVEREC_START               YCI   160
+#define STSAMPLE_MM_DST_LIVEREC_CONTINUE            YCI   161
+#define STSAMPLE_MM_DST_LIVEREC_STOP                YCI   162
+#define STSAMPLE_MM_DST_PLUGIN_1_MOD_1              YCI   163
+#define STSAMPLE_MM_DST_PLUGIN_1_MOD_2              YCI   164
+#define STSAMPLE_MM_DST_PLUGIN_1_MOD_3              YCI   165
+#define STSAMPLE_MM_DST_PLUGIN_1_MOD_4              YCI   166
+#define STSAMPLE_MM_DST_PLUGIN_1_MOD_5              YCI   167
+#define STSAMPLE_MM_DST_PLUGIN_1_MOD_6              YCI   168
+#define STSAMPLE_MM_DST_PLUGIN_1_MOD_7              YCI   169
+#define STSAMPLE_MM_DST_PLUGIN_1_MOD_8              YCI   170
+#define STSAMPLE_MM_DST_PLUGIN_2_MOD_1              YCI   171
+#define STSAMPLE_MM_DST_PLUGIN_2_MOD_2              YCI   172
+#define STSAMPLE_MM_DST_PLUGIN_2_MOD_3              YCI   173
+#define STSAMPLE_MM_DST_PLUGIN_2_MOD_4              YCI   174
+#define STSAMPLE_MM_DST_PLUGIN_2_MOD_5              YCI   175
+#define STSAMPLE_MM_DST_PLUGIN_2_MOD_6              YCI   176
+#define STSAMPLE_MM_DST_PLUGIN_2_MOD_7              YCI   177
+#define STSAMPLE_MM_DST_PLUGIN_2_MOD_8              YCI   178
+#define STSAMPLE_MM_DST_PLUGIN_3_MOD_1              YCI   179
+#define STSAMPLE_MM_DST_PLUGIN_3_MOD_2              YCI   180
+#define STSAMPLE_MM_DST_PLUGIN_3_MOD_3              YCI   181
+#define STSAMPLE_MM_DST_PLUGIN_3_MOD_4              YCI   182
+#define STSAMPLE_MM_DST_PLUGIN_3_MOD_5              YCI   183
+#define STSAMPLE_MM_DST_PLUGIN_3_MOD_6              YCI   184
+#define STSAMPLE_MM_DST_PLUGIN_3_MOD_7              YCI   185
+#define STSAMPLE_MM_DST_PLUGIN_3_MOD_8              YCI   186
+#define STSAMPLE_MM_DST_PLUGIN_4_MOD_1              YCI   187
+#define STSAMPLE_MM_DST_PLUGIN_4_MOD_2              YCI   188
+#define STSAMPLE_MM_DST_PLUGIN_4_MOD_3              YCI   189
+#define STSAMPLE_MM_DST_PLUGIN_4_MOD_4              YCI   190
+#define STSAMPLE_MM_DST_PLUGIN_4_MOD_5              YCI   191
+#define STSAMPLE_MM_DST_PLUGIN_4_MOD_6              YCI   192
+#define STSAMPLE_MM_DST_PLUGIN_4_MOD_7              YCI   193
+#define STSAMPLE_MM_DST_PLUGIN_4_MOD_8              YCI   194
+#define STSAMPLE_MM_DST_PLUGIN_1_LEVEL              YCI   195  // DST:level AM:intensity
+#define STSAMPLE_MM_DST_PLUGIN_2_LEVEL              YCI   196
+#define STSAMPLE_MM_DST_PLUGIN_3_LEVEL              YCI   197
+#define STSAMPLE_MM_DST_PLUGIN_4_LEVEL              YCI   198
+#define STSAMPLE_MM_DST_SYNC_SPEED                  YCI   199  // e.g. 25% (0.25) via SRC_CONST_1
+#define STSAMPLE_MM_DST_SYNC_SLEW                   YCI   200  // e.g. 50% (0.50) via SRC_CONST_1
+#define STSAMPLE_MM_DST_SAMPLE_RATE_REDUCTION       YCI   201
+#define STSAMPLE_MM_DST_BIT_REDUCTION               YCI   202
+#define STSAMPLE_MM_DST_WT_ADDITIVE_CFG             YCI   203
+#define STSAMPLE_MM_DST_WT_ADDITIVE_STEREO_SPREAD   YCI   204
+#define STSAMPLE_MM_DST_WT_ADDITIVE_PARTIAL_OFFSET  YCI   205  // v45+
+#define STSAMPLE_MM_DST_WT_ADDITIVE_PARTIALS        YCI   206
+#define STSAMPLE_MM_DST_VARIATION                   YCI   207  // should be first MM entry (when StSample::b_mmvar_enable=1)
+#define STSAMPLE_MM_DST_GLOBAL_REG1_INC             YCI   208
+#define STSAMPLE_MM_DST_GLOBAL_REG1_DCY             YCI   209
+#define STSAMPLE_MM_DST_GLOBAL_REG2_INC             YCI   210
+#define STSAMPLE_MM_DST_GLOBAL_REG2_DCY             YCI   211
+#define STSAMPLE_MM_DST_GLOBAL_REG3_INC             YCI   212
+#define STSAMPLE_MM_DST_GLOBAL_REG3_DCY             YCI   213
+#define STSAMPLE_MM_DST_GLOBAL_REG4_INC             YCI   214
+#define STSAMPLE_MM_DST_GLOBAL_REG4_DCY             YCI   215
+#define STSAMPLE_MM_NUM_DST                         YCI   216
 
    sF32 mm_keyboard_center;  // MM_SRC_KEYBOARD_*  def=60(C-5). Quantized to multiples of 0.5 in standalone replay.
    sF32 mm_keyboard_min;     // min note = center - min
@@ -1267,6 +1271,10 @@ YC class StSample : public YAC_Object {
 
    YM YAC_Object *_getPartialPhases (void);
    YM void        _setPartialPhases (YAC_Object *_wav); // set ref
+
+   // 0..255
+   YM void        _setFirstPartial (sF32 _off);
+   YM sF32        _getFirstPartial (void);
 
    // 1..256
    YM void        _setNumPartials (sF32 _num);
